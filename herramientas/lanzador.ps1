@@ -1,4 +1,4 @@
-﻿# Lanzador de la app Familia: abre la app en el emulador de Android,
+﻿# Lanzador de la app Familink: abre la app en el emulador de Android,
 # la version de escritorio (nodo familiar) o las dos, sin usar la terminal.
 #
 #   Doble clic en "Lanzador Familia.lnk" (carpeta del proyecto).
@@ -232,7 +232,7 @@ public class LanzadorWin {
 
 # ------------------------------------------------------------ Ventana
 $form = New-Object System.Windows.Forms.Form
-$form.Text = 'Familia - Lanzador'
+$form.Text = 'Familink - Lanzador'
 $form.Size = New-Object System.Drawing.Size(560, 600)
 $form.StartPosition = 'CenterScreen'
 $form.FormBorderStyle = 'FixedDialog'
@@ -241,7 +241,7 @@ $form.Font = New-Object System.Drawing.Font('Segoe UI', 10)
 $form.BackColor = [System.Drawing.Color]::FromArgb(245, 249, 247)
 
 $title = New-Object System.Windows.Forms.Label
-$title.Text = 'Familia'
+$title.Text = 'Familink'
 $title.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 20)
 $title.ForeColor = [System.Drawing.Color]::FromArgb(46, 107, 94)
 $title.Location = New-Object System.Drawing.Point(24, 16)

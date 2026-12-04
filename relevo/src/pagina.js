@@ -4,7 +4,7 @@
 
 export function paginaUnirse(apkUrl) {
   const descarga = apkUrl
-    ? `<a class="boton" href="${escapar(apkUrl)}">⬇️ Descargar Familia</a>
+    ? `<a class="boton" href="${escapar(apkUrl)}">⬇️ Descargar Familink</a>
        <p class="nota">Si el móvil pregunta si permites instalar aplicaciones de este origen, di que sí.
        Es la app de tu familia.</p>`
     : `<p class="nota">Pide a quien te ha invitado que te pase la app.</p>`;
@@ -14,7 +14,7 @@ export function paginaUnirse(apkUrl) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Te han invitado a Familia</title>
+<title>Te han invitado a Familink</title>
 <style>
   :root { color-scheme: light dark; --acento: #c2410c; --fondo: #fff7ed; --tarjeta: #ffffff; --texto: #1c1917; }
   @media (prefers-color-scheme: dark) { :root { --fondo: #1c1917; --tarjeta: #292524; --texto: #fafaf9; --acento: #fb923c; } }
@@ -42,7 +42,7 @@ export function paginaUnirse(apkUrl) {
 <body>
 <main>
   <div class="casa">🏡</div>
-  <h1>Te han invitado a Familia</h1>
+  <h1>Te han invitado a Familink</h1>
   <p class="familia" id="familia"></p>
 
   <section class="paso">
@@ -58,7 +58,7 @@ export function paginaUnirse(apkUrl) {
 
   <section class="paso">
     <h2><span class="num">3</span> Entra</h2>
-    <p>Abre <b>Familia</b>, pulsa <b>«Tengo un código de invitación»</b> y luego <b>«Pegar»</b>.
+    <p>Abre <b>Familink</b>, pulsa <b>«Tengo un código de invitación»</b> y luego <b>«Pegar»</b>.
     También puedes volver a escanear este mismo QR desde la app.</p>
   </section>
 
@@ -77,7 +77,7 @@ export function paginaUnirse(apkUrl) {
     const aviso = document.getElementById('copiado');
     try {
       await navigator.clipboard.writeText(codigo);
-      aviso.textContent = '✅ Copiada. Ahora abre Familia.';
+      aviso.textContent = '✅ Copiada. Ahora abre Familink.';
     } catch (_) {
       prompt('Copia este texto:', codigo);
     }

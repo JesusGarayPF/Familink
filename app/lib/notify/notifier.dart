@@ -60,7 +60,7 @@ class AlertService {
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
         windows: WindowsInitializationSettings(
-          appName: 'Familia',
+          appName: 'Familink',
           appUserModelId: 'es.familia.app',
           guid: '6a9a3c1e-2b7d-4f5e-9c1a-8d3e2f4b5a60',
         ),

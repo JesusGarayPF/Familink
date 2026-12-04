@@ -66,7 +66,7 @@ class _FamiliaAppState extends ConsumerState<FamiliaApp> {
     });
 
     return MaterialApp(
-      title: 'Familia',
+      title: 'Familink',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
