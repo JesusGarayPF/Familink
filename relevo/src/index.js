@@ -26,7 +26,7 @@ export default {
     const url = new URL(req.url);
     const partes = url.pathname.split('/').filter(Boolean);
     if (partes.length === 0 || partes[0] === 'unirse') {
-      return new Response(paginaUnirse(env.APK_URL || ''), {
+      return new Response(paginaUnirse(env.GITHUB_REPO ? '/descargar' : ''), {
         headers: {
           'content-type': 'text/html; charset=utf-8',
           // La página no carga nada de fuera ni envía el código a ningún sitio.
@@ -36,6 +36,7 @@ export default {
       });
     }
     if (partes[0] === 'hola') return new Response('familia-relevo');
+    if (partes[0] === 'descargar' && env.GITHUB_REPO) return descargar(env.GITHUB_REPO);
     if (partes[0] === 'n' && partes.length >= 3 && ID_VALIDO.test(partes[1])) {
       return env.NODOS.get(env.NODOS.idFromName(partes[1])).fetch(req);
     }
@@ -141,6 +142,25 @@ export class Nodo extends DurableObject {
   fallarPendientes(estado) {
     for (const id of [...this.pendientes.keys()]) this.terminar(id, new Response('', { status: estado }));
   }
+}
+
+// Lleva al APK de la versión más reciente publicada en GitHub, aunque esté
+// marcada como «pre-release» (el enlace «latest» de GitHub se las salta).
+async function descargar(repo) {
+  try {
+    const r = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=10`, {
+      headers: { 'user-agent': 'familink-relevo', accept: 'application/vnd.github+json' },
+      cf: { cacheTtl: 600, cacheEverything: true },
+    });
+    if (r.ok) {
+      for (const rel of await r.json()) {
+        if (rel.draft) continue;
+        const apk = (rel.assets || []).find((a) => a.name.toLowerCase().endsWith('.apk'));
+        if (apk) return Response.redirect(apk.browser_download_url, 302);
+      }
+    }
+  } catch (_) {}
+  return Response.redirect(`https://github.com/${repo}/releases`, 302);
 }
 
 async function sha256(texto) {

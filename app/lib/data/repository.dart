@@ -352,6 +352,13 @@ class AppRepository {
   }
 
   /// Foto de perfil: se guarda como archivo, sin entrar en el archivo familiar.
+  /// Foto del grupo de chat (null: volver al icono).
+  Future<void> setChatPhoto(String chatId, XFile? photo) async {
+    final stored = photo == null ? null : await files.store(photo);
+    await (db.update(db.chats)..where((t) => t.id.equals(chatId)))
+        .write(ChatsCompanion(photoPath: Value(stored?.thumbPath)));
+  }
+
   Future<void> setPersonPhoto(String personId, XFile photo) async {
     final stored = await files.store(photo);
     await (db.update(db.persons)..where((t) => t.id.equals(personId)))
@@ -991,8 +998,12 @@ class AppRepository {
                   t.startsAt.isBiggerOrEqualValue(today) &
                   t.startsAt.isSmallerThanValue(until)))
             .get();
+        // Un plan con hora deja de estar «próximamente» una hora después de
+        // empezar (no tienen hora de fin); los de todo el día, al acabar el día.
+        final ended = now.subtract(const Duration(hours: 1));
         final items = <CalendarItem>[
-          for (final e in events) CalendarItem(date: e.startsAt, title: e.title, event: e),
+          for (final e in events)
+            if (e.allDay || e.startsAt.isAfter(ended)) CalendarItem(date: e.startsAt, title: e.title, event: e),
         ];
         final persons = await (db.select(db.persons).join([
           innerJoin(db.memberships, db.memberships.personId.equalsExp(db.persons.id)),

@@ -9,6 +9,7 @@ import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
 import '../family/person_screen.dart';
+import '../sync/invite_sheet.dart';
 
 String _years(Person p) {
   final b = p.birthDate?.year;
@@ -95,8 +96,9 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
     if (choice == '__nueva__') {
       final created = await _newPersonDialog(kind);
       if (created == null) return;
-      other = await repo.addTreePerson(s,
-          name: created.$1, birthDate: created.$2, deceased: created.$3, treeOnly: !created.$4);
+      // Quien se añade desde el árbol queda solo en el árbol. Darle cuenta en
+      // la app es un paso aparte (mantener pulsado → «Crear su cuenta»).
+      other = await repo.addTreePerson(s, name: created.$1, birthDate: created.$2, deceased: created.$3);
     }
     switch (kind) {
       case 'parent':
@@ -110,13 +112,12 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
     }
   }
 
-  /// (nombre, nacimiento, fallecido, en la familia de la app)
-  Future<(String, DateTime?, bool, bool)?> _newPersonDialog(String kind) async {
+  /// (nombre, nacimiento, fallecido)
+  Future<(String, DateTime?, bool)?> _newPersonDialog(String kind) async {
     final name = TextEditingController();
     DateTime? birth;
-    var deceased = kind == 'parent' ? false : false;
-    var inApp = kind != 'parent';
-    return showDialog<(String, DateTime?, bool, bool)>(
+    var deceased = false;
+    return showDialog<(String, DateTime?, bool)>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
@@ -146,12 +147,11 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
                   value: deceased,
                   onChanged: (v) => setState(() => deceased = v),
                 ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('También en la familia de la app'),
-                  subtitle: const Text('Sale en el carrusel, la lista de Familia y los cumpleaños'),
-                  value: inApp,
-                  onChanged: (v) => setState(() => inApp = v),
+                const SizedBox(height: 4),
+                Text(
+                  'Quedará solo en el árbol. Si más adelante quieres que use la app, mantenla pulsada '
+                  'y elige «Crear su cuenta en la app».',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
             ),
@@ -161,7 +161,7 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
             FilledButton(
               onPressed: () {
                 if (name.text.trim().isEmpty) return;
-                Navigator.pop(context, (name.text.trim(), birth, deceased, inApp));
+                Navigator.pop(context, (name.text.trim(), birth, deceased));
               },
               child: const Text('Añadir'),
             ),
@@ -203,7 +203,20 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
                   Navigator.push(context, MaterialPageRoute(builder: (_) => PersonScreen(personId: p.id)));
                 },
               ),
-            if (s.isAdmin && p.id != s.person.id)
+            if (s.isAdmin && p.treeOnly && !p.deceased)
+              ListTile(
+                leading: const Icon(Icons.person_add_alt_1),
+                title: const Text('Crear su cuenta en la app'),
+                subtitle: const Text('Pasará a la familia de la app y podrás invitarle'),
+                onTap: () async {
+                  Navigator.pop(sheet);
+                  final ok = await confirmCreateAccount(context, p.name);
+                  if (!ok || !mounted) return;
+                  await ref.read(repoProvider).setTreeOnly(p.id, false);
+                  if (mounted) await showInviteSheet(context, ref, p);
+                },
+              ),
+            if (s.isAdmin && !p.treeOnly && p.id != s.person.id)
               SwitchListTile(
                 secondary: const Icon(Icons.family_restroom),
                 title: const Text('También en la familia de la app'),
@@ -310,6 +323,23 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
     );
   }
 }
+
+Future<bool> confirmCreateAccount(BuildContext context, String name) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('¿Crear la cuenta de $name?'),
+        content: const Text(
+          'Aparecerá en la lista de Familia, en el carrusel y en los cumpleaños, y podrás darle '
+          'un código de invitación para que entre desde su móvil.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Crear cuenta')),
+        ],
+      ),
+    ) ??
+    false;
 
 class _Generation extends StatelessWidget {
   const _Generation(this.label, this.children);

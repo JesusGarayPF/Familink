@@ -13721,6 +13721,17 @@ class $ChatsTable extends Chats with TableInfo<$ChatsTable, Chat> {
     requiredDuringInsert: false,
     defaultValue: const Constant('💬'),
   );
+  static const VerificationMeta _photoPathMeta = const VerificationMeta(
+    'photoPath',
+  );
+  @override
+  late final GeneratedColumn<String> photoPath = GeneratedColumn<String>(
+    'photo_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _kindMeta = const VerificationMeta('kind');
   @override
   late final GeneratedColumn<String> kind = GeneratedColumn<String>(
@@ -13769,6 +13780,7 @@ class $ChatsTable extends Chats with TableInfo<$ChatsTable, Chat> {
     familyId,
     title,
     emoji,
+    photoPath,
     kind,
     createdByMembershipId,
     createdAt,
@@ -13811,6 +13823,12 @@ class $ChatsTable extends Chats with TableInfo<$ChatsTable, Chat> {
       context.handle(
         _emojiMeta,
         emoji.isAcceptableOrUnknown(data['emoji']!, _emojiMeta),
+      );
+    }
+    if (data.containsKey('photo_path')) {
+      context.handle(
+        _photoPathMeta,
+        photoPath.isAcceptableOrUnknown(data['photo_path']!, _photoPathMeta),
       );
     }
     if (data.containsKey('kind')) {
@@ -13871,6 +13889,10 @@ class $ChatsTable extends Chats with TableInfo<$ChatsTable, Chat> {
         DriftSqlType.string,
         data['${effectivePrefix}emoji'],
       )!,
+      photoPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}photo_path'],
+      ),
       kind: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}kind'],
@@ -13901,6 +13923,7 @@ class Chat extends DataClass implements Insertable<Chat> {
   final String familyId;
   final String title;
   final String emoji;
+  final String? photoPath;
   final String kind;
   final String createdByMembershipId;
   final DateTime createdAt;
@@ -13910,6 +13933,7 @@ class Chat extends DataClass implements Insertable<Chat> {
     required this.familyId,
     required this.title,
     required this.emoji,
+    this.photoPath,
     required this.kind,
     required this.createdByMembershipId,
     required this.createdAt,
@@ -13922,6 +13946,9 @@ class Chat extends DataClass implements Insertable<Chat> {
     map['family_id'] = Variable<String>(familyId);
     map['title'] = Variable<String>(title);
     map['emoji'] = Variable<String>(emoji);
+    if (!nullToAbsent || photoPath != null) {
+      map['photo_path'] = Variable<String>(photoPath);
+    }
     map['kind'] = Variable<String>(kind);
     map['created_by_membership_id'] = Variable<String>(createdByMembershipId);
     map['created_at'] = Variable<DateTime>(createdAt);
@@ -13937,6 +13964,9 @@ class Chat extends DataClass implements Insertable<Chat> {
       familyId: Value(familyId),
       title: Value(title),
       emoji: Value(emoji),
+      photoPath: photoPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(photoPath),
       kind: Value(kind),
       createdByMembershipId: Value(createdByMembershipId),
       createdAt: Value(createdAt),
@@ -13956,6 +13986,7 @@ class Chat extends DataClass implements Insertable<Chat> {
       familyId: serializer.fromJson<String>(json['familyId']),
       title: serializer.fromJson<String>(json['title']),
       emoji: serializer.fromJson<String>(json['emoji']),
+      photoPath: serializer.fromJson<String?>(json['photoPath']),
       kind: serializer.fromJson<String>(json['kind']),
       createdByMembershipId: serializer.fromJson<String>(
         json['createdByMembershipId'],
@@ -13972,6 +14003,7 @@ class Chat extends DataClass implements Insertable<Chat> {
       'familyId': serializer.toJson<String>(familyId),
       'title': serializer.toJson<String>(title),
       'emoji': serializer.toJson<String>(emoji),
+      'photoPath': serializer.toJson<String?>(photoPath),
       'kind': serializer.toJson<String>(kind),
       'createdByMembershipId': serializer.toJson<String>(createdByMembershipId),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -13984,6 +14016,7 @@ class Chat extends DataClass implements Insertable<Chat> {
     String? familyId,
     String? title,
     String? emoji,
+    Value<String?> photoPath = const Value.absent(),
     String? kind,
     String? createdByMembershipId,
     DateTime? createdAt,
@@ -13993,6 +14026,7 @@ class Chat extends DataClass implements Insertable<Chat> {
     familyId: familyId ?? this.familyId,
     title: title ?? this.title,
     emoji: emoji ?? this.emoji,
+    photoPath: photoPath.present ? photoPath.value : this.photoPath,
     kind: kind ?? this.kind,
     createdByMembershipId: createdByMembershipId ?? this.createdByMembershipId,
     createdAt: createdAt ?? this.createdAt,
@@ -14004,6 +14038,7 @@ class Chat extends DataClass implements Insertable<Chat> {
       familyId: data.familyId.present ? data.familyId.value : this.familyId,
       title: data.title.present ? data.title.value : this.title,
       emoji: data.emoji.present ? data.emoji.value : this.emoji,
+      photoPath: data.photoPath.present ? data.photoPath.value : this.photoPath,
       kind: data.kind.present ? data.kind.value : this.kind,
       createdByMembershipId: data.createdByMembershipId.present
           ? data.createdByMembershipId.value
@@ -14020,6 +14055,7 @@ class Chat extends DataClass implements Insertable<Chat> {
           ..write('familyId: $familyId, ')
           ..write('title: $title, ')
           ..write('emoji: $emoji, ')
+          ..write('photoPath: $photoPath, ')
           ..write('kind: $kind, ')
           ..write('createdByMembershipId: $createdByMembershipId, ')
           ..write('createdAt: $createdAt, ')
@@ -14034,6 +14070,7 @@ class Chat extends DataClass implements Insertable<Chat> {
     familyId,
     title,
     emoji,
+    photoPath,
     kind,
     createdByMembershipId,
     createdAt,
@@ -14047,6 +14084,7 @@ class Chat extends DataClass implements Insertable<Chat> {
           other.familyId == this.familyId &&
           other.title == this.title &&
           other.emoji == this.emoji &&
+          other.photoPath == this.photoPath &&
           other.kind == this.kind &&
           other.createdByMembershipId == this.createdByMembershipId &&
           other.createdAt == this.createdAt &&
@@ -14058,6 +14096,7 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
   final Value<String> familyId;
   final Value<String> title;
   final Value<String> emoji;
+  final Value<String?> photoPath;
   final Value<String> kind;
   final Value<String> createdByMembershipId;
   final Value<DateTime> createdAt;
@@ -14068,6 +14107,7 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
     this.familyId = const Value.absent(),
     this.title = const Value.absent(),
     this.emoji = const Value.absent(),
+    this.photoPath = const Value.absent(),
     this.kind = const Value.absent(),
     this.createdByMembershipId = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -14079,6 +14119,7 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
     required String familyId,
     required String title,
     this.emoji = const Value.absent(),
+    this.photoPath = const Value.absent(),
     required String kind,
     required String createdByMembershipId,
     required DateTime createdAt,
@@ -14095,6 +14136,7 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
     Expression<String>? familyId,
     Expression<String>? title,
     Expression<String>? emoji,
+    Expression<String>? photoPath,
     Expression<String>? kind,
     Expression<String>? createdByMembershipId,
     Expression<DateTime>? createdAt,
@@ -14106,6 +14148,7 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
       if (familyId != null) 'family_id': familyId,
       if (title != null) 'title': title,
       if (emoji != null) 'emoji': emoji,
+      if (photoPath != null) 'photo_path': photoPath,
       if (kind != null) 'kind': kind,
       if (createdByMembershipId != null)
         'created_by_membership_id': createdByMembershipId,
@@ -14120,6 +14163,7 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
     Value<String>? familyId,
     Value<String>? title,
     Value<String>? emoji,
+    Value<String?>? photoPath,
     Value<String>? kind,
     Value<String>? createdByMembershipId,
     Value<DateTime>? createdAt,
@@ -14131,6 +14175,7 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
       familyId: familyId ?? this.familyId,
       title: title ?? this.title,
       emoji: emoji ?? this.emoji,
+      photoPath: photoPath ?? this.photoPath,
       kind: kind ?? this.kind,
       createdByMembershipId:
           createdByMembershipId ?? this.createdByMembershipId,
@@ -14154,6 +14199,9 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
     }
     if (emoji.present) {
       map['emoji'] = Variable<String>(emoji.value);
+    }
+    if (photoPath.present) {
+      map['photo_path'] = Variable<String>(photoPath.value);
     }
     if (kind.present) {
       map['kind'] = Variable<String>(kind.value);
@@ -14182,6 +14230,7 @@ class ChatsCompanion extends UpdateCompanion<Chat> {
           ..write('familyId: $familyId, ')
           ..write('title: $title, ')
           ..write('emoji: $emoji, ')
+          ..write('photoPath: $photoPath, ')
           ..write('kind: $kind, ')
           ..write('createdByMembershipId: $createdByMembershipId, ')
           ..write('createdAt: $createdAt, ')
@@ -15023,6 +15072,270 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
   }
 }
 
+class $PersonSettingsTable extends PersonSettings
+    with TableInfo<$PersonSettingsTable, PersonSetting> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PersonSettingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _personIdMeta = const VerificationMeta(
+    'personId',
+  );
+  @override
+  late final GeneratedColumn<String> personId = GeneratedColumn<String>(
+    'person_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta(
+    'content',
+  );
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+    'content',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [personId, name, content];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'person_settings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PersonSetting> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('person_id')) {
+      context.handle(
+        _personIdMeta,
+        personId.isAcceptableOrUnknown(data['person_id']!, _personIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_personIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('content')) {
+      context.handle(
+        _contentMeta,
+        content.isAcceptableOrUnknown(data['content']!, _contentMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_contentMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {personId, name};
+  @override
+  PersonSetting map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PersonSetting(
+      personId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}person_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content'],
+      )!,
+    );
+  }
+
+  @override
+  $PersonSettingsTable createAlias(String alias) {
+    return $PersonSettingsTable(attachedDatabase, alias);
+  }
+}
+
+class PersonSetting extends DataClass implements Insertable<PersonSetting> {
+  final String personId;
+  final String name;
+  final String content;
+  const PersonSetting({
+    required this.personId,
+    required this.name,
+    required this.content,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['person_id'] = Variable<String>(personId);
+    map['name'] = Variable<String>(name);
+    map['content'] = Variable<String>(content);
+    return map;
+  }
+
+  PersonSettingsCompanion toCompanion(bool nullToAbsent) {
+    return PersonSettingsCompanion(
+      personId: Value(personId),
+      name: Value(name),
+      content: Value(content),
+    );
+  }
+
+  factory PersonSetting.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PersonSetting(
+      personId: serializer.fromJson<String>(json['personId']),
+      name: serializer.fromJson<String>(json['name']),
+      content: serializer.fromJson<String>(json['content']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'personId': serializer.toJson<String>(personId),
+      'name': serializer.toJson<String>(name),
+      'content': serializer.toJson<String>(content),
+    };
+  }
+
+  PersonSetting copyWith({String? personId, String? name, String? content}) =>
+      PersonSetting(
+        personId: personId ?? this.personId,
+        name: name ?? this.name,
+        content: content ?? this.content,
+      );
+  PersonSetting copyWithCompanion(PersonSettingsCompanion data) {
+    return PersonSetting(
+      personId: data.personId.present ? data.personId.value : this.personId,
+      name: data.name.present ? data.name.value : this.name,
+      content: data.content.present ? data.content.value : this.content,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PersonSetting(')
+          ..write('personId: $personId, ')
+          ..write('name: $name, ')
+          ..write('content: $content')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(personId, name, content);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PersonSetting &&
+          other.personId == this.personId &&
+          other.name == this.name &&
+          other.content == this.content);
+}
+
+class PersonSettingsCompanion extends UpdateCompanion<PersonSetting> {
+  final Value<String> personId;
+  final Value<String> name;
+  final Value<String> content;
+  final Value<int> rowid;
+  const PersonSettingsCompanion({
+    this.personId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.content = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PersonSettingsCompanion.insert({
+    required String personId,
+    required String name,
+    required String content,
+    this.rowid = const Value.absent(),
+  }) : personId = Value(personId),
+       name = Value(name),
+       content = Value(content);
+  static Insertable<PersonSetting> custom({
+    Expression<String>? personId,
+    Expression<String>? name,
+    Expression<String>? content,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (personId != null) 'person_id': personId,
+      if (name != null) 'name': name,
+      if (content != null) 'content': content,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PersonSettingsCompanion copyWith({
+    Value<String>? personId,
+    Value<String>? name,
+    Value<String>? content,
+    Value<int>? rowid,
+  }) {
+    return PersonSettingsCompanion(
+      personId: personId ?? this.personId,
+      name: name ?? this.name,
+      content: content ?? this.content,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (personId.present) {
+      map['person_id'] = Variable<String>(personId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<String>(content.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PersonSettingsCompanion(')
+          ..write('personId: $personId, ')
+          ..write('name: $name, ')
+          ..write('content: $content, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $SettingsTable extends Settings with TableInfo<$SettingsTable, Setting> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -15282,6 +15595,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ChatsTable chats = $ChatsTable(this);
   late final $ChatMembersTable chatMembers = $ChatMembersTable(this);
   late final $ChatMessagesTable chatMessages = $ChatMessagesTable(this);
+  late final $PersonSettingsTable personSettings = $PersonSettingsTable(this);
   late final $SettingsTable settings = $SettingsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -15325,6 +15639,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     chats,
     chatMembers,
     chatMessages,
+    personSettings,
     settings,
   ];
 }
@@ -22880,6 +23195,7 @@ typedef $$ChatsTableCreateCompanionBuilder = ChatsCompanion Function({
   required String familyId,
   required String title,
   Value<String> emoji,
+  Value<String?> photoPath,
   required String kind,
   required String createdByMembershipId,
   required DateTime createdAt,
@@ -22891,6 +23207,7 @@ typedef $$ChatsTableUpdateCompanionBuilder = ChatsCompanion Function({
   Value<String> familyId,
   Value<String> title,
   Value<String> emoji,
+  Value<String?> photoPath,
   Value<String> kind,
   Value<String> createdByMembershipId,
   Value<DateTime> createdAt,
@@ -22923,6 +23240,11 @@ class $$ChatsTableFilterComposer extends Composer<_$AppDatabase, $ChatsTable> {
 
   ColumnFilters<String> get emoji => $composableBuilder(
     column: $table.emoji,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get photoPath => $composableBuilder(
+    column: $table.photoPath,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -22976,6 +23298,11 @@ class $$ChatsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get photoPath => $composableBuilder(
+    column: $table.photoPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get kind => $composableBuilder(
     column: $table.kind,
     builder: (column) => ColumnOrderings(column),
@@ -23017,6 +23344,9 @@ class $$ChatsTableAnnotationComposer
 
   GeneratedColumn<String> get emoji =>
       $composableBuilder(column: $table.emoji, builder: (column) => column);
+
+  GeneratedColumn<String> get photoPath =>
+      $composableBuilder(column: $table.photoPath, builder: (column) => column);
 
   GeneratedColumn<String> get kind =>
       $composableBuilder(column: $table.kind, builder: (column) => column);
@@ -23065,6 +23395,7 @@ class $$ChatsTableTableManager
                 Value<String> familyId = const Value.absent(),
                 Value<String> title = const Value.absent(),
                 Value<String> emoji = const Value.absent(),
+                Value<String?> photoPath = const Value.absent(),
                 Value<String> kind = const Value.absent(),
                 Value<String> createdByMembershipId = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -23075,6 +23406,7 @@ class $$ChatsTableTableManager
                 familyId: familyId,
                 title: title,
                 emoji: emoji,
+                photoPath: photoPath,
                 kind: kind,
                 createdByMembershipId: createdByMembershipId,
                 createdAt: createdAt,
@@ -23087,6 +23419,7 @@ class $$ChatsTableTableManager
                 required String familyId,
                 required String title,
                 Value<String> emoji = const Value.absent(),
+                Value<String?> photoPath = const Value.absent(),
                 required String kind,
                 required String createdByMembershipId,
                 required DateTime createdAt,
@@ -23097,6 +23430,7 @@ class $$ChatsTableTableManager
                 familyId: familyId,
                 title: title,
                 emoji: emoji,
+                photoPath: photoPath,
                 kind: kind,
                 createdByMembershipId: createdByMembershipId,
                 createdAt: createdAt,
@@ -23592,6 +23926,179 @@ typedef $$ChatMessagesTableProcessedTableManager =
       ChatMessage,
       PrefetchHooks Function()
     >;
+typedef $$PersonSettingsTableCreateCompanionBuilder =
+    PersonSettingsCompanion Function({
+      required String personId,
+      required String name,
+      required String content,
+      Value<int> rowid,
+    });
+typedef $$PersonSettingsTableUpdateCompanionBuilder =
+    PersonSettingsCompanion Function({
+      Value<String> personId,
+      Value<String> name,
+      Value<String> content,
+      Value<int> rowid,
+    });
+
+class $$PersonSettingsTableFilterComposer
+    extends Composer<_$AppDatabase, $PersonSettingsTable> {
+  $$PersonSettingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get personId => $composableBuilder(
+    column: $table.personId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PersonSettingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PersonSettingsTable> {
+  $$PersonSettingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get personId => $composableBuilder(
+    column: $table.personId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PersonSettingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PersonSettingsTable> {
+  $$PersonSettingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get personId =>
+      $composableBuilder(column: $table.personId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+}
+
+class $$PersonSettingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PersonSettingsTable,
+          PersonSetting,
+          $$PersonSettingsTableFilterComposer,
+          $$PersonSettingsTableOrderingComposer,
+          $$PersonSettingsTableAnnotationComposer,
+          $$PersonSettingsTableCreateCompanionBuilder,
+          $$PersonSettingsTableUpdateCompanionBuilder,
+          (
+            PersonSetting,
+            BaseReferences<_$AppDatabase, $PersonSettingsTable, PersonSetting>,
+          ),
+          PersonSetting,
+          PrefetchHooks Function()
+        > {
+  $$PersonSettingsTableTableManager(
+    _$AppDatabase db,
+    $PersonSettingsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PersonSettingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PersonSettingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PersonSettingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> personId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> content = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PersonSettingsCompanion(
+                personId: personId,
+                name: name,
+                content: content,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String personId,
+                required String name,
+                required String content,
+                Value<int> rowid = const Value.absent(),
+              }) => PersonSettingsCompanion.insert(
+                personId: personId,
+                name: name,
+                content: content,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PersonSettingsTable, PersonSetting>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PersonSettingsTable,
+                    PersonSetting
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PersonSettingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PersonSettingsTable,
+      PersonSetting,
+      $$PersonSettingsTableFilterComposer,
+      $$PersonSettingsTableOrderingComposer,
+      $$PersonSettingsTableAnnotationComposer,
+      $$PersonSettingsTableCreateCompanionBuilder,
+      $$PersonSettingsTableUpdateCompanionBuilder,
+      (
+        PersonSetting,
+        BaseReferences<_$AppDatabase, $PersonSettingsTable, PersonSetting>,
+      ),
+      PersonSetting,
+      PrefetchHooks Function()
+    >;
 typedef $$SettingsTableCreateCompanionBuilder = SettingsCompanion Function({
   required String name,
   required String content,
@@ -23808,6 +24315,8 @@ class $AppDatabaseManager {
       $$ChatMembersTableTableManager(_db, _db.chatMembers);
   $$ChatMessagesTableTableManager get chatMessages =>
       $$ChatMessagesTableTableManager(_db, _db.chatMessages);
+  $$PersonSettingsTableTableManager get personSettings =>
+      $$PersonSettingsTableTableManager(_db, _db.personSettings);
   $$SettingsTableTableManager get settings =>
       $$SettingsTableTableManager(_db, _db.settings);
 }

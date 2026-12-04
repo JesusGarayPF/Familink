@@ -12,6 +12,7 @@ import '../common.dart';
 import '../feed/post_card.dart';
 import '../feed/story_viewer.dart';
 import '../memories/timeline_grid.dart';
+import '../notify_settings_screen.dart';
 import '../stories/stories.dart';
 import '../sync/invite_sheet.dart';
 import '../tree/tree_screen.dart';
@@ -318,6 +319,15 @@ class _Details extends ConsumerWidget {
             title: const Text('Administra la familia'),
             value: pv.isAdmin,
             onChanged: (v) => ref.read(repoProvider).setRole(session, pv.membership, v ? 'admin' : 'member'),
+          ),
+        if (session.isAdmin && !isMe && !p.deceased)
+          ListTile(
+            leading: const Icon(Icons.notifications_outlined),
+            title: Text('Avisos de ${displayName(p)}'),
+            subtitle: const Text('Elegir qué avisos le llegan'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => NotifySettingsScreen(person: p))),
           ),
         if (session.isAdmin && !pv.hasAccount && !p.deceased)
           Padding(

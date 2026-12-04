@@ -2,10 +2,10 @@ name = "familia-relevo"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
-# Dirección de la app para Android: siempre la última versión publicada en
-# GitHub Releases (el archivo debe llamarse familink.apk).
+# Repositorio de GitHub de donde sale la app: /descargar lleva al APK de su
+# versión más reciente (también si está marcada como pre-release).
 [vars]
-APK_URL = "https://github.com/JesusGarayPF/Familink/releases/latest/download/familink.apk"
+GITHUB_REPO = "JesusGarayPF/Familink"
 
 [[durable_objects.bindings]]
 name = "NODOS"

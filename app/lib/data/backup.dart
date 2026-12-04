@@ -136,8 +136,11 @@ class BackupService {
       names[p.basename(st.audioPath)] = zipName;
       await zip.addFile(f, zipName, 0);
     }
-    for (final person in await db.select(db.persons).get()) {
-      final photo = person.photoPath;
+    final photoPaths = [
+      for (final person in await db.select(db.persons).get()) person.photoPath,
+      for (final chat in await db.select(db.chats).get()) chat.photoPath,
+    ];
+    for (final photo in photoPaths) {
       if (photo != null && await File(photo).exists()) {
         await zip.addFile(File(photo), 'miniaturas/${p.basename(photo)}', 0);
       }

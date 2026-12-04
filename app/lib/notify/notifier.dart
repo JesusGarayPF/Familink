@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Variable;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -77,8 +78,17 @@ class AlertService {
     return await android?.requestNotificationsPermission() ?? true;
   }
 
-  Future<NotifyPrefs> prefs() async {
-    Future<bool> on(String k) async => (await store.setting(k)) != '0';
+  /// Avisos que quiere [personId]. Se guardan por persona (se sincronizan
+  /// entre sus dispositivos); si aún no los ha tocado, valen los que tuviera
+  /// este dispositivo de antes, y si no, los de siempre.
+  Future<NotifyPrefs> prefs(String personId) async {
+    final rows = await store.db.customSelect(
+      "SELECT name, content FROM person_settings WHERE person_id = ? AND name LIKE 'notif_%'",
+      variables: [Variable.withString(personId)],
+    ).get();
+    final mine = {for (final r in rows) r.read<String>('name'): r.read<String>('content')};
+    Future<String?> get(String k) async => mine[k] ?? await store.setting(k);
+    Future<bool> on(String k) async => (await get(k)) != '0';
     return NotifyPrefs(
       birthdays: await on('notif_birthdays'),
       events: await on('notif_events'),
@@ -86,11 +96,14 @@ class AlertService {
       comments: await on('notif_comments'),
       plans: await on('notif_plans'),
       chat: await on('notif_chat'),
-      posts: (await store.setting('notif_posts')) == '1',
+      posts: (await get('notif_posts')) == '1',
     );
   }
 
-  Future<void> setPref(String key, bool value) => store.setSetting(key, value ? '1' : '0');
+  Future<void> setPref(String personId, String key, bool value) => store.db.customStatement(
+        'INSERT OR REPLACE INTO person_settings (person_id, name, content) VALUES (?, ?, ?)',
+        [personId, key, value ? '1' : '0'],
+      );
 
   /// Sustituye los avisos programados por [notices]. Solo toca los que
   /// programó la app (guarda sus ids), nunca los ya mostrados.

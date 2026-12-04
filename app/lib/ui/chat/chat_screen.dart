@@ -7,6 +7,7 @@ import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
 import '../memories/photo_viewer.dart';
+import 'chats_screen.dart' show ChatAvatar;
 import 'group_form_screen.dart';
 
 /// Una conversación: burbujas, fotos y respuestas, con letra grande y
@@ -162,7 +163,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           title: InkWell(
             onTap: d.chat.kind == 'group' ? () => _groupMenu(d) : null,
             child: Row(children: [
-              CircleAvatar(backgroundColor: scheme.primaryContainer, child: Text(d.chat.emoji, style: const TextStyle(fontSize: 20))),
+              ChatAvatar(d.chat, radius: 20, color: scheme.primaryContainer),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
