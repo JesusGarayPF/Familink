@@ -5,55 +5,49 @@ automáticas (`flutter test`) ya cubren la lógica de cada punto marcado
 con 🤖; esto es para comprobar que se ve y se usa bien.
 
 Para empezar: abre el **Lanzador Familink**, marca «Recompilar» y pulsa
-«Las dos a la vez». Esta vez hay que recompilar sí o sí: la base de datos
-pasa a la versión 10 (avisos por persona y foto de grupo).
+«Las dos a la vez». Para tu móvil real hace falta un APK nuevo (te lo genero
+cuando quieras): los recordatorios y el chat instantáneo cambian también allí.
 
-## Arreglos de tu ronda del 4 de diciembre (tarde)
+## Arreglos de tu ronda del 4 de diciembre (noche)
 
-### Importante para probar avisos y campana
-En el PC y en el emulador entras como **la misma persona** (Jesus): por eso la
-campana no tenía número y no llegaban avisos de planes. La app no te avisa de lo
-que haces tú mismo, sea desde el dispositivo que sea. Para probarlo hace falta
-que el otro dispositivo sea **otra persona** (p. ej. «jesus 2.0»): invítala desde
-el PC (su ficha → «Invitar a la app») y entra con ese código en el segundo móvil.
+- [ ] **Recordatorios de planes.** Familia → Avisos → nuevo botón «Probar un recordatorio dentro de 1 minuto». Pruébalo en el PC (deja la app abierta) y en el móvil (puedes cerrar la app y bloquear el móvil). Si llega, prueba uno de verdad: un plan dentro de 20 minutos con «Quince minutos antes».
+  - En el PC ahora los lanza la propia app (es el PC de la familia y está casi siempre abierto): solo llegan con la app abierta.
+  - En Android ahora llegan en su minuto (alarma exacta); antes Android podía retrasarlos mucho con el móvil en reposo.
+  - Recuerda: los recordatorios son de cada dispositivo (los que eliges en el plan valen para ese móvil o ese PC).
+- [ ] **Chat casi instantáneo.** Con la app abierta en los dos lados, un mensaje debe llegar en 1–2 segundos (antes 8–20). Pruébalo en casa (wifi) y con datos (por el relevo). Con la app en segundo plano sigue como antes (cada 20 s mientras esté abierta). 🤖
+  - Vale para todo, no solo el chat: un «me gusta», un plan nuevo… salen al momento.
+- [ ] **Foto del grupo, más a mano.** Toca la foto redonda de arriba en la conversación (lleva una camarita) → eliges la foto → **pantalla de recorte**: arrastra, acerca con los dedos, la rueda del ratón o los botones + y − → «Usar esta parte». También desde ⋮ → «Poner una foto», y en «Cambiar nombre o personas» tocando la foto.
+- [ ] **Foto del chat de toda la familia:** igual, pero solo para admins (camarita y ⋮ → «Cambiar la foto» / «Quitar la foto»). Con una cuenta que no es admin no debe salir.
+- [ ] **Foto de perfil:** también pasa por el recorte (toca la foto en la ficha).
+- [ ] **Quitar a alguien:** ahora está en el menú ⋮ de arriba a la derecha en su ficha («Quitar a … de la familia»), además del botón rojo abajo del todo en la pestaña «Ficha». Prueba con «te borro». 🤖
+  - Ojo: si no lo veías, puede que el PC no estuviera recompilado tras el último cambio; recompila esta vez.
 
-### Lo que he cambiado
-- [ ] **Próximamente:** un plan con hora desaparece una hora después de empezar (los de todo el día, al acabar el día). Mira Inicio y Calendario. 🤖
-- [ ] **Avisos por persona:** Familia → Avisos. Lo que elijas vale en todos tus dispositivos (cámbialo en el PC y míralo en el móvil tras sincronizar). 🤖
-- [ ] **Avisos de otra persona (solo admins):** en la ficha de alguien → «Avisos de …» → cambiar un interruptor → en su dispositivo sale igual. 🤖
-- [ ] **Árbol:** «+ Persona nueva» ya no tiene el interruptor «También en la familia de la app»: queda solo en el árbol y no aparece en Familia. 🤖
+## Pendiente de rondas anteriores
 - [ ] **Árbol → crear cuenta:** mantén pulsada a alguien del árbol → «Crear su cuenta en la app» → confirmar → aparece en Familia y sale su código de invitación.
 - [ ] Las personas que se crearon antes con cuenta (Bebe bobo, Scarlet, Mandoble…): mantenlas pulsadas en el árbol y apaga «También en la familia de la app» si no deben estar.
-- [ ] **Foto del grupo:** en un grupo → ⋮ → «Cambiar nombre o personas» → «Poner una foto». Se ve en la lista de chats y arriba en la conversación, también en el otro dispositivo. «Quitar la foto» vuelve al icono.
-- [ ] **Descarga del QR (404):** la release de GitHub estaba marcada como «pre-release» y el enlace de «la última» se las salta. Ahora el relevo busca él mismo la versión más reciente con APK. **Vuelve a publicar el relevo** (doble clic en `relevo\publicar.cmd`) y prueba otra vez el botón «Descargar Familink».
-- [ ] **Segundo móvil:** no arrancaba porque **no hay espacio en el disco**: necesita 7,4 GB y en C: quedan 2,5 GB. El lanzador ahora lo dice claramente en vez de quedarse esperando para siempre. Hace falta liberar unos 5 GB.
-
-- [ ] **Quitar a alguien (admin):** en su ficha, abajo del todo, «Quitar a … de la familia» (rojo) → confirmar. Desaparece de Familia, de los chats y de los cumpleaños; lo que publicó sigue ahí. Si estaba en el árbol, sigue en el árbol sin cuenta. 🤖
-- [ ] En el dispositivo de esa persona (p. ej. el segundo móvil), al sincronizar sale «Ya no estás en «familia»». Para volver: en el árbol → «Crear su cuenta en la app» → nueva invitación.
-- [ ] **Play Protect** en tu móvil real: «Más detalles» → «Instalar de todos modos».
-
-### Pendiente de tu ronda anterior
-- [ ] Recordatorio «Quince minutos antes» de un plan: ¿llegó?
-- [ ] Chat: Copiar, Borrar para todos; con el chat abierto no llegan avisos de esa conversación.
+- [ ] **Próximamente:** un plan con hora desaparece una hora después de empezar. 🤖
+- [ ] En el dispositivo de una persona quitada, al sincronizar sale «Ya no estás en la familia». Para volver: árbol → «Crear su cuenta en la app» → nueva invitación.
 - [ ] Borrar un elemento de una lista: el «Deshacer» flota sobre la barra, tiene X y se confirma solo a los 5 s.
 - [ ] Letra del móvil al máximo: Inicio, Voces vacío y calendario se ven bien.
 - [ ] Árbol: «+ Hermano o hermana». Amigo invisible con 3 personas y una pareja excluida. 🤖
-- [ ] Segundo móvil (cuando haya espacio): restaurar una copia y centrar las dos ventanas.
-- [ ] Relevo con datos (cuando el QR descargue): ver la sección siguiente.
+- [ ] Segundo móvil: restaurar una copia y centrar las dos ventanas.
 
 ### Relevo: conexión desde fuera de casa
 - [x] PC: «Conectado al relevo» sin configurar nada. Móvil: «Sincronizado».
-- [x] El QR escaneado con la cámara abre la página de invitación.
-- [ ] Móvil con datos (sin wifi): crea algo → llega al PC en ≈20 s, y al revés. En Dispositivos, la dirección de casa en naranja y la del relevo en verde.
+- [x] El QR escaneado con la cámara abre la página de invitación; la descarga funciona.
+- [x] «Copiar mi invitación» en la página y en la app.
+- [ ] Móvil con datos (sin wifi): crea algo → llega al PC enseguida, y al revés. En Dispositivos, la dirección de casa en naranja y la del relevo en verde.
 - [ ] Cierra la app del PC → el móvil (con datos) dice «El PC de la familia está apagado». Ábrela → vuelve solo.
-- [ ] «Copiar mi invitación» en la página → en la app, «Tengo un código» → pegar → entra.
-- [ ] En un móvil real: instalar el APK descargado, entrar, y comprobar avisos y recordatorios (la versión de publicación se optimiza distinto que la de pruebas).
 
 ## Sigue pendiente de antes
 - [ ] Cápsula de mañana (5 de diciembre): debe aparecer en Inicio «Se ha abierto una cápsula…» y llegar el aviso a las 9:00.
 - [ ] Historias de voz: en el emulador no graban (es el micrófono del emulador); en el PC sí. Probar a escucharlas.
 
 ## Ya probado ✅
+**4 de diciembre (noche):** avisos por persona y de otra persona (con jesus y jesus 2.0);
+borrar mensajes; copiar invitaciones (página y app) y QR; APK instalado en el móvil real
+(Play Protect); el segundo emulador arranca.
+
 **4 de diciembre (tarde):** los avisos asoman en pantalla; plan creado en el PC aparece en el
 móvil; apuntarse desde el PC a un plan del móvil; cambiar la hora; los tres interruptores
 nuevos («Cada publicación nueva» apagado); avisos en el PC; editar los campos del plan;

@@ -1,5 +1,6 @@
 // Habla con el sistema de avisos de Android / Windows: programa los avisos
 // que calcula el planificador y muestra los inmediatos (comentarios).
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -105,6 +106,15 @@ class AlertService {
         [personId, key, value ? '1' : '0'],
       );
 
+  /// En Windows los recordatorios los lanza la propia app con temporizadores:
+  /// es el PC de la familia y está casi siempre abierto, y así no dependemos
+  /// de los avisos programados del sistema, que con apps sin instalador no
+  /// siempre saltan.
+  final _timers = <int, Timer>{};
+
+  /// Los recordatorios solo saltan con la app abierta (Windows).
+  bool get closesWithApp => Platform.isWindows;
+
   /// Sustituye los avisos programados por [notices]. Solo toca los que
   /// programó la app (guarda sus ids), nunca los ya mostrados.
   Future<void> reschedule(List<PlannedNotice> notices) async {
@@ -113,25 +123,68 @@ class AlertService {
     final previous = ((jsonDecode(await store.setting('notif_ids') ?? '[]')) as List).cast<int>();
     final next = {for (final n in notices) n.id};
     for (final id in previous) {
-      if (!next.contains(id)) await _plugin.cancel(id: id);
+      if (!next.contains(id) || Platform.isWindows) await _plugin.cancel(id: id);
     }
+    for (final t in _timers.values) {
+      t.cancel();
+    }
+    _timers.clear();
+    final mode = await _androidMode();
     for (final n in notices) {
       try {
+        if (Platform.isWindows) {
+          final wait = n.at.difference(DateTime.now());
+          if (wait.isNegative) continue;
+          _timers[n.id] = Timer(wait, () {
+            _timers.remove(n.id);
+            _plugin.show(id: n.id, title: n.title, body: n.body, notificationDetails: _details);
+          });
+          continue;
+        }
         await _plugin.zonedSchedule(
           id: n.id,
           title: n.title,
           body: n.body,
           scheduledDate: tz.TZDateTime.from(n.at, tz.local),
           notificationDetails: _details,
-          // Sin alarma exacta: no hace falta un permiso especial y el aviso
-          // llega con un margen de pocos minutos.
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          androidScheduleMode: mode,
         );
       } catch (e) {
         debugPrint('No se pudo programar el aviso ${n.key}: $e');
       }
     }
     await store.setSetting('notif_ids', jsonEncode(next.toList()));
+  }
+
+  /// Con alarma exacta el recordatorio llega en su minuto; sin ella, Android
+  /// puede retrasarlo bastante (sobre todo con el móvil en reposo).
+  Future<AndroidScheduleMode> _androidMode() async {
+    if (!Platform.isAndroid) return AndroidScheduleMode.inexactAllowWhileIdle;
+    final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    final exact = await android?.canScheduleExactNotifications() ?? false;
+    return exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle;
+  }
+
+  /// Programa un aviso de prueba dentro de [after], por el mismo camino que
+  /// los recordatorios de verdad.
+  Future<void> testReminder({Duration after = const Duration(minutes: 1)}) async {
+    if (!supported) return;
+    await init();
+    final n = PlannedNotice('prueba-recordatorio', DateTime.now().add(after), 'Recordatorio de prueba',
+        'Si ves esto, los recordatorios de planes funcionan en este dispositivo.');
+    if (Platform.isWindows) {
+      _timers[n.id]?.cancel();
+      _timers[n.id] = Timer(after, () => _plugin.show(id: n.id, title: n.title, body: n.body, notificationDetails: _details));
+      return;
+    }
+    await _plugin.zonedSchedule(
+      id: n.id,
+      title: n.title,
+      body: n.body,
+      scheduledDate: tz.TZDateTime.from(n.at, tz.local),
+      notificationDetails: _details,
+      androidScheduleMode: await _androidMode(),
+    );
   }
 
   Future<void> showNow(String key, String title, String body, {bool chat = false}) async {

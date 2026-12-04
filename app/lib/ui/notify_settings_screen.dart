@@ -138,6 +138,32 @@ class _NotifySettingsScreenState extends ConsumerState<NotifySettingsScreen> {
                         : null,
                   ),
                 ),
+                if (_isMine)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.alarm_outlined),
+                      label: const Text('Probar un recordatorio dentro de 1 minuto'),
+                      onPressed: notifier.supported
+                          ? () async {
+                              if (!await notifier.requestPermission()) {
+                                if (context.mounted) {
+                                  showMessage(context, 'Los avisos están desactivados en los ajustes del móvil.');
+                                }
+                                return;
+                              }
+                              await notifier.testReminder();
+                              if (context.mounted) {
+                                showMessage(
+                                    context,
+                                    notifier.closesWithApp
+                                        ? 'Listo. En un minuto te llegará un recordatorio de prueba (deja la app abierta).'
+                                        : 'Listo. En un minuto te llegará un recordatorio de prueba, aunque cierres la app o bloquees el móvil.');
+                              }
+                            }
+                          : null,
+                    ),
+                  ),
               ],
             ),
     );

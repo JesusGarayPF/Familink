@@ -1,6 +1,7 @@
 // Registro de cambios local: convierte las filas tocadas en cambios con
 // reloj híbrido (HLC), calcula qué le falta a cada dispositivo y aplica
 // los cambios recibidos con «gana el más reciente» por fila.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -65,6 +66,20 @@ class SyncStore {
   int _lastMillis = 0;
   int _counter = 0;
 
+  final _changed = StreamController<void>.broadcast();
+
+  /// Avisa cada vez que el registro tiene cambios nuevos (propios o
+  /// recibidos). Lo usan las peticiones en espera de los móviles.
+  Stream<void> get onChange => _changed.stream;
+
+  /// ¿Tiene este registro algo que no esté en [have]?
+  Future<bool> isAheadOf(Map<String, int> have) async {
+    for (final e in (await vector()).entries) {
+      if (e.value > (have[e.key] ?? 0)) return true;
+    }
+    return false;
+  }
+
   // ------------------------------------------------------------- Ajustes
 
   Future<String?> setting(String name) async {
@@ -115,7 +130,7 @@ class SyncStore {
   /// Convierte las filas pendientes en cambios del registro.
   Future<int> flush() async {
     final device = await deviceId();
-    return db.transaction(() async {
+    final n = await db.transaction(() async {
       final pending = await db.customSelect('SELECT tbl, pk FROM sync_pending').get();
       if (pending.isEmpty) return 0;
       final maxRow = await db
@@ -142,6 +157,8 @@ class SyncStore {
       }
       return pending.length;
     });
+    if (n > 0) _changed.add(null);
+    return n;
   }
 
   Future<Map<String, Object?>?> _readRow(TableInfo table, String pk) async {
@@ -200,6 +217,7 @@ class SyncStore {
     final base = await files.baseDir();
     final touched = <TableInfo>{};
     var applied = 0;
+    var fresh = 0;
     await db.transaction(() async {
       await db.customStatement('UPDATE sync_flag SET applying = 1');
       try {
@@ -214,6 +232,7 @@ class SyncStore {
             'INSERT INTO sync_changes (origin, seq, hlc, tbl, pk, data) VALUES (?, ?, ?, ?, ?, ?)',
             [c.origin, c.seq, c.hlc, c.tbl, c.pk, c.data == null ? null : jsonEncode(c.data)],
           );
+          fresh++;
           final table = _tables[c.tbl];
           if (table == null) continue;
           final current = await db
@@ -235,6 +254,7 @@ class SyncStore {
     if (touched.isNotEmpty) {
       db.notifyUpdates({for (final t in touched) TableUpdate.onTable(t)});
     }
+    if (fresh > 0) _changed.add(null);
     return applied;
   }
 

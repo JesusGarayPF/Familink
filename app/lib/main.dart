@@ -26,10 +26,28 @@ class FamiliaApp extends ConsumerStatefulWidget {
 }
 
 class _FamiliaAppState extends ConsumerState<FamiliaApp> {
+  AppLifecycleListener? _life;
+
   @override
   void initState() {
     super.initState();
     _startSync();
+    // Al volver a la app se pone al día enseguida; en segundo plano deja de
+    // esperar mensajes al instante (ahorra batería y peticiones).
+    _life = AppLifecycleListener(
+      onResume: () {
+        final sync = ref.read(syncServiceProvider);
+        sync.watch(true);
+        sync.kick();
+      },
+      onPause: () => ref.read(syncServiceProvider).watch(false),
+    );
+  }
+
+  @override
+  void dispose() {
+    _life?.dispose();
+    super.dispose();
   }
 
   /// Sincroniza en segundo plano mientras la app está abierta. En

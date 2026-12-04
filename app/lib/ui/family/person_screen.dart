@@ -3,7 +3,6 @@ import 'dart:ui';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../data/database.dart';
 import '../../data/providers.dart';
@@ -13,6 +12,7 @@ import '../feed/post_card.dart';
 import '../feed/story_viewer.dart';
 import '../memories/timeline_grid.dart';
 import '../notify_settings_screen.dart';
+import '../photo_crop.dart';
 import '../stories/stories.dart';
 import '../sync/invite_sheet.dart';
 import '../tree/tree_screen.dart';
@@ -62,6 +62,23 @@ class PersonScreen extends ConsumerWidget {
                       icon: const Icon(Icons.edit_outlined),
                       onPressed: () =>
                           Navigator.push(context, MaterialPageRoute(builder: (_) => PersonFormScreen(existing: pv))),
+                    ),
+                  if (session.isAdmin && !isMe)
+                    PopupMenuButton<String>(
+                      tooltip: 'Más opciones',
+                      onSelected: (v) {
+                        if (v == 'remove') confirmRemoveFromFamily(context, ref, session, pv);
+                      },
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: 'remove',
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.person_remove_outlined, color: Theme.of(context).colorScheme.error),
+                            title: Text('Quitar a ${displayName(p)} de la familia'),
+                          ),
+                        ),
+                      ],
                     ),
                 ],
                 flexibleSpace: FlexibleSpaceBar(
@@ -142,7 +159,7 @@ class _ProfileHeader extends ConsumerWidget {
   final bool isMe;
 
   Future<void> _changePhoto(BuildContext context, WidgetRef ref) async {
-    final x = await ImagePicker().pickImage(source: ImageSource.gallery);
+    final x = await pickAndCropPhoto(context, title: 'Foto de ${displayName(pv.person)}');
     if (x == null) return;
     await ref.read(repoProvider).setPersonPhoto(pv.person.id, x);
   }
@@ -362,21 +379,7 @@ class _Details extends ConsumerWidget {
               ),
               icon: const Icon(Icons.person_remove_outlined),
               label: Text('Quitar a ${displayName(p)} de la familia'),
-              onPressed: () async {
-                final ok = await confirmAction(
-                  context,
-                  title: '¿Quitar a ${displayName(p)}?',
-                  message: 'Dejará de aparecer en Familia, en los chats y en los cumpleaños, y perderá su cuenta. '
-                      'Lo que haya publicado se conserva. Si está en el árbol genealógico, seguirá ahí.',
-                  action: 'Quitar',
-                );
-                if (!ok) return;
-                await ref.read(repoProvider).removeFromFamily(session, pv);
-                if (context.mounted) {
-                  showMessage(context, '${displayName(p)} ya no está en la familia de la app');
-                  Navigator.pop(context);
-                }
-              },
+              onPressed: () => confirmRemoveFromFamily(context, ref, session, pv),
             ),
           ),
         const SizedBox(height: 32),
@@ -457,4 +460,22 @@ class _PrivateSection extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Pregunta y, si se confirma, quita a [pv] de la familia de la app (solo
+/// admins). Después vuelve atrás: su ficha ya no tiene sentido.
+Future<void> confirmRemoveFromFamily(BuildContext context, WidgetRef ref, Session session, PersonView pv) async {
+  final name = displayName(pv.person);
+  final ok = await confirmAction(
+    context,
+    title: '¿Quitar a $name?',
+    message: 'Dejará de aparecer en Familia, en los chats y en los cumpleaños, y perderá su cuenta. '
+        'Lo que haya publicado se conserva. Si está en el árbol genealógico, seguirá ahí.',
+    action: 'Quitar',
+  );
+  if (!ok) return;
+  await ref.read(repoProvider).removeFromFamily(session, pv);
+  if (!context.mounted) return;
+  showMessage(context, '$name ya no está en la familia de la app');
+  Navigator.maybePop(context);
 }
