@@ -1,0 +1,673 @@
+// Modelo de datos local (SQLite vía Drift).
+//
+// Refleja el documento de alcance del MVP: Persona separada de Usuario,
+// todo el contenido cuelga de una Familia a través de una Membresía, y el
+// archivo físico (MediaFiles) va separado de dónde se usa (PostMedia,
+// AlbumMedia) y de en qué dispositivos está (FileLocations).
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+
+part 'database.g.dart';
+
+@DataClassName('Family')
+class Families extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('Person')
+class Persons extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get nickname => text().nullable()();
+  DateTimeColumn get birthDate => dateTime().nullable()();
+  BoolColumn get deceased => boolean().withDefault(const Constant(false))();
+  TextColumn get photoPath => text().nullable()();
+
+  /// Solo está en el árbol genealógico (p. ej. un bisabuelo importado):
+  /// no sale en el carrusel, ni en la lista de Familia, ni en avisos.
+  BoolColumn get treeOnly => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Datos personales restringidos: solo los ven la propia persona, sus
+/// tutores y los admins.
+@DataClassName('PrivateDetail')
+class PrivateDetails extends Table {
+  TextColumn get personId => text()();
+  TextColumn get allergies => text().nullable()();
+  TextColumn get sizes => text().nullable()();
+  TextColumn get address => text().nullable()();
+  TextColumn get phone => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {personId};
+}
+
+/// Una persona con cuenta. Las personas sin fila aquí no tienen cuenta
+/// (bebés, abuelos sin móvil, fallecidos).
+@DataClassName('AppUser')
+class Users extends Table {
+  TextColumn get id => text()();
+  TextColumn get personId => text().unique()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Persona dentro de una familia. Nunca se borra: se da de baja (leftAt),
+/// así la autoría histórica se conserva.
+@DataClassName('Membership')
+class Memberships extends Table {
+  TextColumn get id => text()();
+  TextColumn get personId => text()();
+  TextColumn get familyId => text()();
+  TextColumn get role => text()(); // 'admin' | 'member'
+  DateTimeColumn get joinedAt => dateTime()();
+  DateTimeColumn get leftAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('Guardianship')
+class Guardianships extends Table {
+  TextColumn get guardianId => text()();
+  TextColumn get wardId => text()();
+
+  @override
+  Set<Column> get primaryKey => {guardianId, wardId};
+}
+
+@DataClassName('Device')
+class Devices extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  BoolColumn get isThisDevice => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get lastSyncAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('Post')
+class Posts extends Table {
+  TextColumn get id => text()();
+  TextColumn get familyId => text()();
+  TextColumn get authorMembershipId => text()();
+  TextColumn get body => text().withDefault(const Constant(''))();
+  DateTimeColumn get memoryDate => dateTime()();
+  DateTimeColumn get publishedAt => dateTime()();
+  DateTimeColumn get editedAt => dateTime().nullable()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// El archivo físico. Tres fechas: captura (EXIF), recuerdo (editable)
+/// y subida (createdAt).
+@DataClassName('MediaFile')
+class MediaFiles extends Table {
+  TextColumn get id => text()();
+  TextColumn get familyId => text()();
+  TextColumn get authorMembershipId => text()();
+  TextColumn get sha256 => text().unique()();
+  TextColumn get mimeType => text()();
+  IntColumn get sizeBytes => integer()();
+  DateTimeColumn get capturedAt => dateTime().nullable()();
+  DateTimeColumn get memoryDate => dateTime()();
+  DateTimeColumn get createdAt => dateTime()();
+  TextColumn get originalPath => text()();
+  TextColumn get thumbPath => text()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('PostMediaLink')
+class PostMedia extends Table {
+  TextColumn get postId => text()();
+  TextColumn get mediaId => text()();
+  IntColumn get position => integer()();
+
+  @override
+  Set<Column> get primaryKey => {postId, mediaId};
+}
+
+/// Dónde existe una copia física de cada archivo.
+@DataClassName('FileLocation')
+class FileLocations extends Table {
+  TextColumn get mediaId => text()();
+  TextColumn get deviceId => text()();
+  DateTimeColumn get verifiedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {mediaId, deviceId};
+}
+
+@DataClassName('Album')
+class Albums extends Table {
+  TextColumn get id => text()();
+  TextColumn get familyId => text()();
+  TextColumn get authorMembershipId => text()();
+  TextColumn get title => text()();
+  BoolColumn get collaborative => boolean().withDefault(const Constant(true))();
+  TextColumn get sortMode => text().withDefault(const Constant('date'))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('AlbumMediaLink')
+class AlbumMedia extends Table {
+  TextColumn get albumId => text()();
+  TextColumn get mediaId => text()();
+  IntColumn get position => integer()();
+  TextColumn get addedByMembershipId => text()();
+
+  @override
+  Set<Column> get primaryKey => {albumId, mediaId};
+}
+
+@DataClassName('Tag')
+class Tags extends Table {
+  TextColumn get id => text()();
+  TextColumn get personId => text()();
+  TextColumn get postId => text().nullable()();
+  TextColumn get mediaId => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('Comment')
+class Comments extends Table {
+  TextColumn get id => text()();
+  TextColumn get postId => text()();
+  TextColumn get authorMembershipId => text()();
+  TextColumn get body => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Una reacción por membresía y publicación. [kind] es el emoji elegido
+/// entre las reacciones de la familia.
+@DataClassName('Reaction')
+class Reactions extends Table {
+  TextColumn get postId => text()();
+  TextColumn get membershipId => text()();
+  TextColumn get kind => text().withDefault(const Constant('❤️'))();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {postId, membershipId};
+}
+
+@DataClassName('FamilyEvent')
+class Events extends Table {
+  TextColumn get id => text()();
+  TextColumn get familyId => text()();
+  TextColumn get title => text()();
+  TextColumn get location => text().nullable()();
+  DateTimeColumn get startsAt => dateTime()();
+  BoolColumn get allDay => boolean().withDefault(const Constant(false))();
+  TextColumn get createdByMembershipId => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  // v9: detalles del plan y última edición (para avisar de cambios).
+  TextColumn get notes => text().nullable()();
+  DateTimeColumn get updatedAt => dateTime().nullable()();
+  TextColumn get updatedByMembershipId => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('Attendance')
+class Attendances extends Table {
+  TextColumn get eventId => text()();
+  TextColumn get personId => text()();
+  TextColumn get response => text()(); // 'yes' | 'no' | 'maybe'
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {eventId, personId};
+}
+
+@DataClassName('AuditEntry')
+class AuditEntries extends Table {
+  TextColumn get id => text()();
+  TextColumn get membershipId => text()();
+  TextColumn get action => text()();
+  TextColumn get targetId => text().nullable()();
+  DateTimeColumn get at => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Lista compartida: la compra, la maleta, tareas… o una lista de deseos
+/// de una persona (kind = 'wishes', ownerPersonId = de quién son).
+@DataClassName('FamilyList')
+class FamilyLists extends Table {
+  TextColumn get id => text()();
+  TextColumn get familyId => text()();
+  TextColumn get authorMembershipId => text()();
+  TextColumn get title => text()();
+  TextColumn get kind => text().withDefault(const Constant('normal'))();
+  TextColumn get ownerPersonId => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('ListItem')
+class ListItems extends Table {
+  TextColumn get id => text()();
+  TextColumn get listId => text()();
+  TextColumn get body => text()();
+  TextColumn get note => text().nullable()();
+  BoolColumn get done => boolean().withDefault(const Constant(false))();
+  TextColumn get assigneePersonId => text().nullable()();
+
+  /// Solo en listas de deseos: quién se encarga del regalo. El dueño de la
+  /// lista no lo ve.
+  TextColumn get reservedByPersonId => text().nullable()();
+  IntColumn get position => integer()();
+  TextColumn get createdByMembershipId => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Cápsula del tiempo: mensaje y fotos que no se ven hasta [opensAt].
+/// Antes de abrirse solo su autor ve contenido y destinatarios.
+@DataClassName('Capsule')
+class Capsules extends Table {
+  TextColumn get id => text()();
+  TextColumn get familyId => text()();
+  TextColumn get authorMembershipId => text()();
+  TextColumn get title => text()();
+  TextColumn get message => text().withDefault(const Constant(''))();
+  DateTimeColumn get opensAt => dateTime()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Sin filas = para toda la familia.
+@DataClassName('CapsuleRecipient')
+class CapsuleRecipients extends Table {
+  TextColumn get capsuleId => text()();
+  TextColumn get personId => text()();
+
+  @override
+  Set<Column> get primaryKey => {capsuleId, personId};
+}
+
+@DataClassName('CapsuleMediaLink')
+class CapsuleMedia extends Table {
+  TextColumn get capsuleId => text()();
+  TextColumn get mediaId => text()();
+  IntColumn get position => integer()();
+
+  @override
+  Set<Column> get primaryKey => {capsuleId, mediaId};
+}
+
+/// Las reacciones que usa cada familia (las elige y edita un admin).
+@DataClassName('ReactionKind')
+class ReactionKinds extends Table {
+  TextColumn get id => text()();
+  TextColumn get familyId => text()();
+  TextColumn get emoji => text()();
+  TextColumn get label => text()();
+  IntColumn get position => integer()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Pregunta de la semana. Con [weekStart] = la semana en la que sale;
+/// sin él, es una propuesta de alguien de la familia que espera su turno.
+@DataClassName('WeeklyQuestion')
+class WeeklyQuestions extends Table {
+  TextColumn get id => text()();
+  TextColumn get familyId => text()();
+  TextColumn get body => text()();
+  DateTimeColumn get weekStart => dateTime().nullable()();
+  TextColumn get proposedByMembershipId => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('QuestionAnswer')
+class QuestionAnswers extends Table {
+  TextColumn get id => text()();
+  TextColumn get questionId => text()();
+  TextColumn get authorMembershipId => text()();
+  TextColumn get body => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Amigo invisible: un sorteo de regalos entre participantes.
+@DataClassName('SecretSanta')
+class SecretSantas extends Table {
+  TextColumn get id => text()();
+  TextColumn get familyId => text()();
+  TextColumn get title => text()();
+  TextColumn get budget => text().nullable()();
+  DateTimeColumn get exchangeDate => dateTime().nullable()();
+  TextColumn get createdByMembershipId => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get drawnAt => dateTime().nullable()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('SantaParticipant')
+class SantaParticipants extends Table {
+  TextColumn get drawId => text()();
+  TextColumn get personId => text()();
+
+  @override
+  Set<Column> get primaryKey => {drawId, personId};
+}
+
+/// Parejas que no pueden tocarse entre sí (p. ej. un matrimonio).
+@DataClassName('SantaExclusion')
+class SantaExclusions extends Table {
+  TextColumn get drawId => text()();
+  TextColumn get personA => text()();
+  TextColumn get personB => text()();
+
+  @override
+  Set<Column> get primaryKey => {drawId, personA, personB};
+}
+
+/// Resultado del sorteo. La app solo enseña a cada uno su fila.
+@DataClassName('SantaAssignment')
+class SantaAssignments extends Table {
+  TextColumn get drawId => text()();
+  TextColumn get giverPersonId => text()();
+  TextColumn get receiverPersonId => text()();
+
+  @override
+  Set<Column> get primaryKey => {drawId, giverPersonId};
+}
+
+/// Historia hablada: alguien (a menudo un abuelo) cuenta algo y se graba.
+@DataClassName('VoiceStory')
+class VoiceStories extends Table {
+  TextColumn get id => text()();
+  TextColumn get familyId => text()();
+  TextColumn get narratorPersonId => text()();
+  TextColumn get recordedByMembershipId => text()();
+  TextColumn get prompt => text()();
+  TextColumn get sha256 => text()();
+  TextColumn get audioPath => text()();
+  IntColumn get durationSeconds => integer()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Conversación. kind = 'family' (toda la familia; no tiene lista de
+/// miembros) o 'group' (solo quien está en ChatMembers), al estilo de las
+/// comunidades de WhatsApp.
+@DataClassName('Chat')
+class Chats extends Table {
+  TextColumn get id => text()();
+  TextColumn get familyId => text()();
+  TextColumn get title => text()();
+  TextColumn get emoji => text().withDefault(const Constant('💬'))();
+  TextColumn get kind => text()();
+  TextColumn get createdByMembershipId => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('ChatMember')
+class ChatMembers extends Table {
+  TextColumn get chatId => text()();
+  TextColumn get personId => text()();
+  DateTimeColumn get joinedAt => dateTime()();
+  DateTimeColumn get leftAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {chatId, personId};
+}
+
+@DataClassName('ChatMessage')
+class ChatMessages extends Table {
+  TextColumn get id => text()();
+  TextColumn get chatId => text()();
+  TextColumn get authorMembershipId => text()();
+  TextColumn get body => text()();
+  TextColumn get mediaId => text().nullable()(); // foto adjunta
+  TextColumn get replyToId => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Parentesco. kind = 'parent' (A es padre o madre de B), 'partner' o
+/// 'sibling' (hermanos sin padres conocidos en el árbol).
+@DataClassName('Relationship')
+class Relationships extends Table {
+  TextColumn get id => text()();
+  TextColumn get familyId => text()();
+  TextColumn get personA => text()();
+  TextColumn get personB => text()();
+  TextColumn get kind => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Nodos familiares: equipos de escritorio de los admins que hacen de
+/// servidor y guardan la copia maestra. Se sincroniza, así cada móvil
+/// aprende solo a qué direcciones conectarse.
+@DataClassName('FamilyNode')
+class Nodes extends Table {
+  TextColumn get id => text()(); // id del dispositivo
+  TextColumn get name => text()();
+  TextColumn get urls => text()(); // lista JSON de direcciones
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Ajustes de este dispositivo. Nunca se sincroniza.
+@DataClassName('Setting')
+class Settings extends Table {
+  TextColumn get name => text()();
+  TextColumn get content => text()();
+
+  @override
+  Set<Column> get primaryKey => {name};
+}
+
+@DriftDatabase(tables: [
+  Families,
+  Persons,
+  PrivateDetails,
+  Users,
+  Memberships,
+  Guardianships,
+  Devices,
+  Posts,
+  MediaFiles,
+  PostMedia,
+  FileLocations,
+  Albums,
+  AlbumMedia,
+  Tags,
+  Comments,
+  Reactions,
+  Events,
+  Attendances,
+  AuditEntries,
+  Nodes,
+  FamilyLists,
+  ListItems,
+  Capsules,
+  CapsuleRecipients,
+  CapsuleMedia,
+  ReactionKinds,
+  WeeklyQuestions,
+  QuestionAnswers,
+  SecretSantas,
+  SantaParticipants,
+  SantaExclusions,
+  SantaAssignments,
+  VoiceStories,
+  Relationships,
+  Chats,
+  ChatMembers,
+  ChatMessages,
+  Settings,
+])
+class AppDatabase extends _$AppDatabase {
+  AppDatabase([QueryExecutor? executor])
+      : super(executor ?? driftDatabase(name: 'familia'));
+
+  @override
+  int get schemaVersion => 9;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) => m.createAll(),
+        onUpgrade: (m, from, to) async {
+          if (from < 2) await m.createTable(nodes);
+          if (from < 3) {
+            for (final TableInfo t in [familyLists, listItems, capsules, capsuleRecipients, capsuleMedia]) {
+              await m.createTable(t);
+            }
+          }
+          if (from < 4) {
+            await m.addColumn(reactions, reactions.kind);
+            await m.createTable(reactionKinds);
+          }
+          if (from < 5) {
+            await m.createTable(weeklyQuestions);
+            await m.createTable(questionAnswers);
+          }
+          if (from < 6) {
+            for (final TableInfo t in [secretSantas, santaParticipants, santaExclusions, santaAssignments]) {
+              await m.createTable(t);
+            }
+          }
+          if (from < 7) await m.createTable(voiceStories);
+          if (from < 8) {
+            await m.addColumn(persons, persons.treeOnly);
+            await m.createTable(relationships);
+          }
+          if (from < 9) {
+            await m.addColumn(events, events.notes);
+            await m.addColumn(events, events.updatedAt);
+            await m.addColumn(events, events.updatedByMembershipId);
+            for (final TableInfo t in [chats, chatMembers, chatMessages]) {
+              await m.createTable(t);
+            }
+          }
+        },
+        beforeOpen: (_) => ensureSyncSchema(this),
+      );
+}
+
+/// Tablas que nunca salen del dispositivo.
+const localOnlyTables = {'settings'};
+
+/// Crea (si faltan) las tablas del registro de cambios y los disparadores
+/// que apuntan cada fila tocada en `sync_pending`. Mientras se aplican
+/// cambios recibidos, `sync_flag.applying = 1` y los disparadores callan.
+Future<void> ensureSyncSchema(GeneratedDatabase db) async {
+  const ddl = [
+    'CREATE TABLE IF NOT EXISTS sync_changes (origin TEXT NOT NULL, seq INTEGER NOT NULL, '
+        'hlc TEXT NOT NULL, tbl TEXT NOT NULL, pk TEXT NOT NULL, data TEXT, PRIMARY KEY (origin, seq))',
+    'CREATE TABLE IF NOT EXISTS sync_versions (tbl TEXT NOT NULL, pk TEXT NOT NULL, hlc TEXT NOT NULL, '
+        'PRIMARY KEY (tbl, pk))',
+    'CREATE TABLE IF NOT EXISTS sync_pending (tbl TEXT NOT NULL, pk TEXT NOT NULL, PRIMARY KEY (tbl, pk))',
+    'CREATE TABLE IF NOT EXISTS sync_flag (id INTEGER PRIMARY KEY CHECK (id = 1), applying INTEGER NOT NULL)',
+    'INSERT OR IGNORE INTO sync_flag VALUES (1, 0)',
+    'UPDATE sync_flag SET applying = 0',
+    'CREATE TABLE IF NOT EXISTS sync_peers (url TEXT PRIMARY KEY, last_ok INTEGER, last_error TEXT)',
+  ];
+  for (final s in ddl) {
+    await db.customStatement(s);
+  }
+  for (final t in db.allTables) {
+    final name = t.actualTableName;
+    if (localOnlyTables.contains(name)) continue;
+    final pk = t.$primaryKey.map((c) => c.name).toList();
+    for (final (event, ref) in [('INSERT', 'NEW'), ('UPDATE', 'NEW'), ('DELETE', 'OLD')]) {
+      final keys = pk.map((c) => '$ref.$c').join(', ');
+      // Versión 1 usaba «INSERT OR IGNORE», pero dentro de un disparador
+      // SQLite aplica la regla de conflicto de la sentencia exterior (p. ej.
+      // un upsert) y fallaba. Se sustituye por una comprobación explícita.
+      await db.customStatement('DROP TRIGGER IF EXISTS sync_${event.toLowerCase()}_$name');
+      await db.customStatement(
+        'CREATE TRIGGER IF NOT EXISTS sync2_${event.toLowerCase()}_$name AFTER $event ON $name '
+        'WHEN (SELECT applying FROM sync_flag) = 0 BEGIN '
+        "INSERT INTO sync_pending SELECT '$name', json_array($keys) "
+        "WHERE NOT EXISTS (SELECT 1 FROM sync_pending WHERE tbl = '$name' AND pk = json_array($keys)); END",
+      );
+    }
+  }
+  // Lo que ya existía antes de la sincronización entra una sola vez.
+  final done = await db
+      .customSelect("SELECT 1 FROM settings WHERE name = 'sync_backfilled'")
+      .getSingleOrNull();
+  if (done == null) {
+    for (final t in db.allTables) {
+      final name = t.actualTableName;
+      if (localOnlyTables.contains(name)) continue;
+      final keys = t.$primaryKey.map((c) => c.name).join(', ');
+      await db.customStatement(
+          "INSERT OR IGNORE INTO sync_pending SELECT '$name', json_array($keys) FROM $name");
+    }
+    await db.customStatement("INSERT OR REPLACE INTO settings VALUES ('sync_backfilled', '1')");
+  }
+}

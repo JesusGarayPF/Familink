@@ -1,0 +1,17 @@
+name = "familia-relevo"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Dirección de la app para Android: siempre la última versión publicada en
+# GitHub Releases (el archivo debe llamarse familink.apk).
+[vars]
+APK_URL = "https://github.com/JesusGarayPF/Familink/releases/latest/download/familink.apk"
+
+[[durable_objects.bindings]]
+name = "NODOS"
+class_name = "Nodo"
+
+# Objetos duraderos con SQLite: los únicos disponibles en el plan gratuito.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Nodo"]

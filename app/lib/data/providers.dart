@@ -1,0 +1,212 @@
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../notify/notifier.dart';
+import '../notify/notify_controller.dart';
+import '../sync/node_server.dart';
+import '../sync/sync_service.dart';
+import '../sync/sync_store.dart';
+import 'backup.dart';
+import 'database.dart';
+import 'file_store.dart';
+import 'repository.dart';
+
+final databaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase();
+  ref.onDispose(db.close);
+  return db;
+});
+
+final fileStoreProvider = Provider<FileStore>((ref) => FileStore());
+
+final syncStoreProvider = Provider<SyncStore>(
+  (ref) => SyncStore(ref.watch(databaseProvider), ref.watch(fileStoreProvider)),
+);
+
+/// La versión de escritorio es un nodo familiar: guarda todo y hace de servidor.
+final isNodeProvider = Provider<bool>((ref) => Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+
+final syncServiceProvider = Provider<SyncService>((ref) {
+  final s = SyncService(ref.watch(syncStoreProvider), ref.watch(fileStoreProvider), isNode: ref.watch(isNodeProvider));
+  ref.onDispose(s.dispose);
+  return s;
+});
+
+final nodeServerProvider = Provider<NodeServer>((ref) {
+  final server = NodeServer(ref.watch(syncServiceProvider));
+  ref.onDispose(server.stop);
+  return server;
+});
+
+final repoProvider = Provider<AppRepository>(
+  (ref) => AppRepository(ref.watch(databaseProvider), ref.watch(fileStoreProvider), ref.watch(syncStoreProvider)),
+);
+
+/// Nombre de la familia a la que este dispositivo se está uniendo, si es el caso.
+final pendingJoinProvider = StreamProvider<String?>((ref) => ref.watch(repoProvider).watchPendingJoin());
+
+final sessionProvider = StreamProvider<Session?>(
+  (ref) => ref.watch(repoProvider).watchSession(),
+);
+
+/// Solo se usa en pantallas que se muestran con una sesión ya creada.
+Session _session(Ref ref) => ref.watch(sessionProvider).requireValue!;
+
+final personsProvider = StreamProvider<List<PersonView>>(
+  (ref) => ref.watch(repoProvider).watchPersons(_session(ref).family.id),
+);
+
+final privateDetailProvider = StreamProvider.family<PrivateDetail?, String>(
+  (ref, personId) => ref.watch(repoProvider).watchPrivate(personId),
+);
+
+final feedProvider = StreamProvider<List<PostView>>((ref) {
+  final s = _session(ref);
+  return ref.watch(repoProvider).watchFeed(s.family.id, s.membership.id);
+});
+
+final homeProvider = StreamProvider<HomeData>(
+  (ref) => ref.watch(repoProvider).watchHome(_session(ref)),
+);
+
+final reelsProvider = StreamProvider<List<MemberReel>>(
+  (ref) => ref.watch(repoProvider).watchReels(_session(ref)),
+);
+
+final personPostsProvider = StreamProvider.family<List<PostView>, String>((ref, personId) {
+  final s = _session(ref);
+  return ref.watch(repoProvider).watchPersonPosts(s.family.id, personId, s.membership.id);
+});
+
+final postProvider =StreamProvider.family<PostView?, String>(
+  (ref, id) => ref.watch(repoProvider).watchPost(id, _session(ref).membership.id),
+);
+
+final commentsProvider = StreamProvider.family<List<CommentView>, String>(
+  (ref, postId) => ref.watch(repoProvider).watchComments(postId),
+);
+
+/// Archivo de fotos; con un personId, solo las de esa persona.
+final timelineProvider = StreamProvider.family<List<MediaFile>, String?>(
+  (ref, personId) =>
+      ref.watch(repoProvider).watchTimeline(_session(ref).family.id, personId: personId),
+);
+
+final onThisDayProvider = StreamProvider<List<MediaFile>>(
+  (ref) => ref.watch(repoProvider).watchOnThisDay(_session(ref).family.id),
+);
+
+final albumsProvider = StreamProvider<List<AlbumView>>(
+  (ref) => ref.watch(repoProvider).watchAlbums(_session(ref).family.id),
+);
+
+final albumProvider = StreamProvider.family<AlbumDetail?, String>(
+  (ref, id) => ref.watch(repoProvider).watchAlbum(id),
+);
+
+final calendarProvider = StreamProvider<List<CalendarItem>>(
+  (ref) => ref.watch(repoProvider).watchCalendar(_session(ref).family.id),
+);
+
+final eventProvider = StreamProvider.family<EventDetail?, String>(
+  (ref, id) => ref.watch(repoProvider).watchEvent(id),
+);
+
+final listsProvider = StreamProvider<List<ListSummary>>(
+  (ref) => ref.watch(repoProvider).watchLists(_session(ref).family.id),
+);
+
+final listProvider = StreamProvider.family<ListDetail?, String>(
+  (ref, id) => ref.watch(repoProvider).watchList(id),
+);
+
+final capsulesProvider = StreamProvider<List<CapsuleView>>(
+  (ref) => ref.watch(repoProvider).watchCapsules(_session(ref)),
+);
+
+final capsuleProvider = StreamProvider.family<CapsuleView?, String>(
+  (ref, id) => ref.watch(repoProvider).watchCapsule(_session(ref), id),
+);
+
+/// Planes y cumpleaños de un mes (clave: día 1 del mes).
+final monthProvider = StreamProvider.family<List<CalendarItem>, DateTime>(
+  (ref, month) => ref.watch(repoProvider).watchMonth(_session(ref).family.id, month),
+);
+
+final backupProvider = Provider<BackupService>((ref) => BackupService(
+      ref.watch(databaseProvider),
+      ref.watch(fileStoreProvider),
+      ref.watch(syncStoreProvider),
+      ref.watch(syncServiceProvider),
+    ));
+
+final notifierProvider = Provider<AlertService>((ref) => AlertService(ref.watch(syncStoreProvider)));
+
+final notifyControllerProvider = Provider<NotifyController>((ref) {
+  final c = NotifyController(ref.watch(repoProvider), ref.watch(notifierProvider));
+  ref.onDispose(c.dispose);
+  return c;
+});
+
+final reactionKindsProvider = StreamProvider<List<ReactionKind>>(
+  (ref) => ref.watch(repoProvider).watchReactionKinds(_session(ref).family.id),
+);
+
+final currentQuestionProvider = StreamProvider<QuestionView?>(
+  (ref) => ref.watch(repoProvider).watchCurrentQuestion(_session(ref)),
+);
+
+final questionProvider = StreamProvider.family<QuestionView?, String>(
+  (ref, id) => ref.watch(repoProvider).watchQuestion(_session(ref), id),
+);
+
+final pastQuestionsProvider = StreamProvider<List<QuestionView>>(
+  (ref) => ref.watch(repoProvider).watchPastQuestions(_session(ref)),
+);
+
+final proposalCountProvider = StreamProvider<int>(
+  (ref) => ref.watch(repoProvider).watchProposalCount(_session(ref).family.id),
+);
+
+final santasProvider = StreamProvider<List<SantaView>>(
+  (ref) => ref.watch(repoProvider).watchSantas(_session(ref)),
+);
+
+final santaProvider = StreamProvider.family<SantaView?, String>(
+  (ref, id) => ref.watch(repoProvider).watchSanta(_session(ref), id),
+);
+
+/// Historias habladas; con un personId, solo las de esa persona.
+final storiesProvider = StreamProvider.family<List<StoryView>, String?>(
+  (ref, narratorId) => ref.watch(repoProvider).watchStories(_session(ref).family.id, narratorId: narratorId),
+);
+
+final treeProvider = StreamProvider<TreeData>(
+  (ref) => ref.watch(repoProvider).watchTree(_session(ref).family.id),
+);
+
+/// Novedades de los últimos 30 días (la campana de Inicio).
+final activityProvider = StreamProvider<List<ActivityItem>>(
+  (ref) => ref.watch(repoProvider).watchActivity(_session(ref)),
+);
+
+/// Cuándo se miró la campana por última vez en este dispositivo.
+final inboxSeenProvider = StreamProvider<DateTime>(
+  (ref) => ref.watch(repoProvider).watchInboxSeen(),
+);
+
+final chatsProvider = StreamProvider<List<ChatSummary>>(
+  (ref) => ref.watch(repoProvider).watchChats(_session(ref)),
+);
+
+final chatProvider = StreamProvider.family<ChatDetail?, String>(
+  (ref, id) => ref.watch(repoProvider).watchChat(_session(ref), id),
+);
+
+final eventRemindersProvider = StreamProvider.family<Set<String>?, String>(
+  (ref, id) => ref.watch(repoProvider).watchEventReminders(id),
+);
+
+/// La conversación que está abierta ahora: de ella no se avisa.
+String? currentOpenChatId;

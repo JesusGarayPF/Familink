@@ -1,0 +1,36 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:red_familiar/sync/family_cipher.dart';
+import 'package:red_familiar/sync/invite.dart';
+import 'package:red_familiar/sync/sync_store.dart';
+
+void main() {
+  test('un código de invitación se lee igual que se escribió', () {
+    final key = FamilyCipher.newKey();
+    final code = Invite(
+      familyId: 'fam-1',
+      familyName: 'Garay Franco',
+      key: key,
+      personId: 'p-9',
+      urls: ['http://192.168.1.20:47800'],
+    ).encode();
+    final back = Invite.tryParse('  $code\n')!;
+    expect(back.familyName, 'Garay Franco');
+    expect(back.key, key);
+    expect(back.personId, 'p-9');
+    expect(back.urls, ['http://192.168.1.20:47800']);
+    expect(Invite.tryParse('hola'), isNull);
+  });
+
+  test('solo la clave de la familia abre lo cifrado', () async {
+    final a = FamilyCipher(FamilyCipher.newKey());
+    final sealed = await a.seal([1, 2, 3]);
+    expect(await a.open(sealed), [1, 2, 3]);
+    final other = FamilyCipher(FamilyCipher.newKey());
+    expect(() => other.open(sealed), throwsA(anything));
+  });
+
+  test('las direcciones de servidor se completan', () {
+    expect(normalizeUrl('192.168.1.20'), 'http://192.168.1.20:47800');
+    expect(normalizeUrl('http://pc.local:9000/'), 'http://pc.local:9000');
+  });
+}

@@ -1,0 +1,382 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../../data/providers.dart';
+import '../../data/repository.dart';
+import '../common.dart';
+import '../memories/photo_viewer.dart';
+import 'group_form_screen.dart';
+
+/// Una conversación: burbujas, fotos y respuestas, con letra grande y
+/// botones claros (pensado también para los mayores).
+class ChatScreen extends ConsumerStatefulWidget {
+  const ChatScreen({super.key, required this.chatId});
+  final String chatId;
+
+  @override
+  ConsumerState<ChatScreen> createState() => _ChatScreenState();
+}
+
+class _ChatScreenState extends ConsumerState<ChatScreen> {
+  final _text = TextEditingController();
+  ChatLine? _replyTo;
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    currentOpenChatId = widget.chatId;
+    ref.read(repoProvider).markChatRead(widget.chatId);
+  }
+
+  @override
+  void dispose() {
+    if (currentOpenChatId == widget.chatId) currentOpenChatId = null;
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send({XFile? photo}) async {
+    final body = _text.text.trim();
+    if (body.isEmpty && photo == null) return;
+    setState(() => _sending = true);
+    try {
+      final s = ref.read(sessionProvider).requireValue!;
+      await ref.read(repoProvider).sendMessage(s, widget.chatId, body, photo: photo, replyToId: _replyTo?.message.id);
+      _text.clear();
+      setState(() => _replyTo = null);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _pickPhoto() async {
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, requestFullMetadata: true);
+    if (x != null) await _send(photo: x);
+  }
+
+  Future<void> _options(ChatLine line, bool mine) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(leading: const Icon(Icons.reply), title: const Text('Responder'), onTap: () => Navigator.pop(sheet, 'reply')),
+            if (line.message.body.isNotEmpty)
+              ListTile(leading: const Icon(Icons.copy), title: const Text('Copiar el texto'), onTap: () => Navigator.pop(sheet, 'copy')),
+            if (mine)
+              ListTile(
+                  leading: const Icon(Icons.delete_outline),
+                  title: const Text('Borrar para todos'),
+                  onTap: () => Navigator.pop(sheet, 'delete')),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    switch (action) {
+      case 'reply':
+        setState(() => _replyTo = line);
+      case 'copy':
+        await Clipboard.setData(ClipboardData(text: line.message.body));
+        if (mounted) showMessage(context, 'Texto copiado');
+      case 'delete':
+        await ref.read(repoProvider).deleteMessage(line.message.id);
+    }
+  }
+
+  Future<void> _groupMenu(ChatDetail d) async {
+    final s = ref.read(sessionProvider).requireValue!;
+    final canManage = d.chat.createdByMembershipId == s.membership.id || s.isAdmin;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text('${d.chat.emoji} ${d.chat.title}', style: Theme.of(sheet).textTheme.titleLarge),
+              subtitle: Text(d.members.map(displayName).join(', ')),
+            ),
+            ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Cambiar nombre o personas'),
+                onTap: () => Navigator.pop(sheet, 'edit')),
+            ListTile(leading: const Icon(Icons.logout), title: const Text('Salir del grupo'), onTap: () => Navigator.pop(sheet, 'leave')),
+            if (canManage)
+              ListTile(
+                  leading: const Icon(Icons.delete_outline),
+                  title: const Text('Borrar el grupo'),
+                  onTap: () => Navigator.pop(sheet, 'delete')),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    final repo = ref.read(repoProvider);
+    switch (action) {
+      case 'edit':
+        await Navigator.push(
+            context, MaterialPageRoute(builder: (_) => GroupFormScreen(chat: d.chat, members: d.members)));
+      case 'leave':
+        if (!await confirmAction(context,
+            title: '¿Salir del grupo?', message: 'Dejarás de ver sus mensajes. Te pueden volver a añadir.', action: 'Salir')) {
+          return;
+        }
+        await repo.leaveGroup(s, d.chat.id);
+        if (mounted) Navigator.pop(context);
+      case 'delete':
+        if (!await confirmAction(context,
+            title: '¿Borrar el grupo?', message: 'Desaparecerá para todos, con sus mensajes.')) {
+          return;
+        }
+        await repo.deleteGroup(s, d.chat.id);
+        if (mounted) Navigator.pop(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = ref.watch(sessionProvider).requireValue!;
+    final scheme = Theme.of(context).colorScheme;
+    // Lo que llega mientras la conversación está abierta ya está leído.
+    ref.listen(chatProvider(widget.chatId), (_, next) {
+      if (next.hasValue) ref.read(repoProvider).markChatRead(widget.chatId);
+    });
+    return ref.watch(chatProvider(widget.chatId)).ui((d) {
+      if (d == null) {
+        return Scaffold(
+          appBar: AppBar(),
+          body: const EmptyState(icon: Icons.forum_outlined, title: 'Ya no está', message: 'Este grupo se ha borrado.'),
+        );
+      }
+      final lines = d.lines.reversed.toList();
+      return Scaffold(
+        appBar: AppBar(
+          titleSpacing: 0,
+          title: InkWell(
+            onTap: d.chat.kind == 'group' ? () => _groupMenu(d) : null,
+            child: Row(children: [
+              CircleAvatar(backgroundColor: scheme.primaryContainer, child: Text(d.chat.emoji, style: const TextStyle(fontSize: 20))),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(d.chat.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(
+                      d.chat.kind == 'family' ? 'Toda la familia' : d.members.map(displayName).join(', '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ]),
+          ),
+          actions: [
+            if (d.chat.kind == 'group')
+              IconButton(tooltip: 'Opciones del grupo', icon: const Icon(Icons.more_vert), onPressed: () => _groupMenu(d)),
+          ],
+        ),
+        body: Column(
+          children: [
+            Expanded(
+              child: lines.isEmpty
+                  ? const EmptyState(
+                      icon: Icons.waving_hand_outlined,
+                      title: 'Di hola',
+                      message: 'Escribe el primer mensaje. Lo verá todo el que esté en esta conversación.',
+                    )
+                  : ListView.builder(
+                      reverse: true,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                      itemCount: lines.length,
+                      itemBuilder: (context, i) {
+                        final line = lines[i];
+                        final older = i + 1 < lines.length ? lines[i + 1] : null;
+                        final newDay =
+                            older == null || !DateUtils.isSameDay(older.message.createdAt, line.message.createdAt);
+                        final sameAuthor = older != null && !newDay && older.author.id == line.author.id;
+                        final mine = line.message.authorMembershipId == session.membership.id;
+                        return Column(
+                          children: [
+                            if (newDay) _DayChip(line.message.createdAt),
+                            _Bubble(
+                              line: line,
+                              mine: mine,
+                              showAuthor: !mine && !sameAuthor,
+                              onLongPress: line.message.deletedAt == null ? () => _options(line, mine) : null,
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+            ),
+            if (_replyTo != null)
+              Container(
+                color: scheme.surfaceContainerHigh,
+                padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
+                child: Row(children: [
+                  Icon(Icons.reply, color: scheme.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Respondiendo a ${displayName(_replyTo!.author)}: ${_replyTo!.message.body.isEmpty ? '📷 Foto' : _replyTo!.message.body}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _replyTo = null)),
+                ]),
+              ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    IconButton(tooltip: 'Enviar una foto', icon: const Icon(Icons.photo_outlined), onPressed: _sending ? null : _pickPhoto),
+                    Expanded(
+                      child: TextField(
+                        controller: _text,
+                        minLines: 1,
+                        maxLines: 5,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: InputDecoration(
+                          hintText: 'Escribe un mensaje',
+                          filled: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    IconButton.filled(
+                      tooltip: 'Enviar',
+                      iconSize: 26,
+                      icon: const Icon(Icons.send),
+                      onPressed: _sending || _text.text.trim().isEmpty ? null : () => _send(),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+}
+
+class _DayChip extends StatelessWidget {
+  const _DayChip(this.day);
+  final DateTime day;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final label = DateUtils.isSameDay(day, now)
+        ? 'Hoy'
+        : DateUtils.isSameDay(day, now.subtract(const Duration(days: 1)))
+            ? 'Ayer'
+            : '${fmtWeekday(day)}, ${fmtDay(day)}';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Chip(label: Text(label), visualDensity: VisualDensity.compact),
+    );
+  }
+}
+
+class _Bubble extends StatelessWidget {
+  const _Bubble({required this.line, required this.mine, required this.showAuthor, this.onLongPress});
+  final ChatLine line;
+  final bool mine;
+  final bool showAuthor;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final m = line.message;
+    final deleted = m.deletedAt != null;
+    final bg = mine ? scheme.primaryContainer : scheme.surfaceContainerHighest;
+    final fg = mine ? scheme.onPrimaryContainer : scheme.onSurface;
+    final maxW = MediaQuery.sizeOf(context).width * 0.78;
+    final bubble = GestureDetector(
+      onLongPress: onLongPress,
+      child: Container(
+        constraints: BoxConstraints(maxWidth: maxW),
+        margin: EdgeInsets.only(top: showAuthor ? 8 : 2),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(18),
+            topRight: const Radius.circular(18),
+            bottomLeft: Radius.circular(mine ? 18 : 4),
+            bottomRight: Radius.circular(mine ? 4 : 18),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (showAuthor)
+              Text(displayName(line.author),
+                  style: TextStyle(fontWeight: FontWeight.w700, color: personGradient(line.author).colors.first)),
+            if (deleted)
+              Text('Mensaje borrado', style: TextStyle(fontStyle: FontStyle.italic, color: fg.withValues(alpha: 0.6)))
+            else ...[
+              if (line.replyTo != null)
+                Container(
+                  margin: const EdgeInsets.only(top: 4, bottom: 4),
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+                  decoration: BoxDecoration(
+                    color: fg.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border(left: BorderSide(color: scheme.primary, width: 3)),
+                  ),
+                  child: Text(
+                    '${displayName(line.replyTo!.author)}: ${line.replyTo!.message.deletedAt != null ? 'mensaje borrado' : line.replyTo!.message.body.isEmpty ? '📷 Foto' : line.replyTo!.message.body}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: fg.withValues(alpha: 0.8)),
+                  ),
+                ),
+              if (line.media != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: GestureDetector(
+                    onTap: () => Navigator.push(
+                        context, MaterialPageRoute(builder: (_) => PhotoViewer(media: [line.media!]))),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: 280, maxWidth: maxW),
+                        child: MediaThumb(line.media!),
+                      ),
+                    ),
+                  ),
+                ),
+              if (m.body.isNotEmpty) Text(m.body, style: TextStyle(color: fg, fontSize: 17)),
+            ],
+            Align(
+              alignment: Alignment.bottomRight,
+              child: Text(fmtTime(m.createdAt), style: TextStyle(fontSize: 12, color: fg.withValues(alpha: 0.6))),
+            ),
+          ],
+        ),
+      ),
+    );
+    return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft, child: bubble);
+  }
+}

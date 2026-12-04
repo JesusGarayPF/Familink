@@ -1,0 +1,20 @@
+# Versiones compiladas (se publican en GitHub Releases, no en el código)
+*.apk
+*.aab
+Para subir/
+
+# Llave de firma de la app: NUNCA se sube (guárdala aparte)
+key.properties
+*.jks
+*.keystore
+
+# Copias de seguridad de la familia
+Familia*.zip
+
+# Relevo (Cloudflare)
+relevo/node_modules/
+relevo/.wrangler/
+relevo/.dev.vars
+
+# Accesos directos de Windows
+*.lnk
