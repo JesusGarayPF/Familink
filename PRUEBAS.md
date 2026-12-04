@@ -60,6 +60,11 @@ Recompila las dos (lanzador, «Recompilar»).
 - [ ] Cuando el APK esté en GitHub y hayas vuelto a publicar el relevo: la página tiene el botón «Descargar Familia» y descarga `familink.apk`.
 - [ ] En un móvil real (no el emulador): instalar ese APK, entrar con la invitación, y comprobar que llegan los avisos y los recordatorios de un plan (la versión de publicación se optimiza distinto que la de pruebas).
 
+### Nombre: Familink
+- [ ] Recompila las dos con el lanzador: el icono del móvil, la ventana del PC y los avisos de Windows dicen «Familink». La pestaña «Familia» de abajo sigue igual (es la de la familia, no el nombre de la app).
+- [ ] Tus datos siguen ahí (la carpeta del PC no cambia de nombre).
+- [ ] Sube `Para subir\familink.apk` como nueva versión `v0.1.1` en GitHub y vuelve a publicar el relevo: la página dice «Te han invitado a Familink» y «Descargar Familink».
+
 ## Sigue pendiente de antes
 - [ ] Cápsula de mañana → hoy debe aparecer en Inicio «Se ha abierto una cápsula…» y haber llegado el aviso a las 9:00.
 - [ ] Historias de voz: escucharlas (en el emulador el audio puede no salir; mejor en el PC).

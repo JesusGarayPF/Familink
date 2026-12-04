@@ -1,4 +1,4 @@
-// Relevo de Familia: un único punto de encuentro en internet para todas las
+// Relevo de Familink: un único punto de encuentro en internet para todas las
 // familias.
 //
 // El PC de cada familia abre desde casa una conexión (WebSocket) a
