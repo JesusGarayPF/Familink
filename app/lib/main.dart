@@ -102,10 +102,45 @@ class _FamiliaAppState extends ConsumerState<FamiliaApp> {
       },
       home: session.when(
         data: (s) => s != null
-            ? const HomeShell()
+            ? (s.removed ? RemovedScreen(familyName: s.family.name) : const HomeShell())
             : (joining != null ? JoinWaitingScreen(familyName: joining) : const OnboardingScreen()),
         loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
         error: (e, _) => Scaffold(body: Center(child: Text('No se pudo abrir el archivo: $e'))),
+      ),
+    );
+  }
+}
+
+/// Lo que ve quien ha sido quitado de la familia por un admin.
+class RemovedScreen extends StatelessWidget {
+  const RemovedScreen({super.key, required this.familyName});
+  final String familyName;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.door_front_door_outlined, size: 72),
+                const SizedBox(height: 16),
+                Text('Ya no estás en «$familyName»', style: t.headlineSmall, textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                Text(
+                  'Un administrador de la familia te ha quitado de la app. Si crees que es un error, '
+                  'habla con él: puede volver a invitarte.',
+                  style: t.bodyLarge,
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -351,6 +351,34 @@ class _Details extends ConsumerWidget {
         ),
         StoriesTab(narratorId: p.id, embedded: true),
         if (canSeePrivate) _PrivateSection(personId: p.id),
+        if (session.isAdmin && !isMe)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error,
+                side: BorderSide(color: Theme.of(context).colorScheme.error),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              icon: const Icon(Icons.person_remove_outlined),
+              label: Text('Quitar a ${displayName(p)} de la familia'),
+              onPressed: () async {
+                final ok = await confirmAction(
+                  context,
+                  title: '¿Quitar a ${displayName(p)}?',
+                  message: 'Dejará de aparecer en Familia, en los chats y en los cumpleaños, y perderá su cuenta. '
+                      'Lo que haya publicado se conserva. Si está en el árbol genealógico, seguirá ahí.',
+                  action: 'Quitar',
+                );
+                if (!ok) return;
+                await ref.read(repoProvider).removeFromFamily(session, pv);
+                if (context.mounted) {
+                  showMessage(context, '${displayName(p)} ya no está en la familia de la app');
+                  Navigator.pop(context);
+                }
+              },
+            ),
+          ),
         const SizedBox(height: 32),
       ],
     );

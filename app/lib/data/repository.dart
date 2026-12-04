@@ -32,6 +32,9 @@ class Session {
 
   bool get isAdmin => membership.role == 'admin';
 
+  /// Un admin ha quitado a esta persona de la familia de la app.
+  bool get removed => membership.leftAt != null || person.treeOnly;
+
   @override
   bool operator ==(Object other) =>
       other is Session &&
@@ -1532,6 +1535,36 @@ class AppRepository {
 
   Future<void> removeRelationship(String id) => (db.update(db.relationships)..where((t) => t.id.equals(id)))
       .write(RelationshipsCompanion(deletedAt: Value(DateTime.now())));
+
+  /// Un admin quita a alguien de la familia de la app. Lo que publicó se
+  /// conserva (con su nombre). Si está enlazado en el árbol, sigue en el
+  /// árbol como persona sin cuenta; si no, desaparece de la familia.
+  Future<void> removeFromFamily(Session s, PersonView pv) async {
+    if (!s.isAdmin || pv.person.id == s.person.id) return;
+    final now = DateTime.now();
+    final personId = pv.person.id;
+    await db.transaction(() async {
+      final inTree = await (db.select(db.relationships)
+            ..where((t) =>
+                t.familyId.equals(s.family.id) &
+                t.deletedAt.isNull() &
+                (t.personA.equals(personId) | t.personB.equals(personId))))
+          .get();
+      if (inTree.isNotEmpty) {
+        await (db.update(db.persons)..where((t) => t.id.equals(personId)))
+            .write(const PersonsCompanion(treeOnly: Value(true)));
+        await (db.update(db.memberships)..where((t) => t.id.equals(pv.membership.id)))
+            .write(const MembershipsCompanion(role: Value('member')));
+      } else {
+        await (db.update(db.memberships)..where((t) => t.id.equals(pv.membership.id)))
+            .write(MembershipsCompanion(leftAt: Value(now)));
+      }
+      await (db.delete(db.users)..where((t) => t.personId.equals(personId))).go();
+      await (db.update(db.chatMembers)..where((t) => t.personId.equals(personId) & t.leftAt.isNull()))
+          .write(ChatMembersCompanion(leftAt: Value(now)));
+    });
+    await _audit(s.membership.id, 'quitar_de_la_familia', personId);
+  }
 
   Future<void> setTreeOnly(String personId, bool treeOnly) =>
       (db.update(db.persons)..where((t) => t.id.equals(personId))).write(PersonsCompanion(treeOnly: Value(treeOnly)));

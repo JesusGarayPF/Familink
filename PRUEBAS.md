@@ -28,6 +28,10 @@ el PC (su ficha → «Invitar a la app») y entra con ese código en el segundo 
 - [ ] **Descarga del QR (404):** la release de GitHub estaba marcada como «pre-release» y el enlace de «la última» se las salta. Ahora el relevo busca él mismo la versión más reciente con APK. **Vuelve a publicar el relevo** (doble clic en `relevo\publicar.cmd`) y prueba otra vez el botón «Descargar Familink».
 - [ ] **Segundo móvil:** no arrancaba porque **no hay espacio en el disco**: necesita 7,4 GB y en C: quedan 2,5 GB. El lanzador ahora lo dice claramente en vez de quedarse esperando para siempre. Hace falta liberar unos 5 GB.
 
+- [ ] **Quitar a alguien (admin):** en su ficha, abajo del todo, «Quitar a … de la familia» (rojo) → confirmar. Desaparece de Familia, de los chats y de los cumpleaños; lo que publicó sigue ahí. Si estaba en el árbol, sigue en el árbol sin cuenta. 🤖
+- [ ] En el dispositivo de esa persona (p. ej. el segundo móvil), al sincronizar sale «Ya no estás en «familia»». Para volver: en el árbol → «Crear su cuenta en la app» → nueva invitación.
+- [ ] **Play Protect** en tu móvil real: «Más detalles» → «Instalar de todos modos».
+
 ### Pendiente de tu ronda anterior
 - [ ] Recordatorio «Quince minutos antes» de un plan: ¿llegó?
 - [ ] Chat: Copiar, Borrar para todos; con el chat abierto no llegan avisos de esa conversación.
