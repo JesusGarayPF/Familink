@@ -454,6 +454,7 @@ class Chats extends Table {
   TextColumn get familyId => text()();
   TextColumn get title => text()();
   TextColumn get emoji => text().withDefault(const Constant('💬'))();
+  TextColumn get photoPath => text().nullable()(); // foto del grupo (miniatura)
   TextColumn get kind => text()();
   TextColumn get createdByMembershipId => text()();
   DateTimeColumn get createdAt => dateTime()();
@@ -519,6 +520,18 @@ class Nodes extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Ajustes de cada persona (p. ej. qué avisos quiere). Se sincronizan: son
+/// los mismos en todos sus dispositivos y un admin puede cambiarlos.
+@DataClassName('PersonSetting')
+class PersonSettings extends Table {
+  TextColumn get personId => text()();
+  TextColumn get name => text()();
+  TextColumn get content => text()();
+
+  @override
+  Set<Column> get primaryKey => {personId, name};
+}
+
 /// Ajustes de este dispositivo. Nunca se sincroniza.
 @DataClassName('Setting')
 class Settings extends Table {
@@ -567,6 +580,7 @@ class Settings extends Table {
   Chats,
   ChatMembers,
   ChatMessages,
+  PersonSettings,
   Settings,
 ])
 class AppDatabase extends _$AppDatabase {
@@ -574,7 +588,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? driftDatabase(name: 'familia'));
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -611,6 +625,10 @@ class AppDatabase extends _$AppDatabase {
             for (final TableInfo t in [chats, chatMembers, chatMessages]) {
               await m.createTable(t);
             }
+          }
+          if (from < 10) {
+            await m.createTable(personSettings);
+            await m.addColumn(chats, chats.photoPath);
           }
         },
         beforeOpen: (_) => ensureSyncSchema(this),

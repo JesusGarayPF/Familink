@@ -87,11 +87,23 @@ $Worker = {
         $devices = (& $Config.Adb devices 2>$null | Out-String)
         if ($devices -match "emulator-$port\s+device") { Log "El móvil $avd ya estaba encendido."; Fix-EmulatorWindow; return }
         Log "Encendiendo el móvil $avd..."
-        Start-Process -FilePath $Config.Emulator -ArgumentList "-avd $avd -port $port -no-metrics" -WindowStyle Normal
-        & $Config.Adb -s "emulator-$port" wait-for-device 2>$null
-        $limit = (Get-Date).AddMinutes(5)
+        # Lo que escribe el emulador va a un archivo: si se cierra solo, ahí
+        # está el motivo (p. ej. falta de espacio en el disco). Ya no se usa
+        # «adb wait-for-device», que esperaba para siempre si no arrancaba.
+        $log = Join-Path $env:TEMP "emulador-$avd.log"
+        $emu = Start-Process -FilePath $Config.Emulator -ArgumentList "-avd $avd -port $port -no-metrics" `
+            -WindowStyle Normal -PassThru -RedirectStandardOutput $log
+        $limit = (Get-Date).AddMinutes(6)
         while ((Adb 'shell getprop sys.boot_completed' $port) -ne '1') {
-            if ((Get-Date) -gt $limit) { throw 'El emulador no ha terminado de arrancar en 5 minutos.' }
+            if ($emu.HasExited) {
+                $why = Get-Content $log -ErrorAction SilentlyContinue | Where-Object { $_ -match 'FATAL|ERROR' } | Select-Object -Last 1
+                if ($why -match 'Not enough space.*Available: ([\d.]+) MB.*need ([\d.]+) MB') {
+                    throw ("No hay espacio en el disco para el móvil ${avd}: quedan $([int]$Matches[1]) MB y " +
+                        "necesita $([int]$Matches[2]) MB. Libera espacio en C: y vuelve a probar.")
+                }
+                throw "El emulador $avd se ha cerrado al arrancar. $why"
+            }
+            if ((Get-Date) -gt $limit) { throw 'El emulador no ha terminado de arrancar en 6 minutos.' }
             Start-Sleep -Seconds 2
         }
         Log 'Emulador listo.'
@@ -107,8 +119,11 @@ $Worker = {
         $dir = Join-Path $Config.AvdHome "$($Config.Avd2).avd"
         New-Item -ItemType Directory -Force $dir | Out-Null
         $conf = Get-Content (Join-Path $Config.AvdHome "$($Config.Avd).avd\config.ini")
+        # Datos más pequeños que el primero (1,5 GB): solo sirve para restaurar
+        # una copia y así cabe aunque el disco vaya justo.
         $conf = $conf | ForEach-Object {
-            $_ -replace '^avd\.ini\.displayname=.*', "avd.ini.displayname=$($Config.Avd2)" -replace '^AvdId=.*', "AvdId=$($Config.Avd2)"
+            $_ -replace '^avd\.ini\.displayname=.*', "avd.ini.displayname=$($Config.Avd2)" -replace '^AvdId=.*', "AvdId=$($Config.Avd2)" `
+               -replace '^disk\.dataPartition\.size=.*', 'disk.dataPartition.size=1536M'
         }
         $conf | Set-Content (Join-Path $dir 'config.ini') -Encoding ASCII
         @("avd.ini.encoding=UTF-8", "path=$dir", "path.rel=avd\$($Config.Avd2).avd", 'target=android-36') |

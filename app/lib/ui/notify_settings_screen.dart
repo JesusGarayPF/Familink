@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/database.dart';
 import '../data/providers.dart';
 import '../notify/planner.dart';
 import 'common.dart';
 
-/// Qué avisos quiere recibir esta persona en este dispositivo.
+/// Qué avisos quiere recibir una persona (la de la sesión, o [person] si un
+/// admin está ajustando los de otro). Valen en todos sus dispositivos.
 class NotifySettingsScreen extends ConsumerStatefulWidget {
-  const NotifySettingsScreen({super.key});
+  const NotifySettingsScreen({super.key, this.person});
+  final Person? person;
 
   @override
   ConsumerState<NotifySettingsScreen> createState() => _NotifySettingsScreenState();
@@ -16,19 +19,24 @@ class NotifySettingsScreen extends ConsumerStatefulWidget {
 class _NotifySettingsScreenState extends ConsumerState<NotifySettingsScreen> {
   NotifyPrefs? _prefs;
 
+  late final String _personId = widget.person?.id ?? ref.read(sessionProvider).requireValue!.person.id;
+  bool get _isMine => _personId == ref.read(sessionProvider).requireValue!.person.id;
+
   @override
   void initState() {
     super.initState();
-    ref.read(notifierProvider).prefs().then((p) => setState(() => _prefs = p));
+    ref.read(notifierProvider).prefs(_personId).then((p) {
+      if (mounted) setState(() => _prefs = p);
+    });
   }
 
   Future<void> _set(String key, bool value) async {
     final notifier = ref.read(notifierProvider);
-    await notifier.setPref(key, value);
-    final p = await notifier.prefs();
-    setState(() => _prefs = p);
+    await notifier.setPref(_personId, key, value);
+    final p = await notifier.prefs(_personId);
+    if (mounted) setState(() => _prefs = p);
     final s = ref.read(sessionProvider).value;
-    if (s != null) await ref.read(notifyControllerProvider).refresh(s);
+    if (s != null && _isMine) await ref.read(notifyControllerProvider).refresh(s);
   }
 
   @override
@@ -36,17 +44,20 @@ class _NotifySettingsScreenState extends ConsumerState<NotifySettingsScreen> {
     final p = _prefs;
     final notifier = ref.watch(notifierProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Avisos')),
+      appBar: AppBar(title: Text(_isMine ? 'Avisos' : 'Avisos de ${displayName(widget.person!)}')),
       body: p == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               padding: const EdgeInsets.symmetric(vertical: 8),
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: Text(
-                    'La app solo avisa de lo importante. No hay avisos para que publiques ni recordatorios '
-                    'para entrar: aquí nadie tiene que estar pendiente del móvil.',
+                    _isMine
+                        ? 'La app solo avisa de lo importante. No hay avisos para que publiques ni recordatorios '
+                            'para entrar: aquí nadie tiene que estar pendiente del móvil. Lo que elijas vale en '
+                            'todos tus dispositivos.'
+                        : 'Lo que elijas aquí le llegará a todos sus dispositivos en cuanto se sincronicen.',
                   ),
                 ),
                 if (!notifier.supported)
@@ -107,6 +118,7 @@ class _NotifySettingsScreenState extends ConsumerState<NotifySettingsScreen> {
                   onChanged: (v) => _set('notif_posts', v),
                 ),
                 const SizedBox(height: 16),
+                if (_isMine)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: OutlinedButton.icon(

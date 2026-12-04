@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
@@ -47,11 +50,8 @@ class ChatsScreen extends ConsumerWidget {
               for (final c in chats) ...[
                 ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                  leading: CircleAvatar(
-                    radius: 26,
-                    backgroundColor: c.chat.kind == 'family' ? scheme.primaryContainer : scheme.secondaryContainer,
-                    child: Text(c.chat.emoji, style: const TextStyle(fontSize: 26)),
-                  ),
+                  leading: ChatAvatar(c.chat, radius: 26,
+                      color: c.chat.kind == 'family' ? scheme.primaryContainer : scheme.secondaryContainer),
                   title: Text(c.chat.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -93,6 +93,26 @@ class ChatsScreen extends ConsumerWidget {
                 ),
             ],
           )),
+    );
+  }
+}
+
+/// Imagen de una conversación: su foto si la tiene, si no, su icono.
+class ChatAvatar extends StatelessWidget {
+  const ChatAvatar(this.chat, {super.key, this.radius = 20, required this.color});
+  final Chat chat;
+  final double radius;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = chat.photoPath;
+    final hasPhoto = photo != null && File(photo).existsSync();
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: color,
+      backgroundImage: hasPhoto ? FileImage(File(photo)) : null,
+      child: hasPhoto ? null : Text(chat.emoji, style: TextStyle(fontSize: radius)),
     );
   }
 }

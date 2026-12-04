@@ -4,76 +4,63 @@ Lo que hay que probar a mano en el emulador y en el PC. Las pruebas
 automáticas (`flutter test`) ya cubren la lógica de cada punto marcado
 con 🤖; esto es para comprobar que se ve y se usa bien.
 
-Para empezar: abre el **Lanzador Familia**, marca «Recompilar» y pulsa
-«Las dos a la vez».
+Para empezar: abre el **Lanzador Familink**, marca «Recompilar» y pulsa
+«Las dos a la vez». Esta vez hay que recompilar sí o sí: la base de datos
+pasa a la versión 10 (avisos por persona y foto de grupo).
 
-## Novedades del 4 de diciembre (a partir de tu ronda de pruebas)
+## Arreglos de tu ronda del 4 de diciembre (tarde)
 
-Antes de nada: **cierra el emulador del todo** (la X de su ventana) y vuelve
-a abrirlo desde el lanzador. La pantalla ahora es la de un Redmi Note 13 Pro
-(1220×2712, más ancha en proporción de puntos) y eso solo se aplica al encender.
+### Importante para probar avisos y campana
+En el PC y en el emulador entras como **la misma persona** (Jesus): por eso la
+campana no tenía número y no llegaban avisos de planes. La app no te avisa de lo
+que haces tú mismo, sea desde el dispositivo que sea. Para probarlo hace falta
+que el otro dispositivo sea **otra persona** (p. ej. «jesus 2.0»): invítala desde
+el PC (su ficha → «Invitar a la app») y entra con ese código en el segundo móvil.
 
-### Avisos
-- [ ] Probar el aviso desde Familia → Avisos: ahora **asoma por arriba** de la pantalla (antes solo quedaba el icono). Puede que Android pida otra vez permiso: canal nuevo.
-- [ ] Desde el PC crea un plan → en el móvil llega «Jesús ha propuesto un plan: …» (unos 20 s). 🤖
-- [ ] Desde el PC apúntate a un plan creado en el móvil → en el móvil llega «X va a ir a …». 🤖
-- [ ] Cambia la hora de un plan en el PC → en el móvil llega «ha cambiado el plan». 🤖
-- [ ] En Familia → Avisos aparecen tres interruptores nuevos: «Planes nuevos y respuestas», «Mensajes del chat», «Cada publicación nueva» (este, apagado al principio).
-- [ ] PC: Windows **sí recibe** los avisos (hay uno guardado de hoy a las 8:13), pero no se muestran: mira si está activado «No molestar» (Win+N, la campana de abajo a la derecha). Si lo quitas y pulsas «Probar» deberías verlo.
+### Lo que he cambiado
+- [ ] **Próximamente:** un plan con hora desaparece una hora después de empezar (los de todo el día, al acabar el día). Mira Inicio y Calendario. 🤖
+- [ ] **Avisos por persona:** Familia → Avisos. Lo que elijas vale en todos tus dispositivos (cámbialo en el PC y míralo en el móvil tras sincronizar). 🤖
+- [ ] **Avisos de otra persona (solo admins):** en la ficha de alguien → «Avisos de …» → cambiar un interruptor → en su dispositivo sale igual. 🤖
+- [ ] **Árbol:** «+ Persona nueva» ya no tiene el interruptor «También en la familia de la app»: queda solo en el árbol y no aparece en Familia. 🤖
+- [ ] **Árbol → crear cuenta:** mantén pulsada a alguien del árbol → «Crear su cuenta en la app» → confirmar → aparece en Familia y sale su código de invitación.
+- [ ] Las personas que se crearon antes con cuenta (Bebe bobo, Scarlet, Mandoble…): mantenlas pulsadas en el árbol y apaga «También en la familia de la app» si no deben estar.
+- [ ] **Foto del grupo:** en un grupo → ⋮ → «Cambiar nombre o personas» → «Poner una foto». Se ve en la lista de chats y arriba en la conversación, también en el otro dispositivo. «Quitar la foto» vuelve al icono.
+- [ ] **Descarga del QR (404):** la release de GitHub estaba marcada como «pre-release» y el enlace de «la última» se las salta. Ahora el relevo busca él mismo la versión más reciente con APK. **Vuelve a publicar el relevo** (doble clic en `relevo\publicar.cmd`) y prueba otra vez el botón «Descargar Familink».
+- [ ] **Segundo móvil:** no arrancaba porque **no hay espacio en el disco**: necesita 7,4 GB y en C: quedan 2,5 GB. El lanzador ahora lo dice claramente en vez de quedarse esperando para siempre. Hace falta liberar unos 5 GB.
 
-### Campana de novedades (Inicio, arriba a la derecha)
-- [ ] Tras la actividad anterior, la campana tiene un número. Al abrirla, lista lo nuevo resaltado; tocar una línea lleva al plan o a la publicación.
-- [ ] Al volver, el número desaparece. En el PC sirve para ver lo que el aviso de Windows no enseña.
+### Pendiente de tu ronda anterior
+- [ ] Recordatorio «Quince minutos antes» de un plan: ¿llegó?
+- [ ] Chat: Copiar, Borrar para todos; con el chat abierto no llegan avisos de esa conversación.
+- [ ] Borrar un elemento de una lista: el «Deshacer» flota sobre la barra, tiene X y se confirma solo a los 5 s.
+- [ ] Letra del móvil al máximo: Inicio, Voces vacío y calendario se ven bien.
+- [ ] Árbol: «+ Hermano o hermana». Amigo invisible con 3 personas y una pareja excluida. 🤖
+- [ ] Segundo móvil (cuando haya espacio): restaurar una copia y centrar las dos ventanas.
+- [ ] Relevo con datos (cuando el QR descargue): ver la sección siguiente.
 
-### Planes
-- [ ] Abre un plan tuyo → lápiz arriba → cambiar título, hora y «Detalles» → se guarda y los detalles se ven en el plan.
-- [ ] En el plan, «Recordármelo»: marcar «Una semana antes» / «Quince minutos antes», quitar los de siempre, «Volver a los de siempre». Solo afecta a este dispositivo.
-- [ ] Crea un plan para dentro de 20 min con «Quince minutos antes» → llega el aviso.
-
-### Chat (Inicio, icono de bocadillos junto a la campana)
-- [ ] Abre el chat: sale «Toda la familia» 🏡. Escribe desde el móvil y responde desde el PC: los mensajes llegan (≈20 s) y el número de sin leer aparece en el icono.
-- [ ] Mantener pulsado un mensaje → Responder (se ve la cita), Copiar, Borrar para todos (solo los tuyos).
-- [ ] Enviar una foto: se ve en la burbuja, se amplía al tocarla y **no** aparece en Recuerdos.
-- [ ] «Nuevo grupo» → nombre, icono, personas. Alguien que no está en el grupo no lo ve. Desde el grupo: ⋮ → cambiar personas, salir, borrar.
-- [ ] Con el chat abierto no llegan avisos de esa conversación; con él cerrado, sí.
-
-### Arreglos de lo que encontraste
-- [ ] Borrar un elemento de una lista: el aviso «Deshacer» flota por encima de la barra inferior, tiene una X para confirmar ya, se confirma solo a los 5 s y desaparece al cambiar de pestaña.
-- [ ] Letra del móvil al máximo: Inicio («Próximamente» ya no se desborda), Voces vacío (se puede desplazar), calendario (los números caben). La letra crece hasta 1,6× como mucho para no romper las pantallas.
-- [ ] Árbol: nuevo hueco «+ Hermano o hermana» a la izquierda de ti. Si ya tienes padres en el árbol, el hermano queda como hijo de ellos; si no, como hermano directo. 🤖
-- [ ] Amigo invisible con 3 personas: al añadir una pareja excluida avisa de que así no se puede sortear y no la guarda. Con número impar no hay problema: el sorteo hace una cadena (A→B→C→A), no parejas. 🤖
-
-### Segundo móvil para restaurar (lanzador)
-- [ ] Botón «Segundo móvil vacío…»: crea otro emulador (solo la primera vez; tarda), instala la app y copia tus copias `Familia*.zip` a su carpeta Descargas.
-- [ ] En ese móvil: «Restaurar desde una copia» → Descargas → el .zip → elegir persona → entra con todo. El primer móvil no se toca.
-- [ ] «Centrar las ventanas de los emuladores» con los dos abiertos: quedan uno al lado del otro.
-
-### Relevo: conexión desde fuera de casa (nuevo)
-Ya está publicado en `https://familia-relevo.jesus-garay-f.workers.dev` y la app lo trae puesto.
-Recompila las dos (lanzador, «Recompilar»).
-- [ ] PC: Familia → Dispositivos y servidores → «Conexión desde fuera de casa» sale «Conectado al relevo» (verde) en unos segundos, sin configurar nada.
-- [ ] Móvil: espera una sincronización en la wifi de casa (así aprende la dirección nueva). Luego quita la wifi y usa datos: crea algo en el móvil → llega al PC en ≈20 s, y al revés.
-- [ ] Con datos, en Dispositivos del móvil: la dirección de casa sale en naranja y la del relevo en verde. Que no tarde mucho más que en casa.
-- [ ] Cierra la app del PC → el móvil (con datos) dice «El PC de la familia está apagado». Ábrela → vuelve a sincronizar solo.
-- [ ] Invitar desde el PC: el QR, escaneado con la **cámara** de un móvil sin la app, abre la página «Te han invitado a Familia» con el nombre de la familia. «Copiar mi invitación» → en la app, «Tengo un código» → pegar → entra.
-- [ ] El mismo QR escaneado **desde la app** funciona igual que antes.
-- [ ] Cuando el APK esté en GitHub y hayas vuelto a publicar el relevo: la página tiene el botón «Descargar Familia» y descarga `familink.apk`.
-- [ ] En un móvil real (no el emulador): instalar ese APK, entrar con la invitación, y comprobar que llegan los avisos y los recordatorios de un plan (la versión de publicación se optimiza distinto que la de pruebas).
-
-### Nombre: Familink
-- [ ] Recompila las dos con el lanzador: el icono del móvil, la ventana del PC y los avisos de Windows dicen «Familink». La pestaña «Familia» de abajo sigue igual (es la de la familia, no el nombre de la app).
-- [ ] Tus datos siguen ahí (la carpeta del PC no cambia de nombre).
-- [ ] Sube `Para subir\familink.apk` como nueva versión `v0.1.1` en GitHub y vuelve a publicar el relevo: la página dice «Te han invitado a Familink» y «Descargar Familink».
+### Relevo: conexión desde fuera de casa
+- [x] PC: «Conectado al relevo» sin configurar nada. Móvil: «Sincronizado».
+- [x] El QR escaneado con la cámara abre la página de invitación.
+- [ ] Móvil con datos (sin wifi): crea algo → llega al PC en ≈20 s, y al revés. En Dispositivos, la dirección de casa en naranja y la del relevo en verde.
+- [ ] Cierra la app del PC → el móvil (con datos) dice «El PC de la familia está apagado». Ábrela → vuelve solo.
+- [ ] «Copiar mi invitación» en la página → en la app, «Tengo un código» → pegar → entra.
+- [ ] En un móvil real: instalar el APK descargado, entrar, y comprobar avisos y recordatorios (la versión de publicación se optimiza distinto que la de pruebas).
 
 ## Sigue pendiente de antes
-- [ ] Cápsula de mañana → hoy debe aparecer en Inicio «Se ha abierto una cápsula…» y haber llegado el aviso a las 9:00.
-- [ ] Historias de voz: escucharlas (en el emulador el audio puede no salir; mejor en el PC).
+- [ ] Cápsula de mañana (5 de diciembre): debe aparecer en Inicio «Se ha abierto una cápsula…» y llegar el aviso a las 9:00.
+- [ ] Historias de voz: en el emulador no graban (es el micrófono del emulador); en el PC sí. Probar a escucharlas.
 
-## Ya probado (4 de diciembre) ✅
-Permisos y avisos en Android, comentar desde el PC, exportar y comprobar copias, listas
-(añadir, marcar, responsable, nota, borrar), deseos, cápsulas, calendario (navegar,
-crear, borrar), PC redimensionando, reacciones personalizadas y resumen, doble toque,
-historias del carrusel, voy/no voy, pregunta de la semana, amigo invisible, grabar voz.
+## Ya probado ✅
+**4 de diciembre (tarde):** los avisos asoman en pantalla; plan creado en el PC aparece en el
+móvil; apuntarse desde el PC a un plan del móvil; cambiar la hora; los tres interruptores
+nuevos («Cada publicación nueva» apagado); avisos en el PC; editar los campos del plan;
+chat de la familia con cita; grupo con mensaje, foto y cita; nombre Familink en todas
+partes; relevo conectado.
+
+**4 de diciembre (mañana):** permisos y avisos en Android, comentar desde el PC, exportar y
+comprobar copias, listas (añadir, marcar, responsable, nota, borrar), deseos, cápsulas,
+calendario (navegar, crear, borrar), PC redimensionando, reacciones personalizadas y
+resumen, doble toque, historias del carrusel, voy/no voy, pregunta de la semana, amigo
+invisible, grabar voz.
 
 ## Detalle de pruebas anteriores (por si quieres repasar)
 

@@ -29,7 +29,7 @@ class NotifyController {
       answeredEventIds: await repo.answeredEventIds(s.person.id),
       myPersonId: s.person.id,
       reminders: await repo.allEventReminders(),
-      prefs: await notifier.prefs(),
+      prefs: await notifier.prefs(s.person.id),
     );
     await notifier.reschedule(notices);
   }
@@ -45,7 +45,7 @@ class NotifyController {
     final seen = ((jsonDecode(await store.setting('notif_avisados') ?? '[]')) as List).cast<String>().toList();
     final seenSet = seen.toSet();
     final since = now.subtract(const Duration(days: 3));
-    final prefs = await notifier.prefs();
+    final prefs = await notifier.prefs(s.person.id);
     final pending = <(String, String, String, bool)>[]; // clave, título, texto, chat
 
     for (final a in await repo.loadActivity(s, since)) {

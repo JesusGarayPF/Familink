@@ -363,7 +363,8 @@ class SyncStore {
     for (final a in audios) {
       out.add((kind: 'originales', name: p.basename(a.read<String>('audio_path'))));
     }
-    final photos = await db.customSelect('SELECT photo_path FROM persons WHERE photo_path IS NOT NULL').get();
+    final photos = await db.customSelect('SELECT photo_path FROM persons WHERE photo_path IS NOT NULL '
+        'UNION SELECT photo_path FROM chats WHERE photo_path IS NOT NULL').get();
     for (final r in photos) {
       out.add((kind: 'miniaturas', name: p.basename(r.read<String>('photo_path'))));
     }
