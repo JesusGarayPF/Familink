@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../common.dart';
+import '../photo_crop.dart';
 
 const _emojis = ['👨‍👩‍👧‍👦', '🎉', '🍽️', '⚽', '🎄', '🏖️', '👵', '🧒', '💼', '❤️', '📸', '🎂'];
 
@@ -28,8 +29,8 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
   late String? _photo = widget.chat?.photoPath;
 
   Future<void> _pickPhoto() async {
-    final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2000);
-    if (f != null) setState(() {
+    final f = await pickAndCropPhoto(context, title: 'Foto del grupo');
+    if (f != null && mounted) setState(() {
         _newPhoto = f;
         _photo = f.path;
       });
@@ -76,11 +77,15 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
           const SizedBox(height: 16),
           Row(
             children: [
-              CircleAvatar(
-                radius: 40,
-                backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-                backgroundImage: _photo == null ? null : FileImage(File(_photo!)),
-                child: _photo == null ? Text(_emoji, style: const TextStyle(fontSize: 38)) : null,
+              EditableAvatar(
+                onTap: _pickPhoto,
+                tooltip: _photo == null ? 'Poner una foto' : 'Cambiar la foto',
+                child: CircleAvatar(
+                  radius: 40,
+                  backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+                  backgroundImage: _photo == null ? null : FileImage(File(_photo!)),
+                  child: _photo == null ? Text(_emoji, style: const TextStyle(fontSize: 38)) : null,
+                ),
               ),
               const SizedBox(width: 16),
               Expanded(

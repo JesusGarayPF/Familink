@@ -7,6 +7,7 @@ import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
 import '../memories/photo_viewer.dart';
+import '../photo_crop.dart';
 import 'chats_screen.dart' show ChatAvatar;
 import 'group_form_screen.dart';
 
@@ -90,6 +91,44 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
+  /// Foto del grupo: la cambia cualquiera del grupo; la del chat de toda la
+  /// familia, los admins.
+  bool _canChangePhoto(ChatDetail d) => d.chat.kind == 'group' || ref.read(sessionProvider).requireValue!.isAdmin;
+
+  Future<void> _changePhoto(ChatDetail d) async {
+    final x = await pickAndCropPhoto(context, title: d.chat.kind == 'family' ? 'Foto de la familia' : 'Foto del grupo');
+    if (x == null) return;
+    await ref.read(repoProvider).setChatPhoto(d.chat.id, x);
+    if (mounted) showMessage(context, 'Foto cambiada');
+  }
+
+  /// Opciones del chat de toda la familia (solo admins: la foto).
+  Future<void> _familyMenu(ChatDetail d) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: Text(d.chat.photoPath == null ? 'Poner una foto' : 'Cambiar la foto'),
+                onTap: () => Navigator.pop(sheet, 'photo')),
+            if (d.chat.photoPath != null)
+              ListTile(
+                  leading: const Icon(Icons.hide_image_outlined),
+                  title: const Text('Quitar la foto'),
+                  onTap: () => Navigator.pop(sheet, 'nophoto')),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'photo') await _changePhoto(d);
+    if (action == 'nophoto') await ref.read(repoProvider).setChatPhoto(d.chat.id, null);
+  }
+
   Future<void> _groupMenu(ChatDetail d) async {
     final s = ref.read(sessionProvider).requireValue!;
     final canManage = d.chat.createdByMembershipId == s.membership.id || s.isAdmin;
@@ -104,6 +143,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               title: Text('${d.chat.emoji} ${d.chat.title}', style: Theme.of(sheet).textTheme.titleLarge),
               subtitle: Text(d.members.map(displayName).join(', ')),
             ),
+            ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: Text(d.chat.photoPath == null ? 'Poner una foto' : 'Cambiar la foto'),
+                onTap: () => Navigator.pop(sheet, 'photo')),
             ListTile(
                 leading: const Icon(Icons.edit_outlined),
                 title: const Text('Cambiar nombre o personas'),
@@ -121,6 +164,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (!mounted || action == null) return;
     final repo = ref.read(repoProvider);
     switch (action) {
+      case 'photo':
+        await _changePhoto(d);
       case 'edit':
         await Navigator.push(
             context, MaterialPageRoute(builder: (_) => GroupFormScreen(chat: d.chat, members: d.members)));
@@ -163,7 +208,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           title: InkWell(
             onTap: d.chat.kind == 'group' ? () => _groupMenu(d) : null,
             child: Row(children: [
-              ChatAvatar(d.chat, radius: 20, color: scheme.primaryContainer),
+              EditableAvatar(
+                onTap: _canChangePhoto(d) ? () => _changePhoto(d) : null,
+                tooltip: d.chat.photoPath == null ? 'Poner una foto' : 'Cambiar la foto',
+                child: ChatAvatar(d.chat, radius: 20, color: scheme.primaryContainer),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -184,6 +233,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           actions: [
             if (d.chat.kind == 'group')
               IconButton(tooltip: 'Opciones del grupo', icon: const Icon(Icons.more_vert), onPressed: () => _groupMenu(d)),
+            if (d.chat.kind == 'family' && _canChangePhoto(d))
+              IconButton(tooltip: 'Opciones del chat', icon: const Icon(Icons.more_vert), onPressed: () => _familyMenu(d)),
           ],
         ),
         body: Column(

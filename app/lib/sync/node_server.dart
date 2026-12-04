@@ -138,6 +138,9 @@ class NodeServer {
       if (req.method == 'POST' && rest.length == 1 && rest.first == 'sync') {
         return await _json(cipher, await sync.answerSync(await _readJson(req, cipher)));
       }
+      if (req.method == 'POST' && rest.length == 1 && rest.first == 'wait') {
+        return await _json(cipher, await sync.answerWait(await _readJson(req, cipher)));
+      }
       if (req.method == 'POST' && rest.join('/') == 'files/missing') {
         return await _json(cipher, await sync.answerMissing(await _readJson(req, cipher)));
       }
