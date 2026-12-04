@@ -1,0 +1,292 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../data/database.dart';
+
+String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+String fmtDay(DateTime d) => DateFormat("d 'de' MMMM 'de' y", 'es').format(d);
+String fmtShort(DateTime d) => DateFormat('d MMM y', 'es').format(d);
+String fmtTime(DateTime d) => DateFormat('HH:mm', 'es').format(d);
+String fmtWeekday(DateTime d) => _cap(DateFormat('EEEE', 'es').format(d));
+String fmtMonthYear(DateTime d) => _cap(DateFormat('MMMM y', 'es').format(d));
+String fmtMonthShort(DateTime d) => DateFormat('MMM', 'es').format(d).toUpperCase();
+
+String displayName(Person p) => (p.nickname?.isNotEmpty ?? false) ? p.nickname! : p.name;
+
+int? ageOf(Person p, [DateTime? at]) {
+  final b = p.birthDate;
+  if (b == null) return null;
+  final now = at ?? DateTime.now();
+  var age = now.year - b.year;
+  if (now.month < b.month || (now.month == b.month && now.day < b.day)) age--;
+  return age;
+}
+
+Future<DateTime?> pickDate(BuildContext context, DateTime initial, {String? help}) =>
+    showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(1850),
+      lastDate: DateTime(DateTime.now().year + 10),
+      helpText: help,
+    );
+
+class MediaThumb extends StatelessWidget {
+  const MediaThumb(this.media, {super.key, this.original = false});
+  final MediaFile media;
+  final bool original;
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.file(
+      File(original ? media.originalPath : media.thumbPath),
+      fit: original ? BoxFit.contain : BoxFit.cover,
+      cacheWidth: original ? null : 480,
+      errorBuilder: (_, __, ___) => Container(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        alignment: Alignment.center,
+        child: const Icon(Icons.broken_image_outlined),
+      ),
+    );
+  }
+}
+
+/// Colores de degradado estables por persona, para que cada miembro
+/// tenga «su» color en tarjetas y portadas.
+const _palettes = [
+  [Color(0xFF2E6B5E), Color(0xFF6FB3A0)],
+  [Color(0xFFB4562E), Color(0xFFF0A36B)],
+  [Color(0xFF5A4FA3), Color(0xFFA79BEA)],
+  [Color(0xFFA33A5A), Color(0xFFF08BA8)],
+  [Color(0xFF2F5E9E), Color(0xFF7FB0F0)],
+  [Color(0xFF7A6A1E), Color(0xFFE0C76A)],
+];
+
+List<Color> personColors(Person p) => _palettes[p.id.codeUnits.fold(0, (a, b) => a + b) % _palettes.length];
+
+LinearGradient personGradient(Person p) => LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: personColors(p),
+    );
+
+class PersonAvatar extends StatelessWidget {
+  const PersonAvatar(this.person, {super.key, this.radius = 22, this.ring = false});
+  final Person person;
+  final double radius;
+
+  /// Anillo de color alrededor, como en las historias.
+  final bool ring;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = displayName(person).trim().split(RegExp(r'\s+'));
+    final initials = words.take(2).map((w) => w.isEmpty ? '' : w[0].toUpperCase()).join();
+    final photo = person.photoPath;
+    final avatar = Container(
+      width: radius * 2,
+      height: radius * 2,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: photo == null ? personGradient(person) : null,
+        image: photo == null ? null : DecorationImage(image: FileImage(File(photo)), fit: BoxFit.cover),
+      ),
+      alignment: Alignment.center,
+      child: photo != null
+          ? null
+          : Text(initials,
+              style: TextStyle(color: Colors.white, fontSize: radius * 0.75, fontWeight: FontWeight.w700)),
+    );
+    final shown = person.deceased ? ColorFiltered(colorFilter: _grey, child: avatar) : avatar;
+    if (!ring) return shown;
+    return Container(
+      padding: const EdgeInsets.all(2.5),
+      decoration: BoxDecoration(shape: BoxShape.circle, gradient: personGradient(person)),
+      child: Container(
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(shape: BoxShape.circle, color: Theme.of(context).colorScheme.surface),
+        child: shown,
+      ),
+    );
+  }
+}
+
+const _grey = ColorFilter.matrix([
+  0.33, 0.33, 0.33, 0, 0, //
+  0.33, 0.33, 0.33, 0, 0,
+  0.33, 0.33, 0.33, 0, 0,
+  0, 0, 0, 1, 0,
+]);
+
+/// «Hace 5 min», «ayer», «12 de marzo»…
+String fmtRelative(DateTime d) {
+  final diff = DateTime.now().difference(d);
+  if (diff.inMinutes < 1) return 'ahora mismo';
+  if (diff.inMinutes < 60) return 'hace ${diff.inMinutes} min';
+  if (diff.inHours < 24) return diff.inHours == 1 ? 'hace 1 hora' : 'hace ${diff.inHours} horas';
+  if (diff.inDays == 1) return 'ayer';
+  if (diff.inDays < 7) return 'hace ${diff.inDays} días';
+  return DateTime.now().year == d.year ? DateFormat("d 'de' MMMM", 'es').format(d) : fmtShort(d);
+}
+
+/// Envuelve un contenido para que el doble toque dé «me gusta» con un
+/// corazón que aparece y se desvanece en el centro.
+class DoubleTapLike extends StatefulWidget {
+  const DoubleTapLike({super.key, required this.child, required this.onLike});
+  final Widget child;
+  final VoidCallback onLike;
+
+  @override
+  State<DoubleTapLike> createState() => _DoubleTapLikeState();
+}
+
+class _DoubleTapLikeState extends State<DoubleTapLike> with SingleTickerProviderStateMixin {
+  late final _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 750));
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onDoubleTap: () {
+        widget.onLike();
+        _anim.forward(from: 0);
+      },
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          widget.child,
+          IgnorePointer(
+            child: AnimatedBuilder(
+              animation: _anim,
+              builder: (_, __) {
+                final t = _anim.value;
+                if (t == 0 || t == 1) return const SizedBox.shrink();
+                final scale = Curves.elasticOut.transform((t * 1.6).clamp(0, 1));
+                final opacity = t < 0.7 ? 1.0 : (1 - (t - 0.7) / 0.3);
+                return Opacity(
+                  opacity: opacity,
+                  child: Transform.scale(
+                    scale: 0.4 + scale * 0.8,
+                    child: const Icon(Icons.favorite, color: Colors.white, size: 110,
+                        shadows: [Shadow(blurRadius: 24, color: Colors.black38)]),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<bool> confirmAction(
+  BuildContext context, {
+  required String title,
+  required String message,
+  String action = 'Borrar',
+}) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(action)),
+      ],
+    ),
+  );
+  return ok ?? false;
+}
+
+void showMessage(BuildContext context, String text, {String? undoLabel, VoidCallback? onUndo}) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Text(text),
+      // Flotante, para no tapar la barra inferior; se cierra solo a los
+      // 5 segundos aunque tenga botón (si no, Flutter lo deja fijo) y la X
+      // lo confirma al momento.
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 5),
+      persist: false,
+      showCloseIcon: onUndo != null,
+      action: onUndo == null ? null : SnackBarAction(label: undoLabel ?? 'Deshacer', onPressed: onUndo),
+    ));
+}
+
+class EmptyState extends StatelessWidget {
+  const EmptyState({super.key, required this.icon, required this.title, required this.message, this.action});
+  final IconData icon;
+  final String title;
+  final String message;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final body = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 56, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(height: 16),
+          Text(title, style: t.titleLarge, textAlign: TextAlign.center),
+          const SizedBox(height: 8),
+          Text(message, style: t.bodyLarge, textAlign: TextAlign.center),
+          if (action != null) ...[const SizedBox(height: 24), action!],
+        ],
+      ),
+    );
+    // Con la letra al máximo el texto no cabe: si el hueco tiene alto fijo,
+    // se deja desplazar en vez de desbordar.
+    return LayoutBuilder(
+      builder: (context, c) => c.hasBoundedHeight
+          ? SingleChildScrollView(child: Center(child: body))
+          : body,
+    );
+  }
+}
+
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.text, {super.key, this.trailing});
+  final String text;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 24, 8, 8),
+      child: Row(
+        children: [
+          Expanded(child: Text(text, style: Theme.of(context).textTheme.titleMedium)),
+          if (trailing != null) trailing!,
+        ],
+      ),
+    );
+  }
+}
+
+/// Muestra un AsyncValue con estados de carga y error comprensibles.
+extension AsyncUi<T> on AsyncValue<T> {
+  Widget ui(Widget Function(T data) data) => when(
+        data: data,
+        loading: () => const Center(
+          child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()),
+        ),
+        error: (e, _) => Center(
+          child: Padding(padding: const EdgeInsets.all(24), child: Text('Algo ha fallado: $e')),
+        ),
+      );
+}

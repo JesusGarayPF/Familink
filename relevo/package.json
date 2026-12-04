@@ -1,0 +1,10 @@
+{
+  "name": "familia-relevo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test prueba/protocolo.test.mjs",
+    "dev": "npx wrangler dev",
+    "publicar": "npx wrangler deploy"
+  }
+}
