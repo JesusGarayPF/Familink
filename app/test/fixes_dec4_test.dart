@@ -40,6 +40,28 @@ void main() {
     await f.close();
   });
 
+  test('un admin quita a alguien: sale de Familia; si está en el árbol, sigue en él', () async {
+    final f = await Fam.create();
+    final ana = await f.addPerson('Ana');
+    final luis = await f.addPerson('Luis');
+    await f.repo.addRelationship(f.s, f.s.person.id, luis, 'parent');
+    Future<List<String>> names() async =>
+        (await f.repo.watchPersons(f.s.family.id).first).map((pv) => pv.person.name).toList();
+    Future<dynamic> view(String id) async =>
+        (await f.repo.watchPersons(f.s.family.id).first).firstWhere((pv) => pv.person.id == id);
+
+    await f.repo.removeFromFamily(f.s, await view(ana));
+    await f.repo.removeFromFamily(f.s, await view(luis));
+    expect(await names(), isNot(anyOf(contains('Ana'), contains('Luis'))));
+    // Luis sigue en el árbol (es hijo); Ana no estaba en él.
+    final tree = await f.repo.watchTree(f.s.family.id).first;
+    expect(tree.childrenOf(f.s.person.id).map((p) => p.name), ['Luis']);
+    // Nadie puede quitarse a sí mismo por aquí.
+    await f.repo.removeFromFamily(f.s, await view(f.s.person.id));
+    expect(await names(), contains(f.s.person.name));
+    await f.close();
+  });
+
   test('añadir a alguien al árbol no le crea cuenta en la familia de la app', () async {
     final f = await Fam.create();
     final abuelo = await f.repo.addTreePerson(f.s, name: 'Abuelo Pepe');
