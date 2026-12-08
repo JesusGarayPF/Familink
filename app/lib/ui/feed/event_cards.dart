@@ -9,79 +9,14 @@ import '../family/person_screen.dart';
 const _eventGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFF2E6B5E), Color(0xFF4F9A86)],
+  colors: [Color(0xFF4A6785), Color(0xFF5A7898)],
 );
 
 const _birthdayGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFFE8618C), Color(0xFFF7A35C)],
+  colors: [Color(0xFFA0583F), Color(0xFFC07A57)],
 );
-
-/// Tarjeta grande de «Próximamente», en la franja horizontal de Inicio.
-/// Las tarjetas de «Próximamente» crecen con el tamaño de letra.
-double upcomingCardWidth(BuildContext context) => 150 + MediaQuery.textScalerOf(context).scale(70);
-double upcomingCardHeight(BuildContext context) => 70 + MediaQuery.textScalerOf(context).scale(80);
-
-class UpcomingCard extends StatelessWidget {
-  const UpcomingCard(this.item, {super.key});
-  final CalendarItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    final days = DateUtils.dateOnly(item.date).difference(DateUtils.dateOnly(DateTime.now())).inDays;
-    final when = days == 0 ? 'Hoy' : (days == 1 ? 'Mañana' : 'En $days días');
-    final e = item.event;
-    return GestureDetector(
-      onTap: () {
-        if (e != null) {
-          Navigator.push(context, MaterialPageRoute(builder: (_) => EventDetailScreen(eventId: e.id)));
-        } else if (item.birthdayOf != null) {
-          Navigator.push(context, MaterialPageRoute(builder: (_) => PersonScreen(personId: item.birthdayOf!.id)));
-        }
-      },
-      child: Container(
-        width: upcomingCardWidth(context),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          gradient: item.isBirthday ? _birthdayGradient : _eventGradient,
-          borderRadius: BorderRadius.circular(22),
-          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, 4))],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(20)),
-                  child: Text(when, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                ),
-                const Spacer(),
-                Icon(item.isBirthday ? Icons.cake : Icons.celebration, color: Colors.white, size: 28),
-              ],
-            ),
-            const Spacer(),
-            Text(item.title,
-                maxLines: MediaQuery.textScalerOf(context).scale(1) > 1.3 ? 1 : 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700, height: 1.2)),
-            const SizedBox(height: 4),
-            Text(
-              item.isBirthday
-                  ? 'Cumple ${item.turningAge} · ${fmtWeekday(item.date)}'
-                  : '${fmtWeekday(item.date)}${e != null && !e.allDay ? ', ${fmtTime(e.startsAt)}' : ''}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white70, fontSize: 14),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// Un plan ya pasado, intercalado en el muro.
 class EventFeedCard extends StatelessWidget {
@@ -189,7 +124,7 @@ class _FeedBanner extends StatelessWidget {
                         Text(title,
                             style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
                         const SizedBox(height: 2),
-                        Text(subtitle, style: const TextStyle(color: Colors.white70, fontSize: 14)),
+                        Text(subtitle, style: const TextStyle(color: Color(0xF2FFFFFF), fontSize: 15)),
                       ],
                     ),
                   ),

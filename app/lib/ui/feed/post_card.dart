@@ -7,6 +7,8 @@ import '../../data/repository.dart';
 import '../common.dart';
 import '../family/person_screen.dart';
 import '../memories/photo_viewer.dart';
+import '../memory_date.dart';
+import '../share_text.dart';
 import 'post_detail_screen.dart';
 import 'reactions.dart';
 
@@ -24,7 +26,9 @@ class PostCard extends ConsumerWidget {
         Navigator.push(context, MaterialPageRoute(builder: (_) => PostDetailScreen(postId: p.id)));
     void openAuthor() => Navigator.push(
         context, MaterialPageRoute(builder: (_) => PersonScreen(personId: view.author.id)));
+    final old = isOldMemory(p.memoryDate, p.publishedAt, p.datePrecision);
     final sameDay = DateUtils.isSameDay(p.memoryDate, p.publishedAt);
+    final saved = ref.watch(savedIdsProvider).value?.contains(p.id) ?? false;
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -52,7 +56,13 @@ class PostCard extends ConsumerWidget {
                         Text(displayName(view.author),
                             style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                         Text(
-                          sameDay ? fmtRelative(p.publishedAt) : '${fmtRelative(p.publishedAt)} · recuerdo del ${fmtShort(p.memoryDate)}',
+                          old
+                              ? (p.datePrecision == 'unknown'
+                                  ? 'Ha subido un recuerdo antiguo · ${fmtRelative(p.publishedAt)}'
+                                  : 'Ha subido un recuerdo de ${fmtMemory(p.memoryDate, p.datePrecision)} · ${fmtRelative(p.publishedAt)}')
+                              : sameDay
+                                  ? fmtRelative(p.publishedAt)
+                                  : '${fmtRelative(p.publishedAt)} · del ${fmtShort(p.memoryDate)}',
                           style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                         ),
                       ],
@@ -109,17 +119,49 @@ class PostCard extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
               child: Align(alignment: Alignment.centerLeft, child: ReactionSummary(view)),
             ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(2, 4, 6, 6),
-            child: Row(
-              children: [
-                ReactionButton(view),
-                TextButton.icon(
-                  icon: const Icon(Icons.chat_bubble_outline),
-                  label: Text(view.comments == 0 ? 'Comentar' : '${view.comments} comentarios'),
-                  onPressed: openDetail,
-                ),
-              ],
+          // Reaccionar · Comentar · Compartir · Guardar. La letra de esta fila
+          // no pasa de un tamaño para que quepan los cuatro en el móvil.
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.1,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+              child: Row(
+                children: [
+                  Expanded(child: ReactionButton(view)),
+                  Expanded(
+                    child: PostAction(
+                      icon: const Icon(Icons.chat_bubble_outline),
+                      label: view.comments == 0 ? 'Comentar' : '${view.comments} coment.',
+                      tooltip: view.comments == 0 ? null : '${view.comments} comentarios',
+                      onTap: openDetail,
+                    ),
+                  ),
+                  Expanded(
+                    child: Builder(
+                      builder: (context) => PostAction(
+                        icon: const Icon(Icons.share_outlined),
+                        label: 'Compartir',
+                        tooltip: 'Contarlo por WhatsApp u otra app (sin las fotos)',
+                        onTap: () => shareOutside(context, ref, postShareText(view)),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: PostAction(
+                      icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border),
+                      label: saved ? 'Guardada' : 'Guardar',
+                      tooltip: saved ? 'Quitar de mis guardadas' : 'Guardar en mi perfil para verla luego',
+                      selected: saved,
+                      onTap: () async {
+                        await ref.read(repoProvider).setSaved(session.person.id, p.id, !saved);
+                        if (context.mounted && !saved) {
+                          showMessage(context, 'Guardada en tu perfil, en «Guardadas»');
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],

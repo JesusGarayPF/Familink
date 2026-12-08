@@ -297,7 +297,7 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
                     for (final p in partners) ...[
                       const Padding(
                         padding: EdgeInsets.symmetric(horizontal: 2),
-                        child: Icon(Icons.favorite, color: Color(0xFFE8618C)),
+                        child: Icon(Icons.favorite, color: Color(0xFFB0643F)),
                       ),
                       node(p),
                     ],

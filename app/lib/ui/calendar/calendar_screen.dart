@@ -6,10 +6,11 @@ import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
 import '../family/person_screen.dart';
+import '../lists/lists_screen.dart';
 import 'event_detail_screen.dart';
 import 'event_form_screen.dart';
 
-const _birthdayColor = Color(0xFFE8618C);
+const _birthdayColor = Color(0xFFB0643F);
 
 /// Calendario del mes con los días marcados; al tocar un día se ven sus
 /// planes y cumpleaños. Debajo, lo que se acerca.
@@ -44,7 +45,15 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Calendario'),
-        actions: [TextButton(onPressed: _goToday, child: const Text('Hoy'))],
+        actions: [
+          // Las listas viven dentro de los planes; aquí se ven todas juntas.
+          TextButton.icon(
+            icon: const Icon(Icons.checklist),
+            label: const Text('Listas'),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ListsScreen())),
+          ),
+          TextButton(onPressed: _goToday, child: const Text('Hoy')),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'nuevo-evento',
@@ -238,6 +247,7 @@ class CalendarTile extends StatelessWidget {
     final subtitle = item.isBirthday
         ? 'Cumple ${item.turningAge} años · ${fmtWeekday(item.date)}'
         : [
+            if (e?.cancelledAt != null) 'Cancelado',
             fmtWeekday(item.date),
             if (e != null && !e.allDay) fmtTime(e.startsAt),
             if (e?.location?.isNotEmpty ?? false) e!.location!,
@@ -257,7 +267,7 @@ class CalendarTile extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text('${item.date.day}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-              Text(fmtMonthShort(item.date), style: const TextStyle(fontSize: 12)),
+              Text(fmtMonthShort(item.date), style: const TextStyle(fontSize: 14)),
             ],
           ),
         ),
@@ -266,7 +276,12 @@ class CalendarTile extends StatelessWidget {
         children: [
           if (item.isBirthday)
             const Padding(padding: EdgeInsets.only(right: 6), child: Icon(Icons.cake_outlined, size: 20, color: _birthdayColor)),
-          Expanded(child: Text(item.title)),
+          Expanded(
+            child: Text(
+              item.title,
+              style: e?.cancelledAt != null ? const TextStyle(decoration: TextDecoration.lineThrough) : null,
+            ),
+          ),
         ],
       ),
       subtitle: Text(subtitle),

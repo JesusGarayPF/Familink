@@ -1,0 +1,183 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../data/providers.dart';
+import '../update/update_check.dart';
+import '../version.dart';
+import 'common.dart';
+import 'family/reaction_kinds_screen.dart';
+import 'notify_settings_screen.dart';
+import 'sync/backup_screen.dart';
+import 'sync/devices_screen.dart';
+
+/// Tamaños de letra que se pueden elegir (se suman al del móvil).
+const textSizes = [(1.0, 'Normal'), (1.15, 'Grande'), (1.3, 'Muy grande')];
+
+/// Ajustes: letra, avisos, reacciones, dispositivos, copias y versión.
+class SettingsScreen extends ConsumerWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).textTheme;
+    final size = ref.watch(textSizeProvider).value ?? 1.0;
+    final chosen = textSizes.map((s) => s.$1).reduce((a, b) => (a - size).abs() <= (b - size).abs() ? a : b);
+    Widget tile(IconData icon, String title, Widget? subtitle, Widget screen) => ListTile(
+          leading: Icon(icon),
+          title: Text(title),
+          subtitle: subtitle,
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => screen)),
+        );
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ajustes')),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 32),
+        children: [
+          const SectionTitle('Tamaño de letra'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Con letra grande, tres botones no caben en una fila: van en Wrap.
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final (value, label) in textSizes)
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: chosen == value,
+                        onSelected: (_) => ref.read(repoProvider).setTextSize(value),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text('Así se lee el texto de Familink en este móvil.', style: t.bodyLarge),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text('Solo cambia en este dispositivo.', style: t.bodyMedium),
+              ],
+            ),
+          ),
+          const SectionTitle('La familia'),
+          tile(Icons.notifications_outlined, 'Avisos', const Text('Cumpleaños, planes, cápsulas y comentarios'),
+              const NotifySettingsScreen()),
+          tile(
+            Icons.emoji_emotions_outlined,
+            'Reacciones de la familia',
+            Text((ref.watch(reactionKindsProvider).value ?? const []).map((k) => k.emoji).join(' ')),
+            const ReactionKindsScreen(),
+          ),
+          const SectionTitle('Este dispositivo'),
+          tile(
+            Icons.devices,
+            'Dispositivos y servidores',
+            ValueListenableBuilder(
+              valueListenable: ref.watch(syncServiceProvider).status,
+              builder: (_, s, _) => Text(s.peers == 0
+                  ? 'Solo en este dispositivo'
+                  : (s.lastError ?? (s.lastOk != null ? 'Sincronizado ${fmtRelative(s.lastOk!)}' : 'Conectando…'))),
+            ),
+            const DevicesScreen(),
+          ),
+          tile(Icons.shield_outlined, 'Copias de seguridad', const Text('Exportar la familia y comprobar los archivos'),
+              const BackupScreen()),
+          const SectionTitle('Familink'),
+          ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: const Text('Versión'),
+            subtitle: const Text(appVersion),
+            trailing: TextButton(
+              onPressed: () => _check(context, ref),
+              child: const Text('Buscar versión nueva'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _check(BuildContext context, WidgetRef ref) async {
+    showMessage(context, 'Mirando si hay una versión nueva…');
+    final update = await checkForUpdate(ref.read(syncStoreProvider), force: true);
+    ref.invalidate(updateProvider);
+    if (!context.mounted) return;
+    if (update == null) {
+      showMessage(context, 'Tienes la última versión ($appVersion)');
+      return;
+    }
+    await ref.read(syncStoreProvider).setSetting('version_aplazada', '');
+    if (context.mounted) await downloadUpdate(context, update);
+  }
+}
+
+/// Abre la descarga del APK nuevo en el navegador.
+Future<void> downloadUpdate(BuildContext context, AppUpdate update) async {
+  final ok = await launchUrl(Uri.parse(update.url), mode: LaunchMode.externalApplication);
+  if (!ok && context.mounted) showMessage(context, 'No se ha podido abrir la descarga');
+}
+
+/// Aviso en Inicio de que hay una versión nueva. «Ahora no» lo esconde
+/// hasta la siguiente versión; desde Ajustes se puede descargar igual.
+class UpdateBanner extends ConsumerWidget {
+  const UpdateBanner({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final update = ref.watch(updateProvider).value;
+    final skipped = ref.watch(skippedUpdateProvider).value;
+    if (update == null || skipped == update.version) return const SizedBox.shrink();
+    final t = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      color: scheme.tertiaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Icon(Icons.system_update, color: scheme.onTertiaryContainer),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text('Hay una versión nueva de Familink',
+                    style: t.titleMedium?.copyWith(color: scheme.onTertiaryContainer)),
+              ),
+            ]),
+            const SizedBox(height: 6),
+            Text(
+              'La ${update.version}. Descárgala y ábrela para instalarla encima: no se pierde nada.',
+              style: t.bodyMedium?.copyWith(color: scheme.onTertiaryContainer),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  icon: const Icon(Icons.download),
+                  label: const Text('Descargar'),
+                  onPressed: () => downloadUpdate(context, update),
+                ),
+                TextButton(
+                  onPressed: () => ref.read(syncStoreProvider).setSetting('version_aplazada', update.version),
+                  child: const Text('Ahora no'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

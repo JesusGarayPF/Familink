@@ -10,7 +10,7 @@ import 'capsule_viewer.dart';
 const capsuleGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFF4B3B8F), Color(0xFFB0679E), Color(0xFFE8A85C)],
+  colors: [Color(0xFF4E4A7A), Color(0xFF7E6688), Color(0xFFB08A66)],
 );
 
 /// «Se abre en 2 años y 3 meses».
@@ -120,7 +120,7 @@ class _CapsuleCard extends StatelessWidget {
                           locked
                               ? '${fmtUntil(c.capsule.opensAt)} · ${fmtShort(c.capsule.opensAt)}'
                               : 'De ${displayName(c.author)} · abierta el ${fmtShort(c.capsule.opensAt)}',
-                          style: const TextStyle(color: Colors.white70, fontSize: 14),
+                          style: const TextStyle(color: Color(0xF2FFFFFF), fontSize: 15),
                         ),
                         if (locked && c.isMine)
                           const Padding(

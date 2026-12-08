@@ -4,21 +4,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/providers.dart';
 
 import 'calendar/calendar_screen.dart';
+import 'common.dart';
+import 'create_sheet.dart';
 import 'family/family_screen.dart';
 import 'feed/feed_screen.dart';
-import 'lists/lists_screen.dart';
 import 'memories/memories_screen.dart';
+import 'welcome_screen.dart';
 
+/// Las cuatro pantallas. El «+» va en medio de la barra y no es pantalla:
+/// abre el menú de crear.
 const _destinations = [
   (Icons.home_outlined, Icons.home, 'Inicio'),
   (Icons.photo_library_outlined, Icons.photo_library, 'Recuerdos'),
   (Icons.calendar_month_outlined, Icons.calendar_month, 'Calendario'),
-  (Icons.checklist_outlined, Icons.checklist, 'Listas'),
   (Icons.people_outline, Icons.people, 'Familia'),
 ];
 
-/// Las pantallas principales. En el móvil, barra inferior; en pantallas
-/// anchas (escritorio, tablet), navegación lateral.
+/// Posición del «+» en la barra inferior.
+const _createSlot = 2;
+
+/// Las pantallas principales. En el móvil, barra inferior con el «+» en
+/// medio; en pantallas anchas (escritorio, tablet), navegación lateral con
+/// el botón «Crear» arriba.
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
@@ -32,17 +39,31 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   void initState() {
     super.initState();
-    _startNotices();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
   }
 
-  /// Pide permiso de avisos la primera vez y programa los recordatorios.
+  /// Al entrar: la bienvenida si se acaba de unir a la familia y, después,
+  /// los avisos.
+  Future<void> _start() async {
+    final store = ref.read(syncStoreProvider);
+    if (await store.setting('bienvenida') == '1' && mounted) {
+      await store.setSetting('bienvenida', '');
+      if (!mounted) return;
+      await Navigator.push(
+          context, MaterialPageRoute(fullscreenDialog: true, builder: (_) => const WelcomeScreen()));
+    }
+    await _startNotices();
+  }
+
+  /// Pide permiso de avisos la primera vez (explicando antes para qué) y
+  /// programa los recordatorios.
   Future<void> _startNotices() async {
     final notifier = ref.read(notifierProvider);
     if (!notifier.supported) return;
     final store = ref.read(syncStoreProvider);
-    if (await store.setting('notif_asked') == null) {
+    if (await store.setting('notif_asked') == null && mounted) {
       await store.setSetting('notif_asked', '1');
-      await notifier.requestPermission();
+      if (mounted && await askForNotices(context)) await notifier.requestPermission();
     }
     final s = ref.read(sessionProvider).value;
     if (s != null) await ref.read(notifyControllerProvider).refresh(s);
@@ -55,7 +76,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     setState(() => _index = i);
   }
 
-  static const _screens = [FeedScreen(), MemoriesScreen(), CalendarScreen(), ListsScreen(), FamilyScreen()];
+  /// Toque en una pantalla de la barra inferior (el «+» va aparte).
+  void _selectSlot(int slot) => _select(slot > _createSlot ? slot - 1 : slot);
+
+  static const _screens = [FeedScreen(), MemoriesScreen(), CalendarScreen(), FamilyScreen()];
 
   @override
   Widget build(BuildContext context) {
@@ -70,37 +94,70 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final body = IndexedStack(index: _index, children: _screens);
     final wide = MediaQuery.sizeOf(context).width >= 840;
     if (!wide) {
+      final slots = <Widget>[
+        for (final (icon, selected, label) in _destinations)
+          NavigationDestination(icon: Icon(icon), selectedIcon: Icon(selected), label: label),
+      ]..insert(_createSlot, CreateSlot(onTap: () => showCreateSheet(context, ref)));
       return Scaffold(
         body: body,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _index,
-          onDestinationSelected: _select,
-          destinations: [
-            for (final (icon, selected, label) in _destinations)
-              NavigationDestination(icon: Icon(icon), selectedIcon: Icon(selected), label: label),
-          ],
+        // Con la letra del móvil muy grande, «Calendario» no cabe en un
+        // quinto de pantalla: la barra se queda en el tamaño normal de la app.
+        bottomNavigationBar: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.1,
+          child: NavigationBar(
+            selectedIndex: _index >= _createSlot ? _index + 1 : _index,
+            onDestinationSelected: _selectSlot,
+            destinations: slots,
+          ),
         ),
       );
     }
     final scheme = Theme.of(context).colorScheme;
+    final extended = MediaQuery.sizeOf(context).width >= 1180;
     return Scaffold(
       body: Row(
         children: [
           NavigationRail(
             selectedIndex: _index,
             onDestinationSelected: _select,
-            extended: MediaQuery.sizeOf(context).width >= 1180,
+            extended: extended,
             minExtendedWidth: 200,
-            labelType: MediaQuery.sizeOf(context).width >= 1180 ? NavigationRailLabelType.none : NavigationRailLabelType.all,
+            labelType: extended ? NavigationRailLabelType.none : NavigationRailLabelType.all,
             leading: Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [scheme.primary, scheme.tertiary]),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: const Icon(Icons.family_restroom, color: Colors.white, size: 28),
+              child: Column(
+                children: [
+                  extended
+                      ? const FamilinkLogo(size: 22)
+                      : CircleAvatar(
+                          radius: 22,
+                          backgroundColor: scheme.primary,
+                          foregroundColor: scheme.onPrimary,
+                          child: const Text('Fa', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+                        ),
+                  const SizedBox(height: 20),
+                  extended
+                      ? FloatingActionButton.extended(
+                          heroTag: 'crear',
+                          elevation: 0,
+                          icon: const Icon(Icons.add),
+                          label: const Text('Crear'),
+                          onPressed: () => showCreateSheet(context, ref),
+                        )
+                      : Column(
+                          children: [
+                            FloatingActionButton(
+                              heroTag: 'crear',
+                              elevation: 0,
+                              tooltip: 'Crear algo nuevo',
+                              onPressed: () => showCreateSheet(context, ref),
+                              child: const Icon(Icons.add),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text('Crear'),
+                          ],
+                        ),
+                ],
               ),
             ),
             destinations: [

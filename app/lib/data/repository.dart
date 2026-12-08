@@ -164,11 +164,29 @@ class CapsuleEntry extends FeedEntry {
   DateTime get date => view.capsule.opensAt;
 }
 
+/// A quién se invita a un plan: null si es a toda la familia.
+Set<String>? inviteesOf(FamilyEvent e) {
+  final raw = e.invitees;
+  if (raw == null || raw.isEmpty) return null;
+  return (jsonDecode(raw) as List).cast<String>().toSet();
+}
+
+/// Si una persona está invitada a un plan (o lo ha creado [creatorPersonId]).
+bool isInvited(FamilyEvent e, String personId, {String? creatorPersonId}) {
+  final who = inviteesOf(e);
+  return who == null || who.contains(personId) || personId == creatorPersonId;
+}
+
+String? _inviteesJson(Set<String>? ids) => ids == null ? null : jsonEncode(ids.toList()..sort());
+
 class HomeData {
-  const HomeData(this.upcoming, this.entries);
+  const HomeData(this.upcoming, this.entries, {this.myResponses = const {}});
 
   /// Lo que se acerca en los próximos 45 días.
   final List<CalendarItem> upcoming;
+
+  /// Mi respuesta a los planes próximos: id del plan → 'yes' | 'no' | 'maybe'.
+  final Map<String, String> myResponses;
 
   /// Publicaciones, planes y cumpleaños pasados, del más reciente al más antiguo.
   final List<FeedEntry> entries;
@@ -260,8 +278,9 @@ class AppRepository {
     await _registerThisDevice();
   }
 
-  /// Código para que [personId] se una desde otro dispositivo.
-  Future<String> inviteCode(Session s, String personId, List<String> urls) async {
+  /// Código para que [personId] se una desde otro dispositivo. [hello]: el
+  /// nombre con el que se le saluda al entrar.
+  Future<String> inviteCode(Session s, String personId, List<String> urls, {String? hello}) async {
     await ensureFamilyKey(s);
     return Invite(
       familyId: s.family.id,
@@ -269,6 +288,23 @@ class AppRepository {
       key: base64Url.decode((await sync.setting('familyKey'))!),
       personId: personId,
       urls: urls,
+      hello: hello,
+    ).encode();
+  }
+
+  /// Enlace general (solo admins): vale para cualquiera de la familia durante
+  /// 7 días. Quien entra elige su ficha del árbol o crea una, y se avisa a
+  /// los admins de cada entrada.
+  Future<String> generalInviteCode(Session s, List<String> urls) async {
+    await ensureFamilyKey(s);
+    await _audit(s.membership.id, 'crear_enlace_general');
+    return Invite(
+      familyId: s.family.id,
+      familyName: s.family.name,
+      key: base64Url.decode((await sync.setting('familyKey'))!),
+      personId: '',
+      urls: urls,
+      expiresAt: DateTime.now().add(Invite.generalLifetime),
     ).encode();
   }
 
@@ -276,7 +312,13 @@ class AppRepository {
   Future<void> startJoin(Invite invite) async {
     await sync.setSetting('familyId', invite.familyId);
     await sync.setSetting('familyKey', base64Url.encode(invite.key));
-    await sync.setSetting('joinPersonId', invite.personId);
+    if (invite.isGeneral) {
+      // Con el enlace general, la ficha se elige cuando lleguen los datos.
+      await sync.setSetting('joinGeneral', '1');
+    } else {
+      await sync.setSetting('joinPersonId', invite.personId);
+    }
+    if (invite.hello != null) await sync.setSetting('joinHello', invite.hello!);
     await sync.setSetting('joinFamilyName', invite.familyName);
     for (final u in invite.urls) {
       await sync.addPeer(u);
@@ -284,7 +326,7 @@ class AppRepository {
   }
 
   Future<void> cancelJoin() async {
-    for (final k in ['familyId', 'familyKey', 'joinPersonId', 'joinFamilyName']) {
+    for (final k in ['familyId', 'familyKey', 'joinPersonId', 'joinFamilyName', 'joinGeneral', 'joinHello']) {
       await db.customStatement('DELETE FROM settings WHERE name = ?', [k]);
     }
     db.notifyUpdates({TableUpdate.onTable(db.settings)});
@@ -293,9 +335,61 @@ class AppRepository {
   /// Nombre de la familia a la que se está uniendo este dispositivo.
   Stream<String?> watchPendingJoin() => _watch([db.settings], () async {
         if (await sync.setting('membershipId') != null) return null;
-        if (await sync.setting('joinPersonId') == null) return null;
+        if (await sync.setting('joinPersonId') == null && await sync.setting('joinGeneral') == null) return null;
         return sync.setting('joinFamilyName');
       });
+
+  /// Con el enlace general: las fichas que pueden ser de quien entra (sin
+  /// cuenta, vivas y que no se han quitado de la familia). Null si no se ha
+  /// entrado con un enlace general.
+  Stream<List<Person>?> watchJoinCandidates() =>
+      _watch([db.settings, db.persons, db.memberships, db.users, db.auditEntries], () async {
+        if (await sync.setting('joinGeneral') == null) return null;
+        final familyId = await sync.setting('familyId');
+        if (familyId == null) return null;
+        final rows = await (db.select(db.persons).join([
+          innerJoin(db.memberships, db.memberships.personId.equalsExp(db.persons.id)),
+        ])
+              ..where(db.memberships.familyId.equals(familyId) &
+                  db.memberships.leftAt.isNull() &
+                  db.persons.deceased.equals(false))
+              ..orderBy([OrderingTerm.asc(db.persons.name)]))
+            .map((r) => r.readTable(db.persons))
+            .get();
+        final withAccount = (await db.select(db.users).get()).map((u) => u.personId).toSet();
+        final removed = (await (db.select(db.auditEntries)..where((t) => t.action.equals('quitar_de_la_familia'))).get())
+            .map((a) => a.targetId)
+            .toSet();
+        return [
+          for (final p in rows)
+            if (!withAccount.contains(p.id) && !removed.contains(p.id)) p,
+        ];
+      });
+
+  /// Con el enlace general: «soy esta persona del árbol».
+  Future<void> joinAs(String personId) async {
+    final familyId = (await sync.setting('familyId'))!;
+    final m = await (db.select(db.memberships)
+          ..where((t) => t.personId.equals(personId) & t.familyId.equals(familyId) & t.leftAt.isNull()))
+        .getSingle();
+    await (db.update(db.persons)..where((t) => t.id.equals(personId)))
+        .write(const PersonsCompanion(treeOnly: Value(false)));
+    await _audit(m.id, 'unirse_enlace', personId);
+    await sync.setSetting('joinPersonId', personId);
+    await db.customStatement("DELETE FROM settings WHERE name = 'joinGeneral'");
+    await finishJoinIfReady();
+  }
+
+  /// Con el enlace general: «no estoy en el árbol»; se crea su ficha.
+  Future<void> joinAsNew(String name) async {
+    final familyId = (await sync.setting('familyId'))!;
+    final now = DateTime.now();
+    final personId = newId();
+    await db.into(db.persons).insert(PersonsCompanion.insert(id: personId, name: name, createdAt: now));
+    await db.into(db.memberships).insert(MembershipsCompanion.insert(
+        id: newId(), personId: personId, familyId: familyId, role: 'member', joinedAt: now));
+    await joinAs(personId);
+  }
 
   /// Si ya han llegado los datos de la persona invitada, este dispositivo
   /// pasa a ser suyo.
@@ -313,7 +407,9 @@ class AppRepository {
           .insert(UsersCompanion.insert(id: newId(), personId: personId, createdAt: DateTime.now()));
     }
     await _registerThisDevice();
-    await db.customStatement("DELETE FROM settings WHERE name IN ('joinPersonId', 'joinFamilyName')");
+    await db.customStatement("DELETE FROM settings WHERE name IN ('joinPersonId', 'joinFamilyName', 'joinHello')");
+    // Al entrar se enseña la bienvenida («Tu sitio en la familia»).
+    await db.into(db.settings).insertOnConflictUpdate(SettingsCompanion.insert(name: 'bienvenida', content: '1'));
     await db.into(db.settings).insertOnConflictUpdate(SettingsCompanion.insert(name: 'membershipId', content: m.id));
     return true;
   }
@@ -505,9 +601,11 @@ class AppRepository {
     return ImportResult(out, duplicates);
   }
 
-  Future<void> setMediaMemoryDate(String mediaId, DateTime date) =>
+  /// Cambia la fecha del recuerdo de una foto. [precision]: vacío si se
+  /// sabe el día; 'month', 'year' o 'unknown' si no.
+  Future<void> setMediaMemoryDate(String mediaId, DateTime date, {String? precision}) =>
       (db.update(db.mediaFiles)..where((t) => t.id.equals(mediaId)))
-          .write(MediaFilesCompanion(memoryDate: Value(date)));
+          .write(MediaFilesCompanion(memoryDate: Value(date), datePrecision: Value(precision)));
 
   /// Fotos del archivo familiar, de la más reciente a la más antigua por
   /// fecha del recuerdo. Con [personId], solo las de esa persona.
@@ -547,6 +645,7 @@ class AppRepository {
         return all
             .where((m) =>
                 !hidden.contains(m.id) &&
+                m.datePrecision == null &&
                 m.memoryDate.month == now.month &&
                 m.memoryDate.day == now.day &&
                 m.memoryDate.year < now.year)
@@ -561,6 +660,7 @@ class AppRepository {
     required DateTime memoryDate,
     required List<MediaFile> media,
     required Set<String> taggedPersonIds,
+    String? datePrecision,
   }) async {
     final now = DateTime.now();
     final postId = newId();
@@ -572,12 +672,13 @@ class AppRepository {
             body: Value(body),
             memoryDate: memoryDate,
             publishedAt: now,
+            datePrecision: Value(datePrecision),
           ));
       for (final (i, m) in media.indexed) {
         await db.into(db.postMedia).insertOnConflictUpdate(
             PostMediaCompanion.insert(postId: postId, mediaId: m.id, position: i));
         // Sin fecha de captura, la foto toma la fecha del recuerdo.
-        if (m.capturedAt == null) await setMediaMemoryDate(m.id, memoryDate);
+        if (m.capturedAt == null) await setMediaMemoryDate(m.id, memoryDate, precision: datePrecision);
       }
       for (final personId in taggedPersonIds) {
         await db.into(db.tags)
@@ -872,6 +973,7 @@ class AppRepository {
     String? notes,
     required DateTime startsAt,
     required bool allDay,
+    Set<String>? invitees,
   }) =>
       db.into(db.events).insert(EventsCompanion.insert(
             id: newId(),
@@ -883,6 +985,7 @@ class AppRepository {
             allDay: Value(allDay),
             createdByMembershipId: s.membership.id,
             createdAt: DateTime.now(),
+            invitees: Value(_inviteesJson(invitees)),
           ));
 
   Future<void> updateEvent(
@@ -893,6 +996,7 @@ class AppRepository {
     String? notes,
     required DateTime startsAt,
     required bool allDay,
+    Set<String>? invitees,
   }) =>
       (db.update(db.events)..where((t) => t.id.equals(eventId))).write(EventsCompanion(
         title: Value(title),
@@ -900,9 +1004,22 @@ class AppRepository {
         notes: Value(notes),
         startsAt: Value(startsAt),
         allDay: Value(allDay),
+        invitees: Value(_inviteesJson(invitees)),
         updatedAt: Value(DateTime.now()),
         updatedByMembershipId: Value(s.membership.id),
       ));
+
+  /// Cancelar un plan: sigue en el calendario, tachado, y se avisa a los
+  /// invitados. Se puede volver a activar.
+  Future<void> setEventCancelled(Session s, String eventId, bool cancelled) async {
+    final now = DateTime.now();
+    await (db.update(db.events)..where((t) => t.id.equals(eventId))).write(EventsCompanion(
+      cancelledAt: Value(cancelled ? now : null),
+      updatedAt: Value(now),
+      updatedByMembershipId: Value(s.membership.id),
+    ));
+    await _audit(s.membership.id, cancelled ? 'cancelar_plan' : 'reactivar_plan', eventId);
+  }
 
   Future<void> deleteEvent(Session s, String eventId) async {
     await (db.update(db.events)..where((t) => t.id.equals(eventId)))
@@ -931,6 +1048,7 @@ class AppRepository {
               ..where((t) =>
                   t.familyId.equals(s.family.id) &
                   t.deletedAt.isNull() &
+                  t.cancelledAt.isNull() &
                   t.startsAt.isSmallerThanValue(now) &
                   t.startsAt.isBiggerOrEqualValue(since)))
             .get();
@@ -957,7 +1075,85 @@ class AppRepository {
           if (c.isOpen && c.isForMe && c.capsule.opensAt.isAfter(since)) entries.add(CapsuleEntry(c));
         }
         entries.sort((a, b) => b.date.compareTo(a.date));
-        return HomeData(upcoming, entries);
+        final upcomingIds = [for (final c in upcoming) if (c.event != null) c.event!.id];
+        final mine = upcomingIds.isEmpty
+            ? const <Attendance>[]
+            : await (db.select(db.attendances)
+                  ..where((t) => t.personId.equals(s.person.id) & t.eventId.isIn(upcomingIds)))
+                .get();
+        return HomeData(upcoming, entries, myResponses: {for (final a in mine) a.eventId: a.response});
+      });
+
+  // --------------------------------------------------------------- Ajustes
+
+  /// Un ajuste de este dispositivo.
+  Stream<String?> watchSetting(String name) => _watch([db.settings], () => sync.setting(name));
+
+  /// Tamaño de letra de la app: 1 normal, 1.15 grande, 1.3 muy grande.
+  Stream<double> watchTextSize() =>
+      _watch([db.settings], () async => double.tryParse(await sync.setting('tamano_letra') ?? '') ?? 1.0);
+
+  Future<void> setTextSize(double factor) => sync.setSetting('tamano_letra', '$factor');
+
+  // ------------------------------------------------------------ Destacados
+
+  /// Tarjetas de «Destacados» que se han quitado en este dispositivo.
+  Stream<Set<String>> watchDismissedHighlights() => _watch([db.settings], () async {
+        final v = await sync.setting('destacados_quitados');
+        return v == null ? <String>{} : (jsonDecode(v) as List).cast<String>().toSet();
+      });
+
+  Future<void> dismissHighlight(String key) async {
+    final v = await sync.setting('destacados_quitados');
+    final keys = v == null ? <String>[] : (jsonDecode(v) as List).cast<String>();
+    keys.add(key);
+    // Solo hacen falta los recientes: los viejos ya no van a volver a salir.
+    final keep = keys.length > 200 ? keys.sublist(keys.length - 200) : keys;
+    await sync.setSetting('destacados_quitados', jsonEncode(keep));
+  }
+
+  Future<void> restoreHighlight(String key) async {
+    final v = await sync.setting('destacados_quitados');
+    if (v == null) return;
+    final keys = (jsonDecode(v) as List).cast<String>()..remove(key);
+    await sync.setSetting('destacados_quitados', jsonEncode(keys));
+  }
+
+  // ------------------------------------------------------------- Guardadas
+
+  /// Las publicaciones que guarda cada persona son un ajuste suyo
+  /// («guardada:<id>»): se ven en todos sus dispositivos y no en los demás.
+  Stream<Set<String>> watchSavedIds(String personId) => _watch([db.personSettings], () async {
+        final rows = await (db.select(db.personSettings)
+              ..where((t) => t.personId.equals(personId) & t.name.like('guardada:%')))
+            .get();
+        return {for (final r in rows) r.name.substring('guardada:'.length)};
+      });
+
+  Future<void> setSaved(String personId, String postId, bool saved) async {
+    if (saved) {
+      await db.into(db.personSettings).insertOnConflictUpdate(PersonSettingsCompanion.insert(
+          personId: personId, name: 'guardada:$postId', content: DateTime.now().toIso8601String()));
+    } else {
+      await (db.delete(db.personSettings)
+            ..where((t) => t.personId.equals(personId) & t.name.equals('guardada:$postId')))
+          .go();
+    }
+  }
+
+  /// Mis publicaciones guardadas, de la última que guardé a la primera.
+  Stream<List<PostView>> watchSavedPosts(Session s) => _watch([..._postTables, db.personSettings], () async {
+        final rows = await (db.select(db.personSettings)
+              ..where((t) => t.personId.equals(s.person.id) & t.name.like('guardada:%'))
+              ..orderBy([(t) => OrderingTerm.desc(t.content)]))
+            .get();
+        final views = <PostView>[];
+        for (final r in rows) {
+          final id = r.name.substring('guardada:'.length);
+          final p = await (db.select(db.posts)..where((t) => t.id.equals(id))).getSingleOrNull();
+          if (p != null && p.deletedAt == null) views.add(await _postView(p, s.membership.id));
+        }
+        return views;
       });
 
   /// Todo lo de un mes (pasado o futuro): planes y cumpleaños.
@@ -1084,7 +1280,8 @@ class AppRepository {
         return ListDetail(l, owner, items);
       });
 
-  Future<String> createList(Session s, String title, {String kind = 'normal', String? ownerPersonId}) async {
+  Future<String> createList(Session s, String title,
+      {String kind = 'normal', String? ownerPersonId, String? eventId}) async {
     final id = newId();
     await db.into(db.familyLists).insert(FamilyListsCompanion.insert(
           id: id,
@@ -1093,6 +1290,7 @@ class AppRepository {
           title: title,
           kind: Value(kind),
           ownerPersonId: Value(ownerPersonId),
+          eventId: Value(eventId),
           createdAt: DateTime.now(),
         ));
     return id;
@@ -1323,7 +1521,8 @@ class AppRepository {
 
   // -------------------------------------------------------- Amigo invisible
 
-  Future<String> createSanta(Session s, {required String title, String? budget, DateTime? exchangeDate}) async {
+  Future<String> createSanta(Session s,
+      {required String title, String? budget, DateTime? exchangeDate, String? eventId}) async {
     final id = newId();
     await db.into(db.secretSantas).insert(SecretSantasCompanion.insert(
           id: id,
@@ -1331,6 +1530,7 @@ class AppRepository {
           title: title,
           budget: Value(budget),
           exchangeDate: Value(exchangeDate),
+          eventId: Value(eventId),
           createdByMembershipId: s.membership.id,
           createdAt: DateTime.now(),
         ));
@@ -1658,9 +1858,19 @@ class AppRepository {
               (t.createdAt.isBiggerThanValue(since) | t.updatedAt.isBiggerThanValue(since))))
         .get();
     for (final e in events) {
+      // De los planes a los que no me invitan no me llegan avisos (los veo
+      // igual en el calendario).
+      if (!isInvited(e, s.person.id) && e.createdByMembershipId != me) continue;
       final when = '${fmtWeekdayShort(e.startsAt)} ${e.startsAt.day}/${e.startsAt.month}'
           '${e.allDay ? '' : ' a las ${e.startsAt.hour}:${e.startsAt.minute.toString().padLeft(2, '0')}'}';
-      if (e.createdAt.isAfter(since) && e.createdByMembershipId != me) {
+      if (e.cancelledAt != null && e.cancelledAt!.isAfter(since)) {
+        if (e.updatedByMembershipId != null && e.updatedByMembershipId != me) {
+          out.add(ActivityItem('plan-cancelado:${e.id}:${e.cancelledAt!.millisecondsSinceEpoch}',
+              ActivityKind.eventChanged, e.cancelledAt!, await who(e.updatedByMembershipId!),
+              'ha cancelado el plan ${e.title}',
+              detail: when, targetId: e.id));
+        }
+      } else if (e.createdAt.isAfter(since) && e.createdByMembershipId != me) {
         out.add(ActivityItem('plan:${e.id}', ActivityKind.event, e.createdAt, await who(e.createdByMembershipId),
             'ha propuesto un plan: ${e.title}',
             detail: when, targetId: e.id));
@@ -1691,12 +1901,25 @@ class AppRepository {
           targetId: e.id));
     }
 
+    if (s.isAdmin) {
+      final joins = await (db.select(db.auditEntries)
+            ..where((t) => t.action.equals('unirse_enlace') & t.at.isBiggerThanValue(since)))
+          .get();
+      for (final j in joins) {
+        final p = await (db.select(db.persons)..where((t) => t.id.equals(j.targetId ?? ''))).getSingleOrNull();
+        if (p == null || p.id == s.person.id) continue;
+        out.add(ActivityItem('unido:${j.id}', ActivityKind.joined, j.at, p,
+            'ha entrado en la familia con el enlace general',
+            detail: 'Comprueba que es quien dice ser', targetId: p.id));
+      }
+    }
+
     out.sort((a, b) => b.at.compareTo(a.at));
     return out.take(limit).toList();
   }
 
   Stream<List<ActivityItem>> watchActivity(Session s) => _watch(
-        [db.posts, db.postMedia, db.comments, db.events, db.attendances],
+        [db.posts, db.postMedia, db.comments, db.events, db.attendances, db.auditEntries],
         () => loadActivity(s, DateTime.now().subtract(const Duration(days: 30))),
       );
 
@@ -1714,7 +1937,13 @@ class AppRepository {
   /// coincidan en el mismo aunque lo creen a la vez.
   String familyChatId(Session s) => 'familia-${s.family.id}';
 
-  Future<void> _ensureFamilyChat(Session s) => db.into(db.chats).insert(
+  /// Solo se escribe si falta: hasta un «insert or ignore» que no inserta
+  /// nada avisa de un cambio en la tabla, y quien vigila los chats (que
+  /// llama a esto al cargar) volvería a cargar sin parar.
+  Future<void> _ensureFamilyChat(Session s) async {
+    final exists = await (db.select(db.chats)..where((t) => t.id.equals(familyChatId(s)))).getSingleOrNull();
+    if (exists != null) return;
+    await db.into(db.chats).insert(
         ChatsCompanion.insert(
           id: familyChatId(s),
           familyId: s.family.id,
@@ -1726,6 +1955,7 @@ class AppRepository {
         ),
         mode: InsertMode.insertOrIgnore,
       );
+  }
 
   Future<bool> _inChat(Chat c, String personId) async {
     if (c.kind == 'family') return true;
@@ -2166,7 +2396,7 @@ class CapsuleView {
 }
 
 
-enum ActivityKind { post, comment, event, eventChanged, attendance }
+enum ActivityKind { post, comment, event, eventChanged, attendance, joined }
 
 /// Una novedad de la bandeja: «Ana ha comentado tu publicación».
 class ActivityItem {

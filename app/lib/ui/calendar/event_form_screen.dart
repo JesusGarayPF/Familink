@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
 import '../../data/providers.dart';
+import '../../data/repository.dart';
 import '../common.dart';
 
 class EventFormScreen extends ConsumerStatefulWidget {
@@ -28,6 +29,75 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
       widget.event == null ? const TimeOfDay(hour: 14, minute: 0) : TimeOfDay.fromDateTime(widget.event!.startsAt);
   late bool _allDay = widget.event?.allDay ?? false;
 
+  /// Invitados; null: toda la familia (lo normal).
+  late Set<String>? _invitees = widget.event == null ? null : inviteesOf(widget.event!);
+
+  Future<void> _pickInvitees() async {
+    final s = ref.read(sessionProvider).requireValue!;
+    final persons = (ref.read(personsProvider).value ?? const <PersonView>[])
+        .where((p) => !p.person.deceased && !p.person.treeOnly)
+        .toList();
+    var all = _invitees == null;
+    final chosen = {...?_invitees, s.person.id};
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheet) => StatefulBuilder(
+        builder: (sheet, setState) => SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * 0.85),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+                  child: Row(children: [
+                    Expanded(child: Text('¿A quién invitas?', style: Theme.of(sheet).textTheme.titleLarge)),
+                    IconButton(
+                      tooltip: 'Cerrar',
+                      iconSize: 28,
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.pop(sheet),
+                    ),
+                  ]),
+                ),
+                SwitchListTile(
+                  title: const Text('A toda la familia'),
+                  subtitle: const Text('Los demás también ven el plan, pero solo los invitados reciben avisos'),
+                  value: all,
+                  onChanged: (v) => setState(() => all = v),
+                ),
+                if (!all)
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: [
+                        for (final pv in persons)
+                          CheckboxListTile(
+                            secondary: PersonAvatar(pv.person, radius: 18),
+                            title: Text(pv.person.id == s.person.id ? '${displayName(pv.person)} (tú)' : displayName(pv.person)),
+                            value: chosen.contains(pv.person.id),
+                            onChanged: pv.person.id == s.person.id
+                                ? null
+                                : (v) => setState(() => v! ? chosen.add(pv.person.id) : chosen.remove(pv.person.id)),
+                          ),
+                      ],
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: FilledButton(onPressed: () => Navigator.pop(sheet, true), child: const Text('Listo')),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (ok == true) setState(() => _invitees = all ? null : chosen);
+  }
+
   Future<void> _save() async {
     final s = ref.read(sessionProvider).requireValue!;
     final startsAt = _allDay
@@ -37,10 +107,20 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     final repo = ref.read(repoProvider);
     if (widget.event == null) {
       await repo.createEvent(s,
-          title: _title.text.trim(), location: opt(_location), notes: opt(_notes), startsAt: startsAt, allDay: _allDay);
+          title: _title.text.trim(),
+          location: opt(_location),
+          notes: opt(_notes),
+          startsAt: startsAt,
+          allDay: _allDay,
+          invitees: _invitees);
     } else {
       await repo.updateEvent(s, widget.event!.id,
-          title: _title.text.trim(), location: opt(_location), notes: opt(_notes), startsAt: startsAt, allDay: _allDay);
+          title: _title.text.trim(),
+          location: opt(_location),
+          notes: opt(_notes),
+          startsAt: startsAt,
+          allDay: _allDay,
+          invitees: _invitees);
     }
     if (mounted) Navigator.pop(context);
   }
@@ -87,6 +167,16 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                 if (t != null) setState(() => _time = t);
               },
             ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.group_outlined),
+            title: const Text('¿A quién invitas?'),
+            subtitle: Text(_invitees == null
+                ? 'A toda la familia'
+                : (_invitees!.length == 1 ? 'Solo a ti' : 'A ${_invitees!.length} personas')),
+            trailing: const Text('Cambiar'),
+            onTap: _pickInvitees,
+          ),
           const SizedBox(height: 8),
           TextField(
             controller: _location,
@@ -106,7 +196,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
           ),
           if (widget.event != null) ...[
             const SizedBox(height: 12),
-            const Text('Al guardar, se avisará a la familia del cambio.'),
+            const Text('Al guardar, se avisará del cambio a los invitados.'),
           ],
           const SizedBox(height: 24),
           FilledButton(onPressed: _title.text.trim().isEmpty ? null : _save, child: const Text('Guardar')),

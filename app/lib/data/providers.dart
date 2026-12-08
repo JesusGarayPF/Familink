@@ -7,6 +7,7 @@ import '../notify/notify_controller.dart';
 import '../sync/node_server.dart';
 import '../sync/sync_service.dart';
 import '../sync/sync_store.dart';
+import '../update/update_check.dart';
 import 'backup.dart';
 import 'database.dart';
 import 'file_store.dart';
@@ -39,9 +40,28 @@ final nodeServerProvider = Provider<NodeServer>((ref) {
   return server;
 });
 
+/// Tamaño de letra elegido en Ajustes (1 = normal). Se suma al del sistema.
+final textSizeProvider = StreamProvider<double>((ref) => ref.watch(repoProvider).watchTextSize());
+
+/// Versión nueva de la app para descargar, si la hay. Solo en Android: el APK
+/// se publica en GitHub. (En las pruebas se sustituye para no salir a internet.)
+final updateProvider = FutureProvider<AppUpdate?>((ref) async {
+  if (!Platform.isAndroid) return null;
+  return checkForUpdate(ref.watch(syncStoreProvider));
+});
+
+/// La versión nueva que se ha dejado para luego (no se vuelve a avisar en Inicio).
+final skippedUpdateProvider = StreamProvider<String?>((ref) => ref.watch(repoProvider).watchSetting('version_aplazada'));
+
 final repoProvider = Provider<AppRepository>(
   (ref) => AppRepository(ref.watch(databaseProvider), ref.watch(fileStoreProvider), ref.watch(syncStoreProvider)),
 );
+
+/// Con el enlace general: fichas entre las que elegir al entrar.
+final joinCandidatesProvider = StreamProvider<List<Person>?>((ref) => ref.watch(repoProvider).watchJoinCandidates());
+
+/// Nombre con el que saluda la invitación («¡Hola, Rosa!»).
+final joinHelloProvider = StreamProvider<String?>((ref) => ref.watch(repoProvider).watchSetting('joinHello'));
 
 /// Nombre de la familia a la que este dispositivo se está uniendo, si es el caso.
 final pendingJoinProvider = StreamProvider<String?>((ref) => ref.watch(repoProvider).watchPendingJoin());
@@ -68,6 +88,19 @@ final feedProvider = StreamProvider<List<PostView>>((ref) {
 
 final homeProvider = StreamProvider<HomeData>(
   (ref) => ref.watch(repoProvider).watchHome(_session(ref)),
+);
+
+final dismissedHighlightsProvider = StreamProvider<Set<String>>(
+  (ref) => ref.watch(repoProvider).watchDismissedHighlights(),
+);
+
+/// Ids de las publicaciones que he guardado.
+final savedIdsProvider = StreamProvider<Set<String>>(
+  (ref) => ref.watch(repoProvider).watchSavedIds(_session(ref).person.id),
+);
+
+final savedPostsProvider = StreamProvider<List<PostView>>(
+  (ref) => ref.watch(repoProvider).watchSavedPosts(_session(ref)),
 );
 
 final reelsProvider = StreamProvider<List<MemberReel>>(

@@ -10,6 +10,7 @@ import '../../data/repository.dart';
 import '../common.dart';
 import '../feed/post_card.dart';
 import '../feed/story_viewer.dart';
+import '../lists/lists_screen.dart';
 import '../memories/timeline_grid.dart';
 import '../notify_settings_screen.dart';
 import '../photo_crop.dart';
@@ -37,7 +38,8 @@ class PersonScreen extends ConsumerWidget {
     final posts = ref.watch(personPostsProvider(personId)).value ?? const <PostView>[];
 
     return DefaultTabController(
-      length: 3,
+      // En mi perfil hay una pestaña más: lo que he guardado.
+      length: isMe ? 4 : 3,
       child: Scaffold(
         body: NestedScrollView(
           headerSliverBuilder: (context, _) => [
@@ -91,7 +93,14 @@ class PersonScreen extends ConsumerWidget {
                   indicatorColor: Colors.white,
                   indicatorWeight: 3,
                   labelStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                  tabs: const [Tab(text: 'Muro'), Tab(text: 'Fotos'), Tab(text: 'Ficha')],
+                  isScrollable: isMe,
+                  tabAlignment: isMe ? TabAlignment.start : null,
+                  tabs: [
+                    const Tab(text: 'Muro'),
+                    const Tab(text: 'Fotos'),
+                    const Tab(text: 'Ficha'),
+                    if (isMe) const Tab(text: 'Guardadas'),
+                  ],
                 ),
               ),
             ),
@@ -127,6 +136,7 @@ class PersonScreen extends ConsumerWidget {
                 key: const PageStorageKey('ficha'),
                 slivers: [SliverToBoxAdapter(child: _Details(pv: pv, isMe: isMe))],
               ),
+              if (isMe) const _Saved(key: PageStorageKey('guardadas')),
             ],
           ),
         ),
@@ -298,9 +308,72 @@ class _Stat extends StatelessWidget {
       child: Column(
         children: [
           Text(value, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
-          Text(label, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+          Text(label, style: const TextStyle(color: Color(0xF2FFFFFF), fontSize: 15)),
         ],
       ),
+    );
+  }
+}
+
+/// Su lista de deseos. La crea uno mismo, o un admin o tutor para quien no
+/// tiene cuenta (un niño, un abuelo sin móvil).
+/// Mis publicaciones guardadas (solo las veo yo, en todos mis dispositivos).
+class _Saved extends ConsumerWidget {
+  const _Saved({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final saved = ref.watch(savedPostsProvider).value ?? const <PostView>[];
+    return _Injected(
+      slivers: [
+        if (saved.isEmpty)
+          const SliverToBoxAdapter(
+            child: EmptyState(
+              icon: Icons.bookmark_border,
+              title: 'Nada guardado todavía',
+              message: 'Pulsa «Guardar» en una publicación para tenerla siempre a mano aquí. Solo la ves tú.',
+            ),
+          ),
+        SliverList.builder(
+          itemCount: saved.length,
+          itemBuilder: (_, i) => PostCard(saved[i], key: ValueKey(saved[i].post.id)),
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: 32)),
+      ],
+    );
+  }
+}
+
+class _WishesTile extends ConsumerWidget {
+  const _WishesTile({required this.pv, required this.isMe});
+  final PersonView pv;
+  final bool isMe;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(sessionProvider).requireValue!;
+    final p = pv.person;
+    final wishes = (ref.watch(listsProvider).value ?? const <ListSummary>[])
+        .where((l) => l.isWishes && l.list.ownerPersonId == p.id)
+        .firstOrNull;
+    if (wishes != null) {
+      return ListTile(
+        leading: const Icon(Icons.card_giftcard),
+        title: Text(isMe ? 'Mis deseos' : 'Sus deseos'),
+        subtitle: Text(wishes.total == 1 ? '1 deseo' : '${wishes.total} deseos'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => openList(context, wishes.list.id),
+      );
+    }
+    final canCreate = !p.deceased &&
+        (isMe || (!pv.hasAccount && (session.isAdmin || pv.guardianIds.contains(session.person.id))));
+    if (!canCreate) return const SizedBox.shrink();
+    return ListTile(
+      leading: const Icon(Icons.card_giftcard),
+      title: Text(isMe ? 'Crear mi lista de deseos' : 'Crear su lista de deseos'),
+      subtitle: const Text('Los demás reservan el regalo sin que se entere'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => openWishes(context, ref, p),
     );
   }
 }
@@ -355,6 +428,7 @@ class _Details extends ConsumerWidget {
               onPressed: () => showInviteSheet(context, ref, p),
             ),
           ),
+        _WishesTile(pv: pv, isMe: isMe),
         SectionTitle(
           'Sus historias habladas',
           trailing: p.deceased

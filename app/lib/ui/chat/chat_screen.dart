@@ -423,7 +423,7 @@ class _Bubble extends StatelessWidget {
             ],
             Align(
               alignment: Alignment.bottomRight,
-              child: Text(fmtTime(m.createdAt), style: TextStyle(fontSize: 12, color: fg.withValues(alpha: 0.6))),
+              child: Text(fmtTime(m.createdAt), style: TextStyle(fontSize: 13, color: fg.withValues(alpha: 0.75))),
             ),
           ],
         ),

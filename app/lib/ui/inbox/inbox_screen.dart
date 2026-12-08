@@ -5,6 +5,7 @@ import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../calendar/event_detail_screen.dart';
 import '../common.dart';
+import '../family/person_screen.dart';
 import '../feed/post_detail_screen.dart';
 
 /// Campana con el número de novedades sin mirar.
@@ -16,13 +17,10 @@ class InboxButton extends ConsumerWidget {
     final items = ref.watch(activityProvider).value ?? const <ActivityItem>[];
     final seen = ref.watch(inboxSeenProvider).value;
     final unseen = seen == null ? 0 : items.where((a) => a.at.isAfter(seen)).length;
-    return IconButton(
+    return HeaderButton(
       tooltip: 'Novedades',
-      icon: Badge(
-        isLabelVisible: unseen > 0,
-        label: Text(unseen > 9 ? '9+' : '$unseen'),
-        child: Icon(unseen > 0 ? Icons.notifications_active : Icons.notifications_none),
-      ),
+      icon: unseen > 0 ? Icons.notifications_active_outlined : Icons.notifications_none,
+      count: unseen,
       onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InboxScreen())),
     );
   }
@@ -55,6 +53,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     if (id == null) return;
     final page = switch (a.kind) {
       ActivityKind.post || ActivityKind.comment => PostDetailScreen(postId: id),
+      ActivityKind.joined => PersonScreen(personId: id),
       _ => EventDetailScreen(eventId: id),
     };
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
@@ -112,5 +111,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         ActivityKind.event => Icons.event,
         ActivityKind.eventChanged => Icons.edit_calendar,
         ActivityKind.attendance => Icons.how_to_reg,
+        ActivityKind.joined => Icons.waving_hand_outlined,
       };
 }

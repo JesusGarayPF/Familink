@@ -100,11 +100,7 @@ class _FamiliaAppState extends ConsumerState<FamiliaApp> {
       // pantallas pierden la estructura y se lee peor, no mejor.
       builder: (context, child) {
         final mq = MediaQuery.of(context);
-        final factor = (mq.textScaler.scale(1) * 1.1).clamp(1.0, maxTextScale);
-        final scaled = MediaQuery(
-          data: mq.copyWith(textScaler: TextScaler.linear(factor)),
-          child: child!,
-        );
+        final scaled = AppTextScale(child: child!);
         // En pantallas muy anchas (escritorio) la app no se estira: queda
         // centrada con un ancho máximo, como una ventana de móvil grande.
         if (mq.size.width <= 1100) return scaled;
@@ -126,6 +122,21 @@ class _FamiliaAppState extends ConsumerState<FamiliaApp> {
         error: (e, _) => Scaffold(body: Center(child: Text('No se pudo abrir el archivo: $e'))),
       ),
     );
+  }
+}
+
+/// Letra un 10 % más grande que la del sistema y, encima, el tamaño elegido
+/// en Ajustes (Normal, Grande, Muy grande), siempre con tope.
+class AppTextScale extends ConsumerWidget {
+  const AppTextScale({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mq = MediaQuery.of(context);
+    final chosen = ref.watch(textSizeProvider).value ?? 1.0;
+    final factor = (mq.textScaler.scale(1) * 1.1 * chosen).clamp(1.0, maxTextScale);
+    return MediaQuery(data: mq.copyWith(textScaler: TextScaler.linear(factor)), child: child);
   }
 }
 

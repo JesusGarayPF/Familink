@@ -42,7 +42,7 @@ export function paginaUnirse(apkUrl) {
 <body>
 <main>
   <div class="casa">🏡</div>
-  <h1>Te han invitado a Familink</h1>
+  <h1 id="titulo">Te han invitado a Familink</h1>
   <p class="familia" id="familia"></p>
 
   <section class="paso">
@@ -56,7 +56,17 @@ export function paginaUnirse(apkUrl) {
     <p class="ok" id="copiado"></p>
   </section>
 
-  <section class="paso">
+  <section class="paso" id="caducado" style="display:none">
+    <h2>Este enlace ha caducado</h2>
+    <p>Los enlaces para toda la familia valen 7 días. Pide uno nuevo a quien te lo pasó.</p>
+  </section>
+
+  <section class="paso" id="sincodigo" style="display:none">
+    <h2>¿Ya tienes Familink?</h2>
+    <p>Ábrela: lo que te han enseñado está allí. Si aún no estás en la familia, pide una invitación.</p>
+  </section>
+
+  <section class="paso" id="paso3">
     <h2><span class="num">3</span> Entra</h2>
     <p>Abre <b>Familink</b>, pulsa <b>«Tengo un código de invitación»</b> y luego <b>«Pegar»</b>.
     También puedes volver a escanear este mismo QR desde la app.</p>
@@ -67,11 +77,24 @@ export function paginaUnirse(apkUrl) {
 <script>
   const codigo = decodeURIComponent(location.hash.slice(1));
   const valido = codigo.startsWith('FAMILIA1-');
-  if (!valido) document.getElementById('paso2').style.display = 'none';
+  const ocultar = (id) => { document.getElementById(id).style.display = 'none'; };
+  if (!valido) {
+    // Enlace compartido desde la app (una foto, un plan): sin invitación.
+    ocultar('paso2'); ocultar('paso3');
+    document.getElementById('titulo').textContent = 'Familink, la app de la familia';
+    document.getElementById('sincodigo').style.display = '';
+  }
   try {
     const t = codigo.slice(9);
     const json = JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g, '+').replace(/_/g, '/')))));
     if (json.n) document.getElementById('familia').textContent = json.n;
+    // Invitación a una persona: «¡Hola, Rosa!».
+    if (json.h) document.getElementById('titulo').textContent = '¡Hola, ' + json.h + '! Te han invitado a Familink';
+    // Enlace general caducado (valen 7 días).
+    if (json.x && Date.now() > json.x) {
+      ocultar('paso2'); ocultar('paso3');
+      document.getElementById('caducado').style.display = '';
+    }
   } catch (_) {}
   document.getElementById('copiar').onclick = async () => {
     const aviso = document.getElementById('copiado');

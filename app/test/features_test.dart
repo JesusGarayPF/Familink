@@ -10,6 +10,8 @@ import 'package:red_familiar/data/file_store.dart';
 import 'package:red_familiar/data/gedcom.dart';
 import 'package:red_familiar/data/repository.dart';
 import 'package:red_familiar/data/santa_draw.dart';
+import 'package:red_familiar/notify/planner.dart';
+import 'package:red_familiar/sync/invite.dart';
 import 'package:red_familiar/sync/sync_service.dart';
 import 'package:red_familiar/sync/sync_store.dart';
 
@@ -243,6 +245,183 @@ void main() {
     expect(again.created, 0);
     final tree2 = await f.repo.watchTree(f.s.family.id).first;
     expect(tree2.relationships.length, tree.relationships.length);
+    await f.close();
+  });
+  test('listas y amigo invisible dentro de un plan', () async {
+    final f = await Fam.create();
+    final when = DateTime(2026, 12, 24, 21);
+    await f.repo.createEvent(f.s, title: 'Nochebuena', startsAt: when, allDay: false);
+    final e = (await f.repo.watchCalendar(f.s.family.id).first).firstWhere((c) => c.event != null).event!;
+
+    await f.repo.createList(f.s, 'Qué lleva cada uno', eventId: e.id);
+    await f.repo.createList(f.s, 'La compra de siempre');
+    final lists = await f.repo.watchLists(f.s.family.id).first;
+    expect(lists.where((l) => l.list.eventId == e.id).map((l) => l.list.title), ['Qué lleva cada uno']);
+    expect(lists.where((l) => l.list.eventId == null).map((l) => l.list.title), ['La compra de siempre']);
+
+    await f.repo.createSanta(f.s, title: 'Amigo invisible', exchangeDate: when, eventId: e.id);
+    final santa = (await f.repo.watchSantas(f.s).first).single.draw;
+    expect(santa.eventId, e.id);
+    expect(santa.exchangeDate, when);
+    await f.close();
+  });
+
+  test('guardadas: solo mías, en orden y sin las borradas', () async {
+    final f = await Fam.create();
+    for (final b in ['Primera', 'Segunda']) {
+      await f.repo.createPost(f.s, body: b, memoryDate: DateTime.now(), media: [], taggedPersonIds: {});
+    }
+    final posts = await f.repo.watchFeed(f.s.family.id, f.s.membership.id).first;
+    final first = posts.firstWhere((p) => p.post.body == 'Primera').post.id;
+    final second = posts.firstWhere((p) => p.post.body == 'Segunda').post.id;
+    await f.repo.setSaved(f.s.person.id, first, true);
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await f.repo.setSaved(f.s.person.id, second, true);
+    expect(await f.repo.watchSavedIds(f.s.person.id).first, {first, second});
+    expect((await f.repo.watchSavedPosts(f.s).first).map((v) => v.post.body), ['Segunda', 'Primera']);
+    // De otra persona no se ve nada.
+    final maria = await f.addPerson('María');
+    expect(await f.repo.watchSavedIds(maria).first, isEmpty);
+
+    await f.repo.setSaved(f.s.person.id, first, false);
+    await f.repo.deletePost(f.s, second);
+    expect(await f.repo.watchSavedPosts(f.s).first, isEmpty);
+    await f.close();
+  });
+
+  test('destacados: quitar en este dispositivo y deshacer', () async {
+    final f = await Fam.create();
+    await f.repo.createEvent(f.s,
+        title: 'Comida', startsAt: DateTime.now().add(const Duration(days: 3)), allDay: false);
+    final home = await f.repo.watchHome(f.s).first;
+    final e = home.upcoming.firstWhere((c) => c.event != null).event!;
+    expect(home.myResponses, isEmpty, reason: 'aún no he contestado');
+
+    await f.repo.dismissHighlight('plan:${e.id}');
+    expect(await f.repo.watchDismissedHighlights().first, {'plan:${e.id}'});
+    await f.repo.restoreHighlight('plan:${e.id}');
+    expect(await f.repo.watchDismissedHighlights().first, isEmpty);
+
+    await f.repo.setAttendance(e.id, f.s.person.id, 'yes');
+    expect((await f.repo.watchHome(f.s).first).myResponses, {e.id: 'yes'});
+    await f.close();
+  });
+
+  test('fecha con precisión: solo el año, sin fecha y «un día como hoy»', () async {
+    final f = await Fam.create();
+    final now = DateTime.now();
+    await f.repo.createPost(f.s,
+        body: 'Boda de los abuelos',
+        memoryDate: DateTime(1995, 1, 1),
+        datePrecision: 'year',
+        media: [],
+        taggedPersonIds: {});
+    final post = (await f.repo.watchFeed(f.s.family.id, f.s.membership.id).first).single.post;
+    expect(post.datePrecision, 'year');
+    expect(post.memoryDate, DateTime(1995, 1, 1));
+
+    // Una foto de hoy de hace años sale en «un día como hoy» solo si se sabe el día.
+    final db = f.db;
+    Future<String> media(String hash, String? precision) async {
+      final m = await db.into(db.mediaFiles).insertReturning(MediaFilesCompanion.insert(
+            id: hash,
+            familyId: f.s.family.id,
+            authorMembershipId: f.s.membership.id,
+            sha256: hash,
+            mimeType: 'image/jpeg',
+            sizeBytes: 1,
+            memoryDate: DateTime(now.year - 10, now.month, now.day),
+            createdAt: now,
+            originalPath: 'x',
+            thumbPath: 'x',
+          ));
+      if (precision != null) await f.repo.setMediaMemoryDate(m.id, m.memoryDate, precision: precision);
+      return m.id;
+    }
+
+    final exact = await media('a', null);
+    await media('b', 'unknown');
+    expect((await f.repo.watchOnThisDay(f.s.family.id).first).map((m) => m.id), [exact]);
+    await f.close();
+  });
+
+  test('planes: invitados, cancelar y avisos solo a los invitados', () async {
+    final f = await Fam.create();
+    final maria = await f.addPerson('María');
+    final pepe = await f.addPerson('Pepe');
+    final when = DateTime.now().add(const Duration(days: 2));
+    await f.repo.createEvent(f.s, title: 'Cine', startsAt: when, allDay: false, invitees: {f.s.person.id, maria});
+    var e = (await f.repo.watchCalendar(f.s.family.id).first).firstWhere((c) => c.event != null).event!;
+    expect(inviteesOf(e), {f.s.person.id, maria});
+    expect(isInvited(e, maria), isTrue);
+    expect(isInvited(e, pepe), isFalse);
+
+    // A quien no está invitado no le llegan recordatorios.
+    List<String> titlesFor(String personId, List<CalendarItem> cal) => planNotices(
+          now: DateTime.now(),
+          calendar: cal,
+          capsules: [],
+          answeredEventIds: {},
+          myPersonId: personId,
+        ).map((n) => n.title).toList();
+    var cal = await f.repo.watchCalendar(f.s.family.id).first;
+    expect(titlesFor(maria, cal).where((t) => t.contains('Cine')), isNotEmpty);
+    expect(titlesFor(pepe, cal).where((t) => t.contains('Cine')), isEmpty);
+
+    // Cancelado: sigue en el calendario, pero sin recordatorios.
+    await f.repo.setEventCancelled(f.s, e.id, true);
+    cal = await f.repo.watchCalendar(f.s.family.id).first;
+    e = cal.firstWhere((c) => c.event != null).event!;
+    expect(e.cancelledAt, isNotNull);
+    expect(titlesFor(maria, cal).where((t) => t.contains('Cine')), isEmpty);
+    await f.repo.setEventCancelled(f.s, e.id, false);
+    cal = await f.repo.watchCalendar(f.s.family.id).first;
+    expect(cal.firstWhere((c) => c.event != null).event!.cancelledAt, isNull);
+
+    // A toda la familia otra vez.
+    await f.repo.updateEvent(f.s, e.id, title: 'Cine', startsAt: when, allDay: false);
+    cal = await f.repo.watchCalendar(f.s.family.id).first;
+    expect(inviteesOf(cal.firstWhere((c) => c.event != null).event!), isNull);
+    await f.close();
+  });
+
+  test('enlace general: elegir ficha del árbol y aviso a los admins', () async {
+    final f = await Fam.create();
+    final rosa = await f.repo.addTreePerson(f.s, name: 'Rosa');
+    final code = await f.repo.generalInviteCode(f.s, []);
+    final invite = Invite.tryParse(code)!;
+    expect(invite.isGeneral, isTrue);
+    expect(invite.expired, isFalse);
+    expect(invite.expiresAt!.difference(DateTime.now()).inDays, 6);
+
+    // Otro móvil que ya ha recibido los datos de la familia (se copia la base).
+    final tmp = await Directory.systemTemp.createTemp('otro');
+    final file = File(p.join(tmp.path, 'otro.db'));
+    await f.db.customStatement("VACUUM INTO '${file.path.replaceAll("'", "''")}'");
+    final db2 = AppDatabase(NativeDatabase(file));
+    final files2 = FileStore(p.join(tmp.path, 'archivo'));
+    final repo2 = AppRepository(db2, files2, SyncStore(db2, files2));
+    await db2.customStatement("DELETE FROM settings WHERE name IN ('membershipId', 'familyId', 'familyKey')");
+    await repo2.startJoin(invite);
+    expect(await repo2.watchPendingJoin().first, 'Robles');
+    final candidates = await repo2.watchJoinCandidates().first;
+    expect(candidates!.map((p) => p.name), ['Rosa'], reason: 'Daniel ya tiene cuenta');
+
+    await repo2.joinAs(rosa);
+    final s2 = (await repo2.watchSession().first)!;
+    expect(s2.person.id, rosa);
+    expect(s2.person.treeOnly, isFalse);
+    expect(await repo2.watchPendingJoin().first, isNull);
+
+    // Lo que hizo el otro móvil llega al admin: «Rosa ha entrado…».
+    final audit = await db2.select(db2.auditEntries).get();
+    for (final a in audit) {
+      await f.db.into(f.db.auditEntries).insertOnConflictUpdate(a);
+    }
+    final news = await f.repo.loadActivity(f.s, DateTime.now().subtract(const Duration(hours: 1)));
+    expect(news.where((a) => a.kind == ActivityKind.joined).single.who.name, 'Rosa');
+    await db2.close();
+    await tmp.delete(recursive: true);
     await f.close();
   });
 }

@@ -2434,6 +2434,17 @@ class $PostsTable extends Posts with TableInfo<$PostsTable, Post> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _datePrecisionMeta = const VerificationMeta(
+    'datePrecision',
+  );
+  @override
+  late final GeneratedColumn<String> datePrecision = GeneratedColumn<String>(
+    'date_precision',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2444,6 +2455,7 @@ class $PostsTable extends Posts with TableInfo<$PostsTable, Post> {
     publishedAt,
     editedAt,
     deletedAt,
+    datePrecision,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2518,6 +2530,15 @@ class $PostsTable extends Posts with TableInfo<$PostsTable, Post> {
         deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
       );
     }
+    if (data.containsKey('date_precision')) {
+      context.handle(
+        _datePrecisionMeta,
+        datePrecision.isAcceptableOrUnknown(
+          data['date_precision']!,
+          _datePrecisionMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -2559,6 +2580,10 @@ class $PostsTable extends Posts with TableInfo<$PostsTable, Post> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}deleted_at'],
       ),
+      datePrecision: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}date_precision'],
+      ),
     );
   }
 
@@ -2577,6 +2602,7 @@ class Post extends DataClass implements Insertable<Post> {
   final DateTime publishedAt;
   final DateTime? editedAt;
   final DateTime? deletedAt;
+  final String? datePrecision;
   const Post({
     required this.id,
     required this.familyId,
@@ -2586,6 +2612,7 @@ class Post extends DataClass implements Insertable<Post> {
     required this.publishedAt,
     this.editedAt,
     this.deletedAt,
+    this.datePrecision,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2601,6 +2628,9 @@ class Post extends DataClass implements Insertable<Post> {
     }
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    if (!nullToAbsent || datePrecision != null) {
+      map['date_precision'] = Variable<String>(datePrecision);
     }
     return map;
   }
@@ -2619,6 +2649,9 @@ class Post extends DataClass implements Insertable<Post> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      datePrecision: datePrecision == null && nullToAbsent
+          ? const Value.absent()
+          : Value(datePrecision),
     );
   }
 
@@ -2638,6 +2671,7 @@ class Post extends DataClass implements Insertable<Post> {
       publishedAt: serializer.fromJson<DateTime>(json['publishedAt']),
       editedAt: serializer.fromJson<DateTime?>(json['editedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      datePrecision: serializer.fromJson<String?>(json['datePrecision']),
     );
   }
   @override
@@ -2652,6 +2686,7 @@ class Post extends DataClass implements Insertable<Post> {
       'publishedAt': serializer.toJson<DateTime>(publishedAt),
       'editedAt': serializer.toJson<DateTime?>(editedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'datePrecision': serializer.toJson<String?>(datePrecision),
     };
   }
 
@@ -2664,6 +2699,7 @@ class Post extends DataClass implements Insertable<Post> {
     DateTime? publishedAt,
     Value<DateTime?> editedAt = const Value.absent(),
     Value<DateTime?> deletedAt = const Value.absent(),
+    Value<String?> datePrecision = const Value.absent(),
   }) => Post(
     id: id ?? this.id,
     familyId: familyId ?? this.familyId,
@@ -2673,6 +2709,9 @@ class Post extends DataClass implements Insertable<Post> {
     publishedAt: publishedAt ?? this.publishedAt,
     editedAt: editedAt.present ? editedAt.value : this.editedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    datePrecision: datePrecision.present
+        ? datePrecision.value
+        : this.datePrecision,
   );
   Post copyWithCompanion(PostsCompanion data) {
     return Post(
@@ -2690,6 +2729,9 @@ class Post extends DataClass implements Insertable<Post> {
           : this.publishedAt,
       editedAt: data.editedAt.present ? data.editedAt.value : this.editedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      datePrecision: data.datePrecision.present
+          ? data.datePrecision.value
+          : this.datePrecision,
     );
   }
 
@@ -2703,7 +2745,8 @@ class Post extends DataClass implements Insertable<Post> {
           ..write('memoryDate: $memoryDate, ')
           ..write('publishedAt: $publishedAt, ')
           ..write('editedAt: $editedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('datePrecision: $datePrecision')
           ..write(')'))
         .toString();
   }
@@ -2718,6 +2761,7 @@ class Post extends DataClass implements Insertable<Post> {
     publishedAt,
     editedAt,
     deletedAt,
+    datePrecision,
   );
   @override
   bool operator ==(Object other) =>
@@ -2730,7 +2774,8 @@ class Post extends DataClass implements Insertable<Post> {
           other.memoryDate == this.memoryDate &&
           other.publishedAt == this.publishedAt &&
           other.editedAt == this.editedAt &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.datePrecision == this.datePrecision);
 }
 
 class PostsCompanion extends UpdateCompanion<Post> {
@@ -2742,6 +2787,7 @@ class PostsCompanion extends UpdateCompanion<Post> {
   final Value<DateTime> publishedAt;
   final Value<DateTime?> editedAt;
   final Value<DateTime?> deletedAt;
+  final Value<String?> datePrecision;
   final Value<int> rowid;
   const PostsCompanion({
     this.id = const Value.absent(),
@@ -2752,6 +2798,7 @@ class PostsCompanion extends UpdateCompanion<Post> {
     this.publishedAt = const Value.absent(),
     this.editedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.datePrecision = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PostsCompanion.insert({
@@ -2763,6 +2810,7 @@ class PostsCompanion extends UpdateCompanion<Post> {
     required DateTime publishedAt,
     this.editedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.datePrecision = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        familyId = Value(familyId),
@@ -2778,6 +2826,7 @@ class PostsCompanion extends UpdateCompanion<Post> {
     Expression<DateTime>? publishedAt,
     Expression<DateTime>? editedAt,
     Expression<DateTime>? deletedAt,
+    Expression<String>? datePrecision,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2790,6 +2839,7 @@ class PostsCompanion extends UpdateCompanion<Post> {
       if (publishedAt != null) 'published_at': publishedAt,
       if (editedAt != null) 'edited_at': editedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (datePrecision != null) 'date_precision': datePrecision,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2803,6 +2853,7 @@ class PostsCompanion extends UpdateCompanion<Post> {
     Value<DateTime>? publishedAt,
     Value<DateTime?>? editedAt,
     Value<DateTime?>? deletedAt,
+    Value<String?>? datePrecision,
     Value<int>? rowid,
   }) {
     return PostsCompanion(
@@ -2814,6 +2865,7 @@ class PostsCompanion extends UpdateCompanion<Post> {
       publishedAt: publishedAt ?? this.publishedAt,
       editedAt: editedAt ?? this.editedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      datePrecision: datePrecision ?? this.datePrecision,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2845,6 +2897,9 @@ class PostsCompanion extends UpdateCompanion<Post> {
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
     }
+    if (datePrecision.present) {
+      map['date_precision'] = Variable<String>(datePrecision.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2862,6 +2917,7 @@ class PostsCompanion extends UpdateCompanion<Post> {
           ..write('publishedAt: $publishedAt, ')
           ..write('editedAt: $editedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('datePrecision: $datePrecision, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3003,6 +3059,17 @@ class $MediaFilesTable extends MediaFiles
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _datePrecisionMeta = const VerificationMeta(
+    'datePrecision',
+  );
+  @override
+  late final GeneratedColumn<String> datePrecision = GeneratedColumn<String>(
+    'date_precision',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3017,6 +3084,7 @@ class $MediaFilesTable extends MediaFiles
     originalPath,
     thumbPath,
     deletedAt,
+    datePrecision,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3125,6 +3193,15 @@ class $MediaFilesTable extends MediaFiles
         deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
       );
     }
+    if (data.containsKey('date_precision')) {
+      context.handle(
+        _datePrecisionMeta,
+        datePrecision.isAcceptableOrUnknown(
+          data['date_precision']!,
+          _datePrecisionMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -3182,6 +3259,10 @@ class $MediaFilesTable extends MediaFiles
         DriftSqlType.dateTime,
         data['${effectivePrefix}deleted_at'],
       ),
+      datePrecision: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}date_precision'],
+      ),
     );
   }
 
@@ -3204,6 +3285,7 @@ class MediaFile extends DataClass implements Insertable<MediaFile> {
   final String originalPath;
   final String thumbPath;
   final DateTime? deletedAt;
+  final String? datePrecision;
   const MediaFile({
     required this.id,
     required this.familyId,
@@ -3217,6 +3299,7 @@ class MediaFile extends DataClass implements Insertable<MediaFile> {
     required this.originalPath,
     required this.thumbPath,
     this.deletedAt,
+    this.datePrecision,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3236,6 +3319,9 @@ class MediaFile extends DataClass implements Insertable<MediaFile> {
     map['thumb_path'] = Variable<String>(thumbPath);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    if (!nullToAbsent || datePrecision != null) {
+      map['date_precision'] = Variable<String>(datePrecision);
     }
     return map;
   }
@@ -3258,6 +3344,9 @@ class MediaFile extends DataClass implements Insertable<MediaFile> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      datePrecision: datePrecision == null && nullToAbsent
+          ? const Value.absent()
+          : Value(datePrecision),
     );
   }
 
@@ -3281,6 +3370,7 @@ class MediaFile extends DataClass implements Insertable<MediaFile> {
       originalPath: serializer.fromJson<String>(json['originalPath']),
       thumbPath: serializer.fromJson<String>(json['thumbPath']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      datePrecision: serializer.fromJson<String?>(json['datePrecision']),
     );
   }
   @override
@@ -3299,6 +3389,7 @@ class MediaFile extends DataClass implements Insertable<MediaFile> {
       'originalPath': serializer.toJson<String>(originalPath),
       'thumbPath': serializer.toJson<String>(thumbPath),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'datePrecision': serializer.toJson<String?>(datePrecision),
     };
   }
 
@@ -3315,6 +3406,7 @@ class MediaFile extends DataClass implements Insertable<MediaFile> {
     String? originalPath,
     String? thumbPath,
     Value<DateTime?> deletedAt = const Value.absent(),
+    Value<String?> datePrecision = const Value.absent(),
   }) => MediaFile(
     id: id ?? this.id,
     familyId: familyId ?? this.familyId,
@@ -3328,6 +3420,9 @@ class MediaFile extends DataClass implements Insertable<MediaFile> {
     originalPath: originalPath ?? this.originalPath,
     thumbPath: thumbPath ?? this.thumbPath,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    datePrecision: datePrecision.present
+        ? datePrecision.value
+        : this.datePrecision,
   );
   MediaFile copyWithCompanion(MediaFilesCompanion data) {
     return MediaFile(
@@ -3351,6 +3446,9 @@ class MediaFile extends DataClass implements Insertable<MediaFile> {
           : this.originalPath,
       thumbPath: data.thumbPath.present ? data.thumbPath.value : this.thumbPath,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      datePrecision: data.datePrecision.present
+          ? data.datePrecision.value
+          : this.datePrecision,
     );
   }
 
@@ -3368,7 +3466,8 @@ class MediaFile extends DataClass implements Insertable<MediaFile> {
           ..write('createdAt: $createdAt, ')
           ..write('originalPath: $originalPath, ')
           ..write('thumbPath: $thumbPath, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('datePrecision: $datePrecision')
           ..write(')'))
         .toString();
   }
@@ -3387,6 +3486,7 @@ class MediaFile extends DataClass implements Insertable<MediaFile> {
     originalPath,
     thumbPath,
     deletedAt,
+    datePrecision,
   );
   @override
   bool operator ==(Object other) =>
@@ -3403,7 +3503,8 @@ class MediaFile extends DataClass implements Insertable<MediaFile> {
           other.createdAt == this.createdAt &&
           other.originalPath == this.originalPath &&
           other.thumbPath == this.thumbPath &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.datePrecision == this.datePrecision);
 }
 
 class MediaFilesCompanion extends UpdateCompanion<MediaFile> {
@@ -3419,6 +3520,7 @@ class MediaFilesCompanion extends UpdateCompanion<MediaFile> {
   final Value<String> originalPath;
   final Value<String> thumbPath;
   final Value<DateTime?> deletedAt;
+  final Value<String?> datePrecision;
   final Value<int> rowid;
   const MediaFilesCompanion({
     this.id = const Value.absent(),
@@ -3433,6 +3535,7 @@ class MediaFilesCompanion extends UpdateCompanion<MediaFile> {
     this.originalPath = const Value.absent(),
     this.thumbPath = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.datePrecision = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MediaFilesCompanion.insert({
@@ -3448,6 +3551,7 @@ class MediaFilesCompanion extends UpdateCompanion<MediaFile> {
     required String originalPath,
     required String thumbPath,
     this.deletedAt = const Value.absent(),
+    this.datePrecision = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        familyId = Value(familyId),
@@ -3472,6 +3576,7 @@ class MediaFilesCompanion extends UpdateCompanion<MediaFile> {
     Expression<String>? originalPath,
     Expression<String>? thumbPath,
     Expression<DateTime>? deletedAt,
+    Expression<String>? datePrecision,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3488,6 +3593,7 @@ class MediaFilesCompanion extends UpdateCompanion<MediaFile> {
       if (originalPath != null) 'original_path': originalPath,
       if (thumbPath != null) 'thumb_path': thumbPath,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (datePrecision != null) 'date_precision': datePrecision,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3505,6 +3611,7 @@ class MediaFilesCompanion extends UpdateCompanion<MediaFile> {
     Value<String>? originalPath,
     Value<String>? thumbPath,
     Value<DateTime?>? deletedAt,
+    Value<String?>? datePrecision,
     Value<int>? rowid,
   }) {
     return MediaFilesCompanion(
@@ -3520,6 +3627,7 @@ class MediaFilesCompanion extends UpdateCompanion<MediaFile> {
       originalPath: originalPath ?? this.originalPath,
       thumbPath: thumbPath ?? this.thumbPath,
       deletedAt: deletedAt ?? this.deletedAt,
+      datePrecision: datePrecision ?? this.datePrecision,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3563,6 +3671,9 @@ class MediaFilesCompanion extends UpdateCompanion<MediaFile> {
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
     }
+    if (datePrecision.present) {
+      map['date_precision'] = Variable<String>(datePrecision.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3584,6 +3695,7 @@ class MediaFilesCompanion extends UpdateCompanion<MediaFile> {
           ..write('originalPath: $originalPath, ')
           ..write('thumbPath: $thumbPath, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('datePrecision: $datePrecision, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6148,6 +6260,28 @@ class $EventsTable extends Events with TableInfo<$EventsTable, FamilyEvent> {
         type: DriftSqlType.string,
         requiredDuringInsert: false,
       );
+  static const VerificationMeta _inviteesMeta = const VerificationMeta(
+    'invitees',
+  );
+  @override
+  late final GeneratedColumn<String> invitees = GeneratedColumn<String>(
+    'invitees',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _cancelledAtMeta = const VerificationMeta(
+    'cancelledAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> cancelledAt = GeneratedColumn<DateTime>(
+    'cancelled_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -6162,6 +6296,8 @@ class $EventsTable extends Events with TableInfo<$EventsTable, FamilyEvent> {
     notes,
     updatedAt,
     updatedByMembershipId,
+    invitees,
+    cancelledAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -6262,6 +6398,21 @@ class $EventsTable extends Events with TableInfo<$EventsTable, FamilyEvent> {
         ),
       );
     }
+    if (data.containsKey('invitees')) {
+      context.handle(
+        _inviteesMeta,
+        invitees.isAcceptableOrUnknown(data['invitees']!, _inviteesMeta),
+      );
+    }
+    if (data.containsKey('cancelled_at')) {
+      context.handle(
+        _cancelledAtMeta,
+        cancelledAt.isAcceptableOrUnknown(
+          data['cancelled_at']!,
+          _cancelledAtMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -6319,6 +6470,14 @@ class $EventsTable extends Events with TableInfo<$EventsTable, FamilyEvent> {
         DriftSqlType.string,
         data['${effectivePrefix}updated_by_membership_id'],
       ),
+      invitees: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}invitees'],
+      ),
+      cancelledAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}cancelled_at'],
+      ),
     );
   }
 
@@ -6341,6 +6500,8 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
   final String? notes;
   final DateTime? updatedAt;
   final String? updatedByMembershipId;
+  final String? invitees;
+  final DateTime? cancelledAt;
   const FamilyEvent({
     required this.id,
     required this.familyId,
@@ -6354,6 +6515,8 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
     this.notes,
     this.updatedAt,
     this.updatedByMembershipId,
+    this.invitees,
+    this.cancelledAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -6379,6 +6542,12 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
     }
     if (!nullToAbsent || updatedByMembershipId != null) {
       map['updated_by_membership_id'] = Variable<String>(updatedByMembershipId);
+    }
+    if (!nullToAbsent || invitees != null) {
+      map['invitees'] = Variable<String>(invitees);
+    }
+    if (!nullToAbsent || cancelledAt != null) {
+      map['cancelled_at'] = Variable<DateTime>(cancelledAt);
     }
     return map;
   }
@@ -6407,6 +6576,12 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
       updatedByMembershipId: updatedByMembershipId == null && nullToAbsent
           ? const Value.absent()
           : Value(updatedByMembershipId),
+      invitees: invitees == null && nullToAbsent
+          ? const Value.absent()
+          : Value(invitees),
+      cancelledAt: cancelledAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cancelledAt),
     );
   }
 
@@ -6432,6 +6607,8 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
       updatedByMembershipId: serializer.fromJson<String?>(
         json['updatedByMembershipId'],
       ),
+      invitees: serializer.fromJson<String?>(json['invitees']),
+      cancelledAt: serializer.fromJson<DateTime?>(json['cancelledAt']),
     );
   }
   @override
@@ -6452,6 +6629,8 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
       'updatedByMembershipId': serializer.toJson<String?>(
         updatedByMembershipId,
       ),
+      'invitees': serializer.toJson<String?>(invitees),
+      'cancelledAt': serializer.toJson<DateTime?>(cancelledAt),
     };
   }
 
@@ -6468,6 +6647,8 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
     Value<String?> notes = const Value.absent(),
     Value<DateTime?> updatedAt = const Value.absent(),
     Value<String?> updatedByMembershipId = const Value.absent(),
+    Value<String?> invitees = const Value.absent(),
+    Value<DateTime?> cancelledAt = const Value.absent(),
   }) => FamilyEvent(
     id: id ?? this.id,
     familyId: familyId ?? this.familyId,
@@ -6483,6 +6664,8 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
     updatedByMembershipId: updatedByMembershipId.present
         ? updatedByMembershipId.value
         : this.updatedByMembershipId,
+    invitees: invitees.present ? invitees.value : this.invitees,
+    cancelledAt: cancelledAt.present ? cancelledAt.value : this.cancelledAt,
   );
   FamilyEvent copyWithCompanion(EventsCompanion data) {
     return FamilyEvent(
@@ -6502,6 +6685,10 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
       updatedByMembershipId: data.updatedByMembershipId.present
           ? data.updatedByMembershipId.value
           : this.updatedByMembershipId,
+      invitees: data.invitees.present ? data.invitees.value : this.invitees,
+      cancelledAt: data.cancelledAt.present
+          ? data.cancelledAt.value
+          : this.cancelledAt,
     );
   }
 
@@ -6519,7 +6706,9 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
           ..write('deletedAt: $deletedAt, ')
           ..write('notes: $notes, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('updatedByMembershipId: $updatedByMembershipId')
+          ..write('updatedByMembershipId: $updatedByMembershipId, ')
+          ..write('invitees: $invitees, ')
+          ..write('cancelledAt: $cancelledAt')
           ..write(')'))
         .toString();
   }
@@ -6538,6 +6727,8 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
     notes,
     updatedAt,
     updatedByMembershipId,
+    invitees,
+    cancelledAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -6554,7 +6745,9 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
           other.deletedAt == this.deletedAt &&
           other.notes == this.notes &&
           other.updatedAt == this.updatedAt &&
-          other.updatedByMembershipId == this.updatedByMembershipId);
+          other.updatedByMembershipId == this.updatedByMembershipId &&
+          other.invitees == this.invitees &&
+          other.cancelledAt == this.cancelledAt);
 }
 
 class EventsCompanion extends UpdateCompanion<FamilyEvent> {
@@ -6570,6 +6763,8 @@ class EventsCompanion extends UpdateCompanion<FamilyEvent> {
   final Value<String?> notes;
   final Value<DateTime?> updatedAt;
   final Value<String?> updatedByMembershipId;
+  final Value<String?> invitees;
+  final Value<DateTime?> cancelledAt;
   final Value<int> rowid;
   const EventsCompanion({
     this.id = const Value.absent(),
@@ -6584,6 +6779,8 @@ class EventsCompanion extends UpdateCompanion<FamilyEvent> {
     this.notes = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.updatedByMembershipId = const Value.absent(),
+    this.invitees = const Value.absent(),
+    this.cancelledAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   EventsCompanion.insert({
@@ -6599,6 +6796,8 @@ class EventsCompanion extends UpdateCompanion<FamilyEvent> {
     this.notes = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.updatedByMembershipId = const Value.absent(),
+    this.invitees = const Value.absent(),
+    this.cancelledAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        familyId = Value(familyId),
@@ -6619,6 +6818,8 @@ class EventsCompanion extends UpdateCompanion<FamilyEvent> {
     Expression<String>? notes,
     Expression<DateTime>? updatedAt,
     Expression<String>? updatedByMembershipId,
+    Expression<String>? invitees,
+    Expression<DateTime>? cancelledAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -6636,6 +6837,8 @@ class EventsCompanion extends UpdateCompanion<FamilyEvent> {
       if (updatedAt != null) 'updated_at': updatedAt,
       if (updatedByMembershipId != null)
         'updated_by_membership_id': updatedByMembershipId,
+      if (invitees != null) 'invitees': invitees,
+      if (cancelledAt != null) 'cancelled_at': cancelledAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -6653,6 +6856,8 @@ class EventsCompanion extends UpdateCompanion<FamilyEvent> {
     Value<String?>? notes,
     Value<DateTime?>? updatedAt,
     Value<String?>? updatedByMembershipId,
+    Value<String?>? invitees,
+    Value<DateTime?>? cancelledAt,
     Value<int>? rowid,
   }) {
     return EventsCompanion(
@@ -6670,6 +6875,8 @@ class EventsCompanion extends UpdateCompanion<FamilyEvent> {
       updatedAt: updatedAt ?? this.updatedAt,
       updatedByMembershipId:
           updatedByMembershipId ?? this.updatedByMembershipId,
+      invitees: invitees ?? this.invitees,
+      cancelledAt: cancelledAt ?? this.cancelledAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -6717,6 +6924,12 @@ class EventsCompanion extends UpdateCompanion<FamilyEvent> {
         updatedByMembershipId.value,
       );
     }
+    if (invitees.present) {
+      map['invitees'] = Variable<String>(invitees.value);
+    }
+    if (cancelledAt.present) {
+      map['cancelled_at'] = Variable<DateTime>(cancelledAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -6738,6 +6951,8 @@ class EventsCompanion extends UpdateCompanion<FamilyEvent> {
           ..write('notes: $notes, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('updatedByMembershipId: $updatedByMembershipId, ')
+          ..write('invitees: $invitees, ')
+          ..write('cancelledAt: $cancelledAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -7819,6 +8034,17 @@ class $FamilyListsTable extends FamilyLists
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _eventIdMeta = const VerificationMeta(
+    'eventId',
+  );
+  @override
+  late final GeneratedColumn<String> eventId = GeneratedColumn<String>(
+    'event_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -7829,6 +8055,7 @@ class $FamilyListsTable extends FamilyLists
     ownerPersonId,
     createdAt,
     deletedAt,
+    eventId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -7903,6 +8130,12 @@ class $FamilyListsTable extends FamilyLists
         deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
       );
     }
+    if (data.containsKey('event_id')) {
+      context.handle(
+        _eventIdMeta,
+        eventId.isAcceptableOrUnknown(data['event_id']!, _eventIdMeta),
+      );
+    }
     return context;
   }
 
@@ -7944,6 +8177,10 @@ class $FamilyListsTable extends FamilyLists
         DriftSqlType.dateTime,
         data['${effectivePrefix}deleted_at'],
       ),
+      eventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}event_id'],
+      ),
     );
   }
 
@@ -7962,6 +8199,9 @@ class FamilyList extends DataClass implements Insertable<FamilyList> {
   final String? ownerPersonId;
   final DateTime createdAt;
   final DateTime? deletedAt;
+
+  /// v11: el plan al que pertenece («Qué lleva cada uno» de una comida).
+  final String? eventId;
   const FamilyList({
     required this.id,
     required this.familyId,
@@ -7971,6 +8211,7 @@ class FamilyList extends DataClass implements Insertable<FamilyList> {
     this.ownerPersonId,
     required this.createdAt,
     this.deletedAt,
+    this.eventId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -7986,6 +8227,9 @@ class FamilyList extends DataClass implements Insertable<FamilyList> {
     map['created_at'] = Variable<DateTime>(createdAt);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    if (!nullToAbsent || eventId != null) {
+      map['event_id'] = Variable<String>(eventId);
     }
     return map;
   }
@@ -8004,6 +8248,9 @@ class FamilyList extends DataClass implements Insertable<FamilyList> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      eventId: eventId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(eventId),
     );
   }
 
@@ -8023,6 +8270,7 @@ class FamilyList extends DataClass implements Insertable<FamilyList> {
       ownerPersonId: serializer.fromJson<String?>(json['ownerPersonId']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      eventId: serializer.fromJson<String?>(json['eventId']),
     );
   }
   @override
@@ -8037,6 +8285,7 @@ class FamilyList extends DataClass implements Insertable<FamilyList> {
       'ownerPersonId': serializer.toJson<String?>(ownerPersonId),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'eventId': serializer.toJson<String?>(eventId),
     };
   }
 
@@ -8049,6 +8298,7 @@ class FamilyList extends DataClass implements Insertable<FamilyList> {
     Value<String?> ownerPersonId = const Value.absent(),
     DateTime? createdAt,
     Value<DateTime?> deletedAt = const Value.absent(),
+    Value<String?> eventId = const Value.absent(),
   }) => FamilyList(
     id: id ?? this.id,
     familyId: familyId ?? this.familyId,
@@ -8060,6 +8310,7 @@ class FamilyList extends DataClass implements Insertable<FamilyList> {
         : this.ownerPersonId,
     createdAt: createdAt ?? this.createdAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    eventId: eventId.present ? eventId.value : this.eventId,
   );
   FamilyList copyWithCompanion(FamilyListsCompanion data) {
     return FamilyList(
@@ -8075,6 +8326,7 @@ class FamilyList extends DataClass implements Insertable<FamilyList> {
           : this.ownerPersonId,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      eventId: data.eventId.present ? data.eventId.value : this.eventId,
     );
   }
 
@@ -8088,7 +8340,8 @@ class FamilyList extends DataClass implements Insertable<FamilyList> {
           ..write('kind: $kind, ')
           ..write('ownerPersonId: $ownerPersonId, ')
           ..write('createdAt: $createdAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('eventId: $eventId')
           ..write(')'))
         .toString();
   }
@@ -8103,6 +8356,7 @@ class FamilyList extends DataClass implements Insertable<FamilyList> {
     ownerPersonId,
     createdAt,
     deletedAt,
+    eventId,
   );
   @override
   bool operator ==(Object other) =>
@@ -8115,7 +8369,8 @@ class FamilyList extends DataClass implements Insertable<FamilyList> {
           other.kind == this.kind &&
           other.ownerPersonId == this.ownerPersonId &&
           other.createdAt == this.createdAt &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.eventId == this.eventId);
 }
 
 class FamilyListsCompanion extends UpdateCompanion<FamilyList> {
@@ -8127,6 +8382,7 @@ class FamilyListsCompanion extends UpdateCompanion<FamilyList> {
   final Value<String?> ownerPersonId;
   final Value<DateTime> createdAt;
   final Value<DateTime?> deletedAt;
+  final Value<String?> eventId;
   final Value<int> rowid;
   const FamilyListsCompanion({
     this.id = const Value.absent(),
@@ -8137,6 +8393,7 @@ class FamilyListsCompanion extends UpdateCompanion<FamilyList> {
     this.ownerPersonId = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.eventId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   FamilyListsCompanion.insert({
@@ -8148,6 +8405,7 @@ class FamilyListsCompanion extends UpdateCompanion<FamilyList> {
     this.ownerPersonId = const Value.absent(),
     required DateTime createdAt,
     this.deletedAt = const Value.absent(),
+    this.eventId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        familyId = Value(familyId),
@@ -8163,6 +8421,7 @@ class FamilyListsCompanion extends UpdateCompanion<FamilyList> {
     Expression<String>? ownerPersonId,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? deletedAt,
+    Expression<String>? eventId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -8175,6 +8434,7 @@ class FamilyListsCompanion extends UpdateCompanion<FamilyList> {
       if (ownerPersonId != null) 'owner_person_id': ownerPersonId,
       if (createdAt != null) 'created_at': createdAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (eventId != null) 'event_id': eventId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -8188,6 +8448,7 @@ class FamilyListsCompanion extends UpdateCompanion<FamilyList> {
     Value<String?>? ownerPersonId,
     Value<DateTime>? createdAt,
     Value<DateTime?>? deletedAt,
+    Value<String?>? eventId,
     Value<int>? rowid,
   }) {
     return FamilyListsCompanion(
@@ -8199,6 +8460,7 @@ class FamilyListsCompanion extends UpdateCompanion<FamilyList> {
       ownerPersonId: ownerPersonId ?? this.ownerPersonId,
       createdAt: createdAt ?? this.createdAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      eventId: eventId ?? this.eventId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -8230,6 +8492,9 @@ class FamilyListsCompanion extends UpdateCompanion<FamilyList> {
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
     }
+    if (eventId.present) {
+      map['event_id'] = Variable<String>(eventId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -8247,6 +8512,7 @@ class FamilyListsCompanion extends UpdateCompanion<FamilyList> {
           ..write('ownerPersonId: $ownerPersonId, ')
           ..write('createdAt: $createdAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('eventId: $eventId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -11353,6 +11619,17 @@ class $SecretSantasTable extends SecretSantas
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _eventIdMeta = const VerificationMeta(
+    'eventId',
+  );
+  @override
+  late final GeneratedColumn<String> eventId = GeneratedColumn<String>(
+    'event_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -11364,6 +11641,7 @@ class $SecretSantasTable extends SecretSantas
     createdAt,
     drawnAt,
     deletedAt,
+    eventId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -11444,6 +11722,12 @@ class $SecretSantasTable extends SecretSantas
         deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
       );
     }
+    if (data.containsKey('event_id')) {
+      context.handle(
+        _eventIdMeta,
+        eventId.isAcceptableOrUnknown(data['event_id']!, _eventIdMeta),
+      );
+    }
     return context;
   }
 
@@ -11489,6 +11773,10 @@ class $SecretSantasTable extends SecretSantas
         DriftSqlType.dateTime,
         data['${effectivePrefix}deleted_at'],
       ),
+      eventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}event_id'],
+      ),
     );
   }
 
@@ -11508,6 +11796,9 @@ class SecretSanta extends DataClass implements Insertable<SecretSanta> {
   final DateTime createdAt;
   final DateTime? drawnAt;
   final DateTime? deletedAt;
+
+  /// v11: el plan en el que se intercambian los regalos (Nochebuena).
+  final String? eventId;
   const SecretSanta({
     required this.id,
     required this.familyId,
@@ -11518,6 +11809,7 @@ class SecretSanta extends DataClass implements Insertable<SecretSanta> {
     required this.createdAt,
     this.drawnAt,
     this.deletedAt,
+    this.eventId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -11538,6 +11830,9 @@ class SecretSanta extends DataClass implements Insertable<SecretSanta> {
     }
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    if (!nullToAbsent || eventId != null) {
+      map['event_id'] = Variable<String>(eventId);
     }
     return map;
   }
@@ -11561,6 +11856,9 @@ class SecretSanta extends DataClass implements Insertable<SecretSanta> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      eventId: eventId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(eventId),
     );
   }
 
@@ -11581,6 +11879,7 @@ class SecretSanta extends DataClass implements Insertable<SecretSanta> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       drawnAt: serializer.fromJson<DateTime?>(json['drawnAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      eventId: serializer.fromJson<String?>(json['eventId']),
     );
   }
   @override
@@ -11596,6 +11895,7 @@ class SecretSanta extends DataClass implements Insertable<SecretSanta> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'drawnAt': serializer.toJson<DateTime?>(drawnAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'eventId': serializer.toJson<String?>(eventId),
     };
   }
 
@@ -11609,6 +11909,7 @@ class SecretSanta extends DataClass implements Insertable<SecretSanta> {
     DateTime? createdAt,
     Value<DateTime?> drawnAt = const Value.absent(),
     Value<DateTime?> deletedAt = const Value.absent(),
+    Value<String?> eventId = const Value.absent(),
   }) => SecretSanta(
     id: id ?? this.id,
     familyId: familyId ?? this.familyId,
@@ -11619,6 +11920,7 @@ class SecretSanta extends DataClass implements Insertable<SecretSanta> {
     createdAt: createdAt ?? this.createdAt,
     drawnAt: drawnAt.present ? drawnAt.value : this.drawnAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    eventId: eventId.present ? eventId.value : this.eventId,
   );
   SecretSanta copyWithCompanion(SecretSantasCompanion data) {
     return SecretSanta(
@@ -11635,6 +11937,7 @@ class SecretSanta extends DataClass implements Insertable<SecretSanta> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       drawnAt: data.drawnAt.present ? data.drawnAt.value : this.drawnAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      eventId: data.eventId.present ? data.eventId.value : this.eventId,
     );
   }
 
@@ -11649,7 +11952,8 @@ class SecretSanta extends DataClass implements Insertable<SecretSanta> {
           ..write('createdByMembershipId: $createdByMembershipId, ')
           ..write('createdAt: $createdAt, ')
           ..write('drawnAt: $drawnAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('eventId: $eventId')
           ..write(')'))
         .toString();
   }
@@ -11665,6 +11969,7 @@ class SecretSanta extends DataClass implements Insertable<SecretSanta> {
     createdAt,
     drawnAt,
     deletedAt,
+    eventId,
   );
   @override
   bool operator ==(Object other) =>
@@ -11678,7 +11983,8 @@ class SecretSanta extends DataClass implements Insertable<SecretSanta> {
           other.createdByMembershipId == this.createdByMembershipId &&
           other.createdAt == this.createdAt &&
           other.drawnAt == this.drawnAt &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.eventId == this.eventId);
 }
 
 class SecretSantasCompanion extends UpdateCompanion<SecretSanta> {
@@ -11691,6 +11997,7 @@ class SecretSantasCompanion extends UpdateCompanion<SecretSanta> {
   final Value<DateTime> createdAt;
   final Value<DateTime?> drawnAt;
   final Value<DateTime?> deletedAt;
+  final Value<String?> eventId;
   final Value<int> rowid;
   const SecretSantasCompanion({
     this.id = const Value.absent(),
@@ -11702,6 +12009,7 @@ class SecretSantasCompanion extends UpdateCompanion<SecretSanta> {
     this.createdAt = const Value.absent(),
     this.drawnAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.eventId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SecretSantasCompanion.insert({
@@ -11714,6 +12022,7 @@ class SecretSantasCompanion extends UpdateCompanion<SecretSanta> {
     required DateTime createdAt,
     this.drawnAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.eventId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        familyId = Value(familyId),
@@ -11730,6 +12039,7 @@ class SecretSantasCompanion extends UpdateCompanion<SecretSanta> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? drawnAt,
     Expression<DateTime>? deletedAt,
+    Expression<String>? eventId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -11743,6 +12053,7 @@ class SecretSantasCompanion extends UpdateCompanion<SecretSanta> {
       if (createdAt != null) 'created_at': createdAt,
       if (drawnAt != null) 'drawn_at': drawnAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (eventId != null) 'event_id': eventId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -11757,6 +12068,7 @@ class SecretSantasCompanion extends UpdateCompanion<SecretSanta> {
     Value<DateTime>? createdAt,
     Value<DateTime?>? drawnAt,
     Value<DateTime?>? deletedAt,
+    Value<String?>? eventId,
     Value<int>? rowid,
   }) {
     return SecretSantasCompanion(
@@ -11770,6 +12082,7 @@ class SecretSantasCompanion extends UpdateCompanion<SecretSanta> {
       createdAt: createdAt ?? this.createdAt,
       drawnAt: drawnAt ?? this.drawnAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      eventId: eventId ?? this.eventId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -11806,6 +12119,9 @@ class SecretSantasCompanion extends UpdateCompanion<SecretSanta> {
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
     }
+    if (eventId.present) {
+      map['event_id'] = Variable<String>(eventId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -11824,6 +12140,7 @@ class SecretSantasCompanion extends UpdateCompanion<SecretSanta> {
           ..write('createdAt: $createdAt, ')
           ..write('drawnAt: $drawnAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('eventId: $eventId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -17015,6 +17332,7 @@ typedef $$PostsTableCreateCompanionBuilder = PostsCompanion Function({
   required DateTime publishedAt,
   Value<DateTime?> editedAt,
   Value<DateTime?> deletedAt,
+  Value<String?> datePrecision,
   Value<int> rowid,
 });
 typedef $$PostsTableUpdateCompanionBuilder = PostsCompanion Function({
@@ -17026,6 +17344,7 @@ typedef $$PostsTableUpdateCompanionBuilder = PostsCompanion Function({
   Value<DateTime> publishedAt,
   Value<DateTime?> editedAt,
   Value<DateTime?> deletedAt,
+  Value<String?> datePrecision,
   Value<int> rowid,
 });
 
@@ -17074,6 +17393,11 @@ class $$PostsTableFilterComposer extends Composer<_$AppDatabase, $PostsTable> {
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get datePrecision => $composableBuilder(
+    column: $table.datePrecision,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -17126,6 +17450,11 @@ class $$PostsTableOrderingComposer
     column: $table.deletedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get datePrecision => $composableBuilder(
+    column: $table.datePrecision,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PostsTableAnnotationComposer
@@ -17166,6 +17495,11 @@ class $$PostsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get datePrecision => $composableBuilder(
+    column: $table.datePrecision,
+    builder: (column) => column,
+  );
 }
 
 class $$PostsTableTableManager
@@ -17204,6 +17538,7 @@ class $$PostsTableTableManager
                 Value<DateTime> publishedAt = const Value.absent(),
                 Value<DateTime?> editedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String?> datePrecision = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PostsCompanion(
                 id: id,
@@ -17214,6 +17549,7 @@ class $$PostsTableTableManager
                 publishedAt: publishedAt,
                 editedAt: editedAt,
                 deletedAt: deletedAt,
+                datePrecision: datePrecision,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -17226,6 +17562,7 @@ class $$PostsTableTableManager
                 required DateTime publishedAt,
                 Value<DateTime?> editedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String?> datePrecision = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PostsCompanion.insert(
                 id: id,
@@ -17236,6 +17573,7 @@ class $$PostsTableTableManager
                 publishedAt: publishedAt,
                 editedAt: editedAt,
                 deletedAt: deletedAt,
+                datePrecision: datePrecision,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -17282,6 +17620,7 @@ typedef $$MediaFilesTableCreateCompanionBuilder = MediaFilesCompanion Function({
   required String originalPath,
   required String thumbPath,
   Value<DateTime?> deletedAt,
+  Value<String?> datePrecision,
   Value<int> rowid,
 });
 typedef $$MediaFilesTableUpdateCompanionBuilder = MediaFilesCompanion Function({
@@ -17297,6 +17636,7 @@ typedef $$MediaFilesTableUpdateCompanionBuilder = MediaFilesCompanion Function({
   Value<String> originalPath,
   Value<String> thumbPath,
   Value<DateTime?> deletedAt,
+  Value<String?> datePrecision,
   Value<int> rowid,
 });
 
@@ -17366,6 +17706,11 @@ class $$MediaFilesTableFilterComposer
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get datePrecision => $composableBuilder(
+    column: $table.datePrecision,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -17438,6 +17783,11 @@ class $$MediaFilesTableOrderingComposer
     column: $table.deletedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get datePrecision => $composableBuilder(
+    column: $table.datePrecision,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$MediaFilesTableAnnotationComposer
@@ -17492,6 +17842,11 @@ class $$MediaFilesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get datePrecision => $composableBuilder(
+    column: $table.datePrecision,
+    builder: (column) => column,
+  );
 }
 
 class $$MediaFilesTableTableManager
@@ -17537,6 +17892,7 @@ class $$MediaFilesTableTableManager
                 Value<String> originalPath = const Value.absent(),
                 Value<String> thumbPath = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String?> datePrecision = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MediaFilesCompanion(
                 id: id,
@@ -17551,6 +17907,7 @@ class $$MediaFilesTableTableManager
                 originalPath: originalPath,
                 thumbPath: thumbPath,
                 deletedAt: deletedAt,
+                datePrecision: datePrecision,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -17567,6 +17924,7 @@ class $$MediaFilesTableTableManager
                 required String originalPath,
                 required String thumbPath,
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String?> datePrecision = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MediaFilesCompanion.insert(
                 id: id,
@@ -17581,6 +17939,7 @@ class $$MediaFilesTableTableManager
                 originalPath: originalPath,
                 thumbPath: thumbPath,
                 deletedAt: deletedAt,
+                datePrecision: datePrecision,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -19003,6 +19362,8 @@ typedef $$EventsTableCreateCompanionBuilder = EventsCompanion Function({
   Value<String?> notes,
   Value<DateTime?> updatedAt,
   Value<String?> updatedByMembershipId,
+  Value<String?> invitees,
+  Value<DateTime?> cancelledAt,
   Value<int> rowid,
 });
 typedef $$EventsTableUpdateCompanionBuilder = EventsCompanion Function({
@@ -19018,6 +19379,8 @@ typedef $$EventsTableUpdateCompanionBuilder = EventsCompanion Function({
   Value<String?> notes,
   Value<DateTime?> updatedAt,
   Value<String?> updatedByMembershipId,
+  Value<String?> invitees,
+  Value<DateTime?> cancelledAt,
   Value<int> rowid,
 });
 
@@ -19087,6 +19450,16 @@ class $$EventsTableFilterComposer
 
   ColumnFilters<String> get updatedByMembershipId => $composableBuilder(
     column: $table.updatedByMembershipId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get invitees => $composableBuilder(
+    column: $table.invitees,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get cancelledAt => $composableBuilder(
+    column: $table.cancelledAt,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -19159,6 +19532,16 @@ class $$EventsTableOrderingComposer
     column: $table.updatedByMembershipId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get invitees => $composableBuilder(
+    column: $table.invitees,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get cancelledAt => $composableBuilder(
+    column: $table.cancelledAt,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$EventsTableAnnotationComposer
@@ -19209,6 +19592,14 @@ class $$EventsTableAnnotationComposer
     column: $table.updatedByMembershipId,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get invitees =>
+      $composableBuilder(column: $table.invitees, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get cancelledAt => $composableBuilder(
+    column: $table.cancelledAt,
+    builder: (column) => column,
+  );
 }
 
 class $$EventsTableTableManager
@@ -19254,6 +19645,8 @@ class $$EventsTableTableManager
                 Value<String?> notes = const Value.absent(),
                 Value<DateTime?> updatedAt = const Value.absent(),
                 Value<String?> updatedByMembershipId = const Value.absent(),
+                Value<String?> invitees = const Value.absent(),
+                Value<DateTime?> cancelledAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => EventsCompanion(
                 id: id,
@@ -19268,6 +19661,8 @@ class $$EventsTableTableManager
                 notes: notes,
                 updatedAt: updatedAt,
                 updatedByMembershipId: updatedByMembershipId,
+                invitees: invitees,
+                cancelledAt: cancelledAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -19284,6 +19679,8 @@ class $$EventsTableTableManager
                 Value<String?> notes = const Value.absent(),
                 Value<DateTime?> updatedAt = const Value.absent(),
                 Value<String?> updatedByMembershipId = const Value.absent(),
+                Value<String?> invitees = const Value.absent(),
+                Value<DateTime?> cancelledAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => EventsCompanion.insert(
                 id: id,
@@ -19298,6 +19695,8 @@ class $$EventsTableTableManager
                 notes: notes,
                 updatedAt: updatedAt,
                 updatedByMembershipId: updatedByMembershipId,
+                invitees: invitees,
+                cancelledAt: cancelledAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -19923,6 +20322,7 @@ typedef $$FamilyListsTableCreateCompanionBuilder =
       Value<String?> ownerPersonId,
       required DateTime createdAt,
       Value<DateTime?> deletedAt,
+      Value<String?> eventId,
       Value<int> rowid,
     });
 typedef $$FamilyListsTableUpdateCompanionBuilder =
@@ -19935,6 +20335,7 @@ typedef $$FamilyListsTableUpdateCompanionBuilder =
       Value<String?> ownerPersonId,
       Value<DateTime> createdAt,
       Value<DateTime?> deletedAt,
+      Value<String?> eventId,
       Value<int> rowid,
     });
 
@@ -19984,6 +20385,11 @@ class $$FamilyListsTableFilterComposer
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get eventId => $composableBuilder(
+    column: $table.eventId,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -20036,6 +20442,11 @@ class $$FamilyListsTableOrderingComposer
     column: $table.deletedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get eventId => $composableBuilder(
+    column: $table.eventId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$FamilyListsTableAnnotationComposer
@@ -20074,6 +20485,9 @@ class $$FamilyListsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get eventId =>
+      $composableBuilder(column: $table.eventId, builder: (column) => column);
 }
 
 class $$FamilyListsTableTableManager
@@ -20115,6 +20529,7 @@ class $$FamilyListsTableTableManager
                 Value<String?> ownerPersonId = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String?> eventId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => FamilyListsCompanion(
                 id: id,
@@ -20125,6 +20540,7 @@ class $$FamilyListsTableTableManager
                 ownerPersonId: ownerPersonId,
                 createdAt: createdAt,
                 deletedAt: deletedAt,
+                eventId: eventId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -20137,6 +20553,7 @@ class $$FamilyListsTableTableManager
                 Value<String?> ownerPersonId = const Value.absent(),
                 required DateTime createdAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String?> eventId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => FamilyListsCompanion.insert(
                 id: id,
@@ -20147,6 +20564,7 @@ class $$FamilyListsTableTableManager
                 ownerPersonId: ownerPersonId,
                 createdAt: createdAt,
                 deletedAt: deletedAt,
+                eventId: eventId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -21832,6 +22250,7 @@ typedef $$SecretSantasTableCreateCompanionBuilder =
       required DateTime createdAt,
       Value<DateTime?> drawnAt,
       Value<DateTime?> deletedAt,
+      Value<String?> eventId,
       Value<int> rowid,
     });
 typedef $$SecretSantasTableUpdateCompanionBuilder =
@@ -21845,6 +22264,7 @@ typedef $$SecretSantasTableUpdateCompanionBuilder =
       Value<DateTime> createdAt,
       Value<DateTime?> drawnAt,
       Value<DateTime?> deletedAt,
+      Value<String?> eventId,
       Value<int> rowid,
     });
 
@@ -21899,6 +22319,11 @@ class $$SecretSantasTableFilterComposer
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get eventId => $composableBuilder(
+    column: $table.eventId,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -21956,6 +22381,11 @@ class $$SecretSantasTableOrderingComposer
     column: $table.deletedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get eventId => $composableBuilder(
+    column: $table.eventId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SecretSantasTableAnnotationComposer
@@ -21997,6 +22427,9 @@ class $$SecretSantasTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get eventId =>
+      $composableBuilder(column: $table.eventId, builder: (column) => column);
 }
 
 class $$SecretSantasTableTableManager
@@ -22039,6 +22472,7 @@ class $$SecretSantasTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime?> drawnAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String?> eventId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SecretSantasCompanion(
                 id: id,
@@ -22050,6 +22484,7 @@ class $$SecretSantasTableTableManager
                 createdAt: createdAt,
                 drawnAt: drawnAt,
                 deletedAt: deletedAt,
+                eventId: eventId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -22063,6 +22498,7 @@ class $$SecretSantasTableTableManager
                 required DateTime createdAt,
                 Value<DateTime?> drawnAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String?> eventId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SecretSantasCompanion.insert(
                 id: id,
@@ -22074,6 +22510,7 @@ class $$SecretSantasTableTableManager
                 createdAt: createdAt,
                 drawnAt: drawnAt,
                 deletedAt: deletedAt,
+                eventId: eventId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

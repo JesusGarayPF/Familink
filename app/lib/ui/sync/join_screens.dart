@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../../sync/invite.dart';
 import '../../sync/node_server.dart';
@@ -26,6 +27,11 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
     final invite = Invite.tryParse(_code.text);
     if (invite == null) {
       setState(() => _error = 'Ese código no es válido. Cópialo entero, empieza por FAMILIA1-');
+      return;
+    }
+    if (invite.expired) {
+      setState(() => _error = 'Este enlace caducó el ${fmtDay(invite.expiresAt!)}. '
+          'Pide uno nuevo a quien te lo pasó.');
       return;
     }
     await ref.read(repoProvider).startJoin(invite);
@@ -159,6 +165,12 @@ class JoinWaitingScreen extends ConsumerWidget {
     final isNode = ref.watch(isNodeProvider);
     final sync = ref.watch(syncServiceProvider);
     final t = Theme.of(context).textTheme;
+    final hello = ref.watch(joinHelloProvider).value;
+    final candidates = ref.watch(joinCandidatesProvider).value;
+    // Enlace general: en cuanto llegan las fichas, cada uno elige la suya.
+    if (candidates != null && candidates.isNotEmpty) {
+      return _ChooseYourself(familyName: familyName, candidates: candidates);
+    }
     return Scaffold(
       body: SafeArea(
         child: ListView(
@@ -167,6 +179,8 @@ class JoinWaitingScreen extends ConsumerWidget {
             const SizedBox(height: 32),
             const Center(child: CircularProgressIndicator()),
             const SizedBox(height: 24),
+            if (hello != null)
+              Text('¡Hola, $hello!', style: t.headlineMedium, textAlign: TextAlign.center),
             Text('Uniéndote a $familyName', style: t.headlineSmall, textAlign: TextAlign.center),
             const SizedBox(height: 8),
             ValueListenableBuilder(
@@ -183,7 +197,7 @@ class JoinWaitingScreen extends ConsumerWidget {
               Text('Este equipo será un servidor de la familia', style: t.titleMedium),
               const SizedBox(height: 8),
               const Text(
-                'Desde el móvil de un administrador: Familia → Dispositivos y servidores → '
+                'Desde el móvil de un administrador: Familia → Ajustes → Dispositivos y servidores → '
                 'Añadir servidor, y escribe una de estas direcciones:',
               ),
               const SizedBox(height: 8),
@@ -210,6 +224,93 @@ class JoinWaitingScreen extends ConsumerWidget {
               onPressed: () async {
                 final ok = await confirmAction(context,
                     title: '¿Cancelar?', message: 'Podrás volver a usar el código más tarde.', action: 'Cancelar unión');
+                if (ok) await ref.read(repoProvider).cancelJoin();
+              },
+              child: const Text('Cancelar'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Enlace general: «¿Ya estás en el árbol?». Quien entra elige su ficha o,
+/// si no está, escribe su nombre y se crea una nueva.
+class _ChooseYourself extends ConsumerWidget {
+  const _ChooseYourself({required this.familyName, required this.candidates});
+  final String familyName;
+  final List<Person> candidates;
+
+  Future<void> _pick(BuildContext context, WidgetRef ref, Person p) async {
+    final ok = await confirmAction(
+      context,
+      title: '¿Eres ${p.name}?',
+      message: 'Entrarás en $familyName con esta ficha. Los administradores recibirán un aviso.',
+      action: 'Sí, soy yo',
+      cancel: 'No',
+    );
+    if (ok) await ref.read(repoProvider).joinAs(p.id);
+  }
+
+  Future<void> _new(BuildContext context, WidgetRef ref) async {
+    final name = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('¿Cómo te llamas?'),
+        content: TextField(
+          controller: name,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(labelText: 'Tu nombre', hintText: 'Rosa García'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Entrar')),
+        ],
+      ),
+    );
+    if (ok == true && name.text.trim().isNotEmpty) await ref.read(repoProvider).joinAsNew(name.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).textTheme;
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            Text('Bienvenido a $familyName', style: t.headlineSmall, textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            Text('¿Ya estás en el árbol? Búscate y tócate.', style: t.titleMedium, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            for (final p in candidates)
+              Card(
+                margin: const EdgeInsets.symmetric(vertical: 4),
+                child: ListTile(
+                  leading: PersonAvatar(p),
+                  title: Text(p.name),
+                  subtitle: p.nickname?.isNotEmpty ?? false ? Text(p.nickname!) : null,
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _pick(context, ref, p),
+                ),
+              ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.person_add_alt_1_outlined),
+              label: const Text('No estoy: soy nuevo en la familia'),
+              onPressed: () => _new(context, ref),
+            ),
+            const SizedBox(height: 8),
+            Text('¿No te encuentras? Espera un momento: puede que aún estén llegando los datos.',
+                style: t.bodyMedium, textAlign: TextAlign.center),
+            const SizedBox(height: 24),
+            TextButton(
+              onPressed: () async {
+                final ok = await confirmAction(context,
+                    title: '¿Cancelar?', message: 'Podrás volver a usar el enlace mientras no caduque.', action: 'Cancelar unión');
                 if (ok) await ref.read(repoProvider).cancelJoin();
               },
               child: const Text('Cancelar'),

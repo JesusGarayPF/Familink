@@ -8,7 +8,7 @@ import '../common.dart';
 const questionGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFF1F6F8B), Color(0xFF4FB3BF)],
+  colors: [Color(0xFF4A6657), Color(0xFF557364)],
 );
 
 Future<void> proposeQuestion(BuildContext context, WidgetRef ref) async {
@@ -104,7 +104,7 @@ class QuestionCard extends ConsumerWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
                         child: Text(q.answeredByMe ? 'Ver respuestas' : 'Responder',
-                            style: const TextStyle(color: Color(0xFF1F6F8B), fontWeight: FontWeight.w700)),
+                            style: const TextStyle(color: Color(0xFF4A6657), fontWeight: FontWeight.w700)),
                       ),
                     ],
                   ),

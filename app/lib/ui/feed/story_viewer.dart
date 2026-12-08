@@ -7,6 +7,7 @@ import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
+import '../memory_date.dart';
 import '../memories/photo_viewer.dart';
 import 'post_detail_screen.dart';
 import 'reactions.dart';
@@ -244,10 +245,12 @@ class _Header extends StatelessWidget {
                               style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
                           Text(
                             [
-                              'Recuerdo del ${fmtShort(slide.post.post.memoryDate)}',
+                              slide.post.post.datePrecision == 'unknown'
+                                  ? 'Recuerdo sin fecha'
+                                  : 'Recuerdo de ${fmtMemory(slide.post.post.memoryDate, slide.post.post.datePrecision)}',
                               if (author.id != slide.owner.id) 'de ${displayName(author)}',
                             ].join(' · '),
-                            style: const TextStyle(color: Colors.white70, fontSize: 13),
+                            style: const TextStyle(color: Color(0xF2FFFFFF), fontSize: 15),
                           ),
                         ],
                       ),

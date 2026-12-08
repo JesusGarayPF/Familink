@@ -82,6 +82,8 @@ List<PlannedNotice> planNotices({
     }
     final e = item.event;
     if (e == null || !prefs.events) continue;
+    // Ni recordatorios de un plan cancelado ni de uno al que no me invitan.
+    if (e.cancelledAt != null || !isInvited(e, myPersonId)) continue;
     final answered = answeredEventIds.contains(e.id);
     final when = e.allDay ? 'todo el día' : 'a las ${_hhmm(e.startsAt)}';
     final where = (e.location?.isNotEmpty ?? false) ? ' · ${e.location}' : '';

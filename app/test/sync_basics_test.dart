@@ -19,6 +19,23 @@ void main() {
     expect(back.personId, 'p-9');
     expect(back.urls, ['http://192.168.1.20:47800']);
     expect(Invite.tryParse('hola'), isNull);
+    expect(back.hello, isNull);
+    expect(back.isGeneral, isFalse);
+
+    // Con saludo y caducidad (el enlace general), y dentro del enlace del relevo.
+    final general = Invite(
+      familyId: 'fam-1',
+      familyName: 'Robles',
+      key: key,
+      personId: '',
+      urls: const [],
+      hello: 'Rosa',
+      expiresAt: DateTime.now().subtract(const Duration(minutes: 1)),
+    ).encode();
+    final g = Invite.tryParse(Invite.qrFor(general, 'https://relevo.example'))!;
+    expect(g.hello, 'Rosa');
+    expect(g.isGeneral, isTrue);
+    expect(g.expired, isTrue);
   });
 
   test('solo la clave de la familia abre lo cifrado', () async {

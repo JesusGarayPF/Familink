@@ -29,6 +29,9 @@ class TimelineGrid extends ConsumerStatefulWidget {
   ConsumerState<TimelineGrid> createState() => _TimelineGridState();
 }
 
+/// Valor del filtro de años que muestra solo las fotos sin fecha.
+const _noDate = 0;
+
 class _TimelineGridState extends ConsumerState<TimelineGrid> {
   int? _year;
 
@@ -47,17 +50,31 @@ class _TimelineGridState extends ConsumerState<TimelineGrid> {
           ),
         ]);
       }
-      final years = all.map((m) => m.memoryDate.year).toSet().toList()..sort((a, b) => b.compareTo(a));
-      final media = _year == null ? all : all.where((m) => m.memoryDate.year == _year).toList();
-      final groups = <DateTime, List<MediaFile>>{};
+      // Las fotos de fecha desconocida van aparte, en «Sin fecha» (al final,
+      // y con su propio botón arriba).
+      bool undated(MediaFile m) => m.datePrecision == 'unknown';
+      final dated = all.where((m) => !undated(m)).toList();
+      final noDate = all.where(undated).toList();
+      final years = dated.map((m) => m.memoryDate.year).toSet().toList()..sort((a, b) => b.compareTo(a));
+      final media = switch (_year) {
+        null => [...dated, ...noDate],
+        _noDate => noDate,
+        final y => dated.where((m) => m.memoryDate.year == y).toList(),
+      };
+      final groups = <String, List<MediaFile>>{};
       for (final m in media) {
-        groups.putIfAbsent(DateTime(m.memoryDate.year, m.memoryDate.month), () => []).add(m);
+        final label = switch (m.datePrecision) {
+          'unknown' => 'Sin fecha',
+          'year' => '${m.memoryDate.year} (sin saber el mes)',
+          _ => fmtMonthYear(DateTime(m.memoryDate.year, m.memoryDate.month)),
+        };
+        groups.putIfAbsent(label, () => []).add(m);
       }
 
       return CustomScrollView(
         slivers: [
           ...widget.leading,
-          if (years.length > 1)
+          if (years.length > 1 || noDate.isNotEmpty)
             SliverToBoxAdapter(
               child: SizedBox(
                 height: 64,
@@ -82,12 +99,29 @@ class _TimelineGridState extends ConsumerState<TimelineGrid> {
                           onSelected: (_) => setState(() => _year = y),
                         ),
                       ),
+                    if (noDate.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          avatar: const Icon(Icons.help_outline),
+                          label: Text('Sin fecha (${noDate.length})'),
+                          selected: _year == _noDate,
+                          onSelected: (_) => setState(() => _year = _noDate),
+                        ),
+                      ),
                   ],
                 ),
               ),
             ),
           for (final entry in groups.entries) ...[
-            SliverToBoxAdapter(child: SectionTitle(fmtMonthYear(entry.key))),
+            SliverToBoxAdapter(child: SectionTitle(entry.key)),
+            if (entry.key == 'Sin fecha')
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  child: Text('¿Sabes cuándo es alguna? Ábrela y pulsa «Cambiar fecha».'),
+                ),
+              ),
             SliverGrid.count(
               crossAxisCount: 3,
               mainAxisSpacing: 2,

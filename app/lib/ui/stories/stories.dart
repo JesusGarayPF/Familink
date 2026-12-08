@@ -15,7 +15,7 @@ import '../common.dart';
 const voiceGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFF8A4B2E), Color(0xFFD9A066)],
+  colors: [Color(0xFF7A4E36), Color(0xFFB07F5A)],
 );
 
 String fmtDuration(int seconds) => '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
@@ -93,7 +93,7 @@ class StoryCard extends ConsumerWidget {
                           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16)),
                       Text(
                         '${fmtShort(st.createdAt)}${view.recordedBy.id != view.narrator.id ? ' · grabada por ${displayName(view.recordedBy)}' : ''}',
-                        style: const TextStyle(color: Colors.white70, fontSize: 13),
+                        style: const TextStyle(color: Color(0xF2FFFFFF), fontSize: 15),
                       ),
                     ],
                   ),

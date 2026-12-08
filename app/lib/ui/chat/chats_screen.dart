@@ -17,13 +17,10 @@ class ChatButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unread = (ref.watch(chatsProvider).value ?? const <ChatSummary>[]).fold<int>(0, (n, c) => n + c.unread);
-    return IconButton(
+    return HeaderButton(
       tooltip: 'Chat',
-      icon: Badge(
-        isLabelVisible: unread > 0,
-        label: Text(unread > 99 ? '99+' : '$unread'),
-        child: const Icon(Icons.forum_outlined),
-      ),
+      icon: Icons.forum_outlined,
+      count: unread,
       onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatsScreen())),
     );
   }

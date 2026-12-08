@@ -4,13 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
-import '../notify_settings_screen.dart';
-import '../sync/backup_screen.dart';
-import '../sync/devices_screen.dart';
+import '../settings_screen.dart';
 import '../sync/invite_sheet.dart';
 import '../tree/tree_screen.dart';
 import 'person_form_screen.dart';
-import 'reaction_kinds_screen.dart';
 import 'person_screen.dart';
 
 class FamilyScreen extends ConsumerWidget {
@@ -19,9 +16,11 @@ class FamilyScreen extends ConsumerWidget {
   /// Elegir a quién invitar: personas con ficha pero sin cuenta.
   void _invite(BuildContext context, WidgetRef ref, List<PersonView> persons) {
     final candidates = persons.where((p) => !p.hasAccount && !p.person.deceased).toList();
+    final isAdmin = ref.read(sessionProvider).requireValue!.isAdmin;
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (sheet) => SafeArea(
         child: ListView(
           shrinkWrap: true,
@@ -50,6 +49,18 @@ class FamilyScreen extends ConsumerWidget {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => const PersonFormScreen()));
               },
             ),
+            if (isAdmin) ...[
+              const Divider(height: 24),
+              ListTile(
+                leading: const CircleAvatar(child: Icon(Icons.link)),
+                title: const Text('Enlace para toda la familia'),
+                subtitle: const Text('Para mandarlo al grupo: cada uno se busca en el árbol. Caduca en 7 días'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  showGeneralInviteSheet(context, ref);
+                },
+              ),
+            ],
           ],
         ),
       ),
@@ -83,6 +94,11 @@ class FamilyScreen extends ConsumerWidget {
         actions: [
           if (session.isAdmin)
             IconButton(tooltip: 'Cambiar nombre', icon: const Icon(Icons.edit_outlined), onPressed: () => _rename(context, ref, session)),
+          IconButton(
+            tooltip: 'Ajustes',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
+          ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -153,43 +169,6 @@ class FamilyScreen extends ConsumerWidget {
               subtitle: const Text('Padres, abuelos, hijos… e importar un GEDCOM'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TreeScreen())),
-            ),
-            ListTile(
-              contentPadding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-              leading: const Icon(Icons.devices),
-              title: const Text('Dispositivos y servidores'),
-              subtitle: ValueListenableBuilder(
-                valueListenable: ref.watch(syncServiceProvider).status,
-                builder: (_, s, __) => Text(s.peers == 0
-                    ? 'Solo en este dispositivo'
-                    : (s.lastError ?? (s.lastOk != null ? 'Sincronizado ${fmtRelative(s.lastOk!)}' : 'Conectando…'))),
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DevicesScreen())),
-            ),
-            ListTile(
-              contentPadding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-              leading: const Icon(Icons.shield_outlined),
-              title: const Text('Copias de seguridad'),
-              subtitle: const Text('Exportar la familia y comprobar los archivos'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BackupScreen())),
-            ),
-            ListTile(
-              contentPadding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-              leading: const Icon(Icons.notifications_outlined),
-              title: const Text('Avisos'),
-              subtitle: const Text('Cumpleaños, planes, cápsulas y comentarios'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotifySettingsScreen())),
-            ),
-            ListTile(
-              contentPadding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-              leading: const Icon(Icons.emoji_emotions_outlined),
-              title: const Text('Reacciones de la familia'),
-              subtitle: Text((ref.watch(reactionKindsProvider).value ?? const []).map((k) => k.emoji).join(' ')),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReactionKindsScreen())),
             ),
             if (admins < 2)
               Card(

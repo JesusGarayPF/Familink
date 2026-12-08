@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
@@ -8,14 +9,16 @@ import 'list_screen.dart';
 import 'santa_screen.dart';
 
 const _templates = ['La compra', 'Maleta del viaje', 'Tareas de casa', 'Cena de Navidad'];
+const _eventTemplates = ['Qué lleva cada uno', 'La compra', 'Cosas para llevar', 'Tareas'];
 
-/// Listas compartidas y listas de deseos de cada persona.
-class ListsScreen extends ConsumerWidget {
-  const ListsScreen({super.key});
+void openList(BuildContext context, String id) =>
+    Navigator.push(context, MaterialPageRoute(builder: (_) => ListScreen(listId: id)));
 
-  Future<void> _newList(BuildContext context, WidgetRef ref) async {
-    final c = TextEditingController();
-    final title = await showDialog<String>(
+/// Pide el nombre y crea una lista; con [eventId], dentro de ese plan.
+Future<void> newListDialog(BuildContext context, WidgetRef ref, {String? eventId}) async {
+  final templates = eventId == null ? _templates : _eventTemplates;
+  final c = TextEditingController(text: eventId == null ? '' : _eventTemplates.first);
+  final title = await showDialog<String>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
@@ -36,7 +39,7 @@ class ListsScreen extends ConsumerWidget {
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  for (final t in _templates)
+                  for (final t in templates)
                     ActionChip(label: Text(t), onPressed: () => setState(() => c.text = t)),
                 ],
               ),
@@ -49,23 +52,27 @@ class ListsScreen extends ConsumerWidget {
         ),
       ),
     );
-    if (title == null || title.trim().isEmpty) return;
-    final s = ref.read(sessionProvider).requireValue!;
-    final id = await ref.read(repoProvider).createList(s, title.trim());
-    if (context.mounted) _open(context, id);
-  }
+  if (title == null || title.trim().isEmpty) return;
+  final s = ref.read(sessionProvider).requireValue!;
+  final id = await ref.read(repoProvider).createList(s, title.trim(), eventId: eventId);
+  if (context.mounted) openList(context, id);
+}
 
-  Future<void> _myWishes(BuildContext context, WidgetRef ref, List<ListSummary> lists) async {
-    final s = ref.read(sessionProvider).requireValue!;
-    final mine = lists.where((l) => l.isWishes && l.list.ownerPersonId == s.person.id).firstOrNull;
-    final id = mine?.list.id ??
-        await ref.read(repoProvider).createList(s, 'Deseos de ${displayName(s.person)}',
-            kind: 'wishes', ownerPersonId: s.person.id);
-    if (context.mounted) _open(context, id);
-  }
+/// Abre la lista de deseos de [owner]; si aún no tiene, la crea.
+Future<void> openWishes(BuildContext context, WidgetRef ref, Person owner) async {
+  final s = ref.read(sessionProvider).requireValue!;
+  final lists = ref.read(listsProvider).value ?? const <ListSummary>[];
+  final existing = lists.where((l) => l.isWishes && l.list.ownerPersonId == owner.id).firstOrNull;
+  final id = existing?.list.id ??
+      await ref.read(repoProvider).createList(s, 'Deseos de ${displayName(owner)}',
+          kind: 'wishes', ownerPersonId: owner.id);
+  if (context.mounted) openList(context, id);
+}
 
-  void _open(BuildContext context, String id) =>
-      Navigator.push(context, MaterialPageRoute(builder: (_) => ListScreen(listId: id)));
+/// Todas las listas juntas (las de cada plan, las sueltas de antes, los
+/// deseos y los amigos invisibles). Se abre desde Calendario.
+class ListsScreen extends ConsumerWidget {
+  const ListsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -76,7 +83,7 @@ class ListsScreen extends ConsumerWidget {
         heroTag: 'nueva-lista',
         icon: const Icon(Icons.playlist_add),
         label: const Text('Nueva lista'),
-        onPressed: () => _newList(context, ref),
+        onPressed: () => newListDialog(context, ref),
       ),
       body: ref.watch(listsProvider).ui((lists) {
         final normal = lists.where((l) => !l.isWishes).toList();
@@ -89,15 +96,15 @@ class ListsScreen extends ConsumerWidget {
             if (normal.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text('La compra, la maleta, las tareas… Crea una con «Nueva lista».'),
+                child: Text('Lo normal es crearlas dentro de un plan («Qué lleva cada uno»). Aquí salen todas juntas.'),
               ),
-            for (final l in normal) _ListCard(l, onTap: () => _open(context, l.list.id)),
+            for (final l in normal) ListCard(l, onTap: () => openList(context, l.list.id)),
             SectionTitle(
               'Listas de deseos',
               trailing: hasMine
                   ? null
                   : TextButton.icon(
-                      onPressed: () => _myWishes(context, ref, lists),
+                      onPressed: () => openWishes(context, ref, session.person),
                       icon: const Icon(Icons.card_giftcard),
                       label: const Text('Crear la mía'),
                     ),
@@ -106,7 +113,7 @@ class ListsScreen extends ConsumerWidget {
               padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text('Cada uno apunta lo que le gustaría. Los demás reservan el regalo sin que se entere.'),
             ),
-            for (final l in wishes) _WishCard(l, isMine: l.list.ownerPersonId == session.person.id, onTap: () => _open(context, l.list.id)),
+            for (final l in wishes) WishCard(l, isMine: l.list.ownerPersonId == session.person.id, onTap: () => openList(context, l.list.id)),
             SectionTitle(
               'Amigo invisible',
               trailing: TextButton.icon(
@@ -128,17 +135,18 @@ class ListsScreen extends ConsumerWidget {
   }
 }
 
-class _ListCard extends StatelessWidget {
-  const _ListCard(this.s, {required this.onTap});
+class ListCard extends StatelessWidget {
+  const ListCard(this.s, {super.key, required this.onTap, this.margin = const EdgeInsets.symmetric(horizontal: 12, vertical: 5)});
   final ListSummary s;
   final VoidCallback onTap;
+  final EdgeInsetsGeometry margin;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final progress = s.total == 0 ? 0.0 : s.done / s.total;
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      margin: margin,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: InkWell(
         onTap: onTap,
@@ -180,8 +188,8 @@ class _ListCard extends StatelessWidget {
   }
 }
 
-class _WishCard extends StatelessWidget {
-  const _WishCard(this.s, {required this.isMine, required this.onTap});
+class WishCard extends StatelessWidget {
+  const WishCard(this.s, {super.key, required this.isMine, required this.onTap});
   final ListSummary s;
   final bool isMine;
   final VoidCallback onTap;

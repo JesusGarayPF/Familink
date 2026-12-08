@@ -108,6 +108,9 @@ class Posts extends Table {
   DateTimeColumn get publishedAt => dateTime()();
   DateTimeColumn get editedAt => dateTime().nullable()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
+  // v12: cuánto se sabe de la fecha del recuerdo: 'month' (vale el mes),
+  // 'year' (solo el año) o 'unknown' (no se sabe). Vacío: el día exacto.
+  TextColumn get datePrecision => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -129,6 +132,8 @@ class MediaFiles extends Table {
   TextColumn get originalPath => text()();
   TextColumn get thumbPath => text()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
+  // v12: como en Posts.
+  TextColumn get datePrecision => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -233,6 +238,10 @@ class Events extends Table {
   TextColumn get notes => text().nullable()();
   DateTimeColumn get updatedAt => dateTime().nullable()();
   TextColumn get updatedByMembershipId => text().nullable()();
+  // v12: a quién se invita (lista JSON de ids de persona; vacío: a toda la
+  // familia) y cuándo se canceló (el plan sigue visible, tachado).
+  TextColumn get invitees => text().nullable()();
+  DateTimeColumn get cancelledAt => dateTime().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -273,6 +282,9 @@ class FamilyLists extends Table {
   TextColumn get ownerPersonId => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  /// v11: el plan al que pertenece («Qué lleva cada uno» de una comida).
+  TextColumn get eventId => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -391,6 +403,9 @@ class SecretSantas extends Table {
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get drawnAt => dateTime().nullable()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  /// v11: el plan en el que se intercambian los regalos (Nochebuena).
+  TextColumn get eventId => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -588,7 +603,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? driftDatabase(name: 'familia'));
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -629,6 +644,16 @@ class AppDatabase extends _$AppDatabase {
           if (from < 10) {
             await m.createTable(personSettings);
             await m.addColumn(chats, chats.photoPath);
+          }
+          if (from < 11) {
+            await m.addColumn(familyLists, familyLists.eventId);
+            await m.addColumn(secretSantas, secretSantas.eventId);
+          }
+          if (from < 12) {
+            await m.addColumn(posts, posts.datePrecision);
+            await m.addColumn(mediaFiles, mediaFiles.datePrecision);
+            await m.addColumn(events, events.invitees);
+            await m.addColumn(events, events.cancelledAt);
           }
         },
         beforeOpen: (_) => ensureSyncSchema(this),

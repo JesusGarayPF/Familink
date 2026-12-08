@@ -11,14 +11,30 @@ class Invite {
     required this.key,
     required this.personId,
     required this.urls,
+    this.hello,
+    this.expiresAt,
   });
+
+  /// Cuánto dura un enlace general de invitación.
+  static const generalLifetime = Duration(days: 7);
 
   final String familyId;
   final String familyName;
   final List<int> key;
 
-  /// Ficha de la persona que se une con este código.
+  /// Ficha de la persona que se une con este código. Vacía en el enlace
+  /// general: quien entra elige su ficha del árbol o crea una.
   final String personId;
+
+  /// Nombre con el que se saluda («¡Hola, Rosa!»), en las invitaciones a
+  /// una persona.
+  final String? hello;
+
+  /// Hasta cuándo vale (solo el enlace general).
+  final DateTime? expiresAt;
+
+  bool get isGeneral => personId.isEmpty;
+  bool get expired => expiresAt != null && DateTime.now().isAfter(expiresAt!);
 
   /// Servidores (nodos) a los que conectarse. Puede ir vacía: entonces el
   /// dispositivo espera a que un admin le envíe los datos.
@@ -38,6 +54,8 @@ class Invite {
       'k': base64Url.encode(key),
       'p': personId,
       'u': urls,
+      if (hello != null) 'h': hello,
+      if (expiresAt != null) 'x': expiresAt!.millisecondsSinceEpoch,
     });
     return _prefix + base64Url.encode(utf8.encode(json)).replaceAll('=', '');
   }
@@ -58,6 +76,8 @@ class Invite {
         key: base64Url.decode(m['k'] as String),
         personId: m['p'] as String,
         urls: (m['u'] as List).cast<String>(),
+        hello: m['h'] as String?,
+        expiresAt: m['x'] == null ? null : DateTime.fromMillisecondsSinceEpoch(m['x'] as int),
       );
     } catch (_) {
       return null;

@@ -8,9 +8,80 @@ Para empezar: abre el **Lanzador Familink**, marca «Recompilar» y pulsa
 «Las dos a la vez». Para tu móvil real hace falta un APK nuevo (te lo genero
 cuando quieras): los recordatorios y el chat instantáneo cambian también allí.
 
+## Versión 0.2.0: Inicio nuevo, fechas, planes, ajustes e invitaciones (8 de diciembre, noche)
+
+Cambia la base de datos (versión 12). Para el móvil, instala el APK nuevo encima (no se pierde nada). 🤖 Las pruebas automáticas cubren la lógica de cada punto marcado y dibujan Inicio (Destacados y la fila de botones), Ajustes y el resto con letra normal y al máximo.
+
+**Inicio**
+- [ ] **Destacados** (debajo de la pregunta de la semana): como mucho 2 tarjetas. Por orden: un plan al que no has contestado, con **Voy · Quizá · No voy** (al contestar, la tarjeta cambia o desaparece); un cumpleaños de esta semana; «Un día como hoy» (fotos de otros años); tu próximo plan. 🤖
+- [ ] **La ✕ de cada tarjeta** la quita solo en ese dispositivo, con «Deshacer». No vuelve a salir. 🤖
+- [ ] Ya no está la franja «Próximamente» de Inicio (sigue en Calendario).
+- [ ] **Botones de cada publicación:** Reaccionar · Comentar · Compartir · Guardar, con el icono encima y el nombre debajo. Mantener pulsado «Reaccionar» sigue abriendo las reacciones de la familia.
+- [ ] **Guardar:** pasa a «Guardada» y sale «Guardada en tu perfil». En tu perfil hay una pestaña nueva, **Guardadas** (solo la ves tú, y la ves igual en tu PC y tu móvil). Vuelve a tocar para quitarla. 🤖
+- [ ] **Compartir:** abre WhatsApp u otra app con un texto («Jesús ha subido 3 fotos a Familink…») y el enlace de la página de Familink. **No salen las fotos**: solo el texto.
+
+**Fechas de los recuerdos**
+- [ ] **Publicar fotos antiguas:** la fecha sale de la foto (pone «(fecha de la foto)»); si la foto no la trae, pone «Hoy». Toca «¿Cuándo fue?» → **Sé el día · Sé el mes · Solo el año · No lo sé**. 🤖
+- [ ] En el muro, una foto de hace años sale como «Ha subido un recuerdo de 1995» (o «de marzo de 1995»; «un recuerdo antiguo» si no se sabe).
+- [ ] **Recuerdos → Fotos:** botón **«Sin fecha (N)»** arriba con las fotos sin fecha; las de «solo el año» salen agrupadas como «1995 (sin saber el mes)».
+- [ ] **Poner fecha después:** abre una foto → «Cambiar fecha» → la misma hoja «¿Cuándo fue?». Desde «Sin fecha», al ponerle fecha pasa a su mes.
+- [ ] «Un día como hoy» solo usa fotos con el día exacto. 🤖
+
+**Planes**
+- [ ] **¿A quién invitas?** al crear o cambiar un plan: «A toda la familia» (lo normal) o marcando personas. Todos siguen viendo el plan; **solo los invitados reciben avisos** y recordatorios. En el plan pone «Invitada toda la familia» o «N personas invitadas», y en «Respuestas» solo salen los invitados. 🤖
+- [ ] **Cancelar un plan:** ⋮ arriba a la derecha → «Cancelar el plan» → «Sí, cancelarlo». Queda tachado en el calendario con «Cancelado», sale un aviso rojo en el plan y a los invitados les llega «ha cancelado el plan…». Se puede **volver a activar** desde el mismo menú. «Borrar el plan» también está en ese menú. 🤖
+- [ ] **Compartir un plan** (icono de compartir arriba): texto para WhatsApp con el día, la hora, el sitio y «¿Vienes? Contesta en Familink».
+
+**Ajustes (nuevo)**
+- [ ] **Familia → ⚙ arriba a la derecha → Ajustes.** Ahí están ahora Avisos, Reacciones de la familia, Dispositivos y servidores y Copias de seguridad (ya no están sueltos en Familia).
+- [ ] **Tamaño de letra:** Normal · Grande · Muy grande. Cambia toda la app al momento y solo en ese dispositivo. Con la letra del móvil ya al máximo, no crece más (tope de siempre).
+- [ ] **Versión:** pone 0.2.0 y el botón «Buscar versión nueva».
+
+**Versión nueva (solo Android)**
+- [ ] Cuando subas un APK nuevo a GitHub, **pon la versión en el nombre de la publicación** («Familink 0.2.0»): la app compara con eso. Si hay una más nueva, sale en Inicio una tarjeta «Hay una versión nueva de Familink» con **Descargar** (abre la descarga en el navegador) y «Ahora no» (no vuelve a salir hasta la siguiente). La app mira como mucho una vez al día. 🤖
+
+**Invitaciones**
+- [ ] **«¡Hola, Rosa!»:** al invitar a alguien, en su móvil la pantalla de espera le saluda por su nombre. (En la página web del QR, solo después de publicar el relevo; ver abajo.)
+- [ ] **Enlace para toda la familia** (solo admins): Familia → «Invitar a alguien» → abajo, «Enlace para toda la familia» → QR, «Enviar por WhatsApp» o «Copiar el enlace». Vale 7 días. 🤖
+- [ ] Quien entra con ese enlace, cuando le llegan los datos, ve **«¿Ya estás en el árbol? Búscate y tócate»**: elige su ficha (salen las personas sin cuenta, también las que solo están en el árbol) o «No estoy: soy nuevo en la familia» y escribe su nombre. 🤖
+- [ ] **A los admins les llega un aviso** (y sale en la campana): «Rosa ha entrado en la familia con el enlace general · Comprueba que es quien dice ser». Tocándolo se abre su ficha. 🤖
+- [ ] Un enlace caducado dice «Este enlace caducó el …. Pide uno nuevo». 🤖
+- [ ] **Bienvenida:** al terminar de entrar (con cualquier invitación), sale «¡Hola, Rosa! Ya estás en Robles…» con «Ver mi sitio en el árbol» y tres consejos; «Empezar» lleva a Inicio.
+- [ ] **Antes de pedir permiso de avisos**, sale «¿Te avisamos?» explicando para qué (cumpleaños, planes, mensajes). «Sí, avisadme» → el móvil pregunta. «Ahora no» → no pregunta (se puede activar en Ajustes → Avisos). Pruébalo en un móvil o emulador nuevo (o tras borrar los datos de la app).
+- [ ] **Relevo:** la página del QR cambia (saluda por el nombre, avisa si el enlace caducó y, si se abre un enlace compartido sin invitación, dice «¿Ya tienes Familink? Ábrela»). Para que se vea, publica el relevo con `relevo\publicar.cmd`.
+
+**Arreglo**
+- [ ] **Batería con el chat:** la lista de chats se volvía a cargar sin parar cada vez que cambiaba un ajuste del dispositivo (por ejemplo, al leer un chat). No se notaba en pantalla, pero gastaba batería. Mira si el móvil se calienta menos con la app abierta. 🤖
+
+## Rediseño: aspecto nuevo (8 de diciembre)
+
+Toda la app cambia de colores: verde salvia, azul pizarra y fondo gris claro, con tarjetas blancas planas, como en el vídeo de tu hermana. 🤖 Hay una prueba automática que dibuja Inicio, Recuerdos, Calendario, Familia y el menú «Crear» con letra normal y con letra al máximo (1,6×) y comprueba que nada se desborda.
+
+- [ ] **Cabecera de Inicio:** logotipo «Familink» (la «Fa» sobre un círculo verde) y, a la derecha, chat y campana en botones redondos claros con su número en naranja. Si mantienes el dedo sobre el logotipo, sale el nombre de la familia.
+- [ ] **Barra de abajo:** blanca y opaca (no transparente sobre las fotos); el «+» es un círculo blanco con borde verde y «Crear» debajo, a la altura de las demás etiquetas.
+- [ ] **Letra del móvil al máximo:** el texto de las pantallas crece, pero las etiquetas de la barra se quedan en su tamaño para que «Calendario» quepa en una línea.
+- [ ] **Texto secundario más legible:** horas, «Organiza…», «En 3 días», «Aún nada»… algo más grandes y más oscuros que antes.
+- [ ] **Colores por persona** (portadas y avatares sin foto), **tarjetas de planes, cumpleaños, pregunta de la semana, cápsulas, voces y amigo invisible:** tonos apagados a juego. Mira que el texto blanco encima se sigue leyendo bien.
+- [ ] **Modo oscuro** del móvil (si lo usas): que nada quede ilegible.
+- [ ] **PC:** barra lateral blanca, con el logotipo arriba y el botón «Crear».
+
+## Rediseño: barra nueva con «+» (8 de diciembre)
+
+Cambia la base de datos (versión 11): la primera vez que abras la app tras recompilar, tarda un poco más.
+
+- [ ] **Barra de abajo:** Inicio · Recuerdos · **+ Crear** · Calendario · Familia. Ya no hay pestaña Listas. El «+» no cambia de pantalla: abre «¿Qué quieres crear?».
+- [ ] **«+» → Publicación, Plan, Pregunta y Voz:** cada opción abre lo suyo (subir fotos, nuevo plan, proponer una pregunta, grabar una historia). La ✕ cierra sin hacer nada. Pruébalo desde varias pestañas.
+- [ ] **Inicio sin botón «Compartir»:** ahora se publica desde el «+». Con el muro vacío, el mensaje dice que pulses el «+».
+- [ ] **PC (pantalla ancha):** la barra lateral lleva arriba el botón «Crear» y debajo las cuatro pantallas.
+- [ ] **Listas dentro de un plan:** abre un plan → «Listas del plan» → «Añadir una lista» (sale «Qué lleva cada uno» ya escrito) → se abre la lista. Al volver, aparece dentro del plan. 🤖
+- [ ] **Amigo invisible en un plan:** en el plan de Nochebuena → «Amigo invisible» → se crea con la fecha del plan como día del intercambio y aparece dentro del plan. El botón desaparece cuando ya hay uno. 🤖
+- [ ] **Todas las listas:** Calendario → botón «Listas» arriba → salen todas (las de los planes, las de antes, los deseos y los amigos invisibles).
+- [ ] **Deseos en el perfil:** en tu ficha (pestaña Ficha) → «Crear mi lista de deseos» o «Mis deseos». En la ficha de otro con lista: «Sus deseos». Como admin, en alguien sin cuenta (un niño): «Crear su lista de deseos».
+- [ ] Desde el otro dispositivo, la lista creada en un plan aparece también dentro de ese plan (si el otro aún no está recompilado, la ve solo en «Listas»).
+
 ## Arreglos de tu ronda del 4 de diciembre (noche)
 
-- [ ] **Recordatorios de planes.** Familia → Avisos → nuevo botón «Probar un recordatorio dentro de 1 minuto». Pruébalo en el PC (deja la app abierta) y en el móvil (puedes cerrar la app y bloquear el móvil). Si llega, prueba uno de verdad: un plan dentro de 20 minutos con «Quince minutos antes».
+- [ ] **Recordatorios de planes.** Familia → ⚙ Ajustes → Avisos → botón «Probar un recordatorio dentro de 1 minuto». Pruébalo en el PC (deja la app abierta) y en el móvil (puedes cerrar la app y bloquear el móvil). Si llega, prueba uno de verdad: un plan dentro de 20 minutos con «Quince minutos antes».
   - En el PC ahora los lanza la propia app (es el PC de la familia y está casi siempre abierto): solo llegan con la app abierta.
   - En Android ahora llegan en su minuto (alarma exacta); antes Android podía retrasarlos mucho con el móvil en reposo.
   - Recuerda: los recordatorios son de cada dispositivo (los que eliges en el plan valen para ese móvil o ese PC).

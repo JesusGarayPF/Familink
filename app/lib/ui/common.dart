@@ -9,6 +9,7 @@ import '../data/database.dart';
 String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
 String fmtDay(DateTime d) => DateFormat("d 'de' MMMM 'de' y", 'es').format(d);
+String fmtDayMonth(DateTime d) => DateFormat("d 'de' MMMM", 'es').format(d);
 String fmtShort(DateTime d) => DateFormat('d MMM y', 'es').format(d);
 String fmtTime(DateTime d) => DateFormat('HH:mm', 'es').format(d);
 String fmtWeekday(DateTime d) => _cap(DateFormat('EEEE', 'es').format(d));
@@ -55,15 +56,94 @@ class MediaThumb extends StatelessWidget {
   }
 }
 
+/// Logotipo «Familink»: la «Fa» sobre un círculo salvia. Es una marca, así
+/// que no crece con la letra del móvil (no se descuadraría el círculo).
+class FamilinkLogo extends StatelessWidget {
+  const FamilinkLogo({super.key, this.size = 24});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final circle = size * 1.75;
+    return Semantics(
+      label: 'Familink',
+      excludeSemantics: true,
+      child: SizedBox(
+        height: circle,
+        child: Stack(
+          alignment: Alignment.centerLeft,
+          children: [
+            Container(
+              width: circle,
+              height: circle,
+              decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
+            ),
+            Padding(
+              padding: EdgeInsets.only(left: size * 0.32),
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: 'Fa', style: TextStyle(color: scheme.onPrimary)),
+                  TextSpan(text: 'milink', style: TextStyle(color: scheme.onSurface)),
+                ]),
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(fontSize: size, fontWeight: FontWeight.w700, letterSpacing: -0.3),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Botón redondo de la cabecera (campana, chat): icono sobre un círculo
+/// claro de 48 px, con su número de avisos.
+class HeaderButton extends StatelessWidget {
+  const HeaderButton({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    required this.count,
+    required this.onPressed,
+  });
+  final String tooltip;
+  final IconData icon;
+  final int count;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: IconButton(
+        tooltip: tooltip,
+        style: IconButton.styleFrom(
+          backgroundColor: scheme.surfaceContainerLow,
+          fixedSize: const Size(48, 48),
+        ),
+        icon: Badge(
+          isLabelVisible: count > 0,
+          label: Text(count > 99 ? '99+' : '$count'),
+          child: Icon(icon),
+        ),
+        onPressed: onPressed,
+      ),
+    );
+  }
+}
+
 /// Colores de degradado estables por persona, para que cada miembro
-/// tenga «su» color en tarjetas y portadas.
+/// tenga «su» color en tarjetas y portadas. Tonos apagados, a juego con el
+/// salvia y el pizarra del diseño; el texto blanco encima sigue leyéndose.
 const _palettes = [
-  [Color(0xFF2E6B5E), Color(0xFF6FB3A0)],
-  [Color(0xFFB4562E), Color(0xFFF0A36B)],
-  [Color(0xFF5A4FA3), Color(0xFFA79BEA)],
-  [Color(0xFFA33A5A), Color(0xFFF08BA8)],
-  [Color(0xFF2F5E9E), Color(0xFF7FB0F0)],
-  [Color(0xFF7A6A1E), Color(0xFFE0C76A)],
+  [Color(0xFF4A6657), Color(0xFF7E9A8B)],
+  [Color(0xFF9A5A3C), Color(0xFFC98E6B)],
+  [Color(0xFF5E5A8A), Color(0xFF8F8BB8)],
+  [Color(0xFF8A4E62), Color(0xFFB98597)],
+  [Color(0xFF4F6C8C), Color(0xFF86A0BE)],
+  [Color(0xFF7A6A3A), Color(0xFFAE9D6A)],
 ];
 
 List<Color> personColors(Person p) => _palettes[p.id.codeUnits.fold(0, (a, b) => a + b) % _palettes.length];
@@ -194,6 +274,7 @@ Future<bool> confirmAction(
   required String title,
   required String message,
   String action = 'Borrar',
+  String cancel = 'Cancelar',
 }) async {
   final ok = await showDialog<bool>(
     context: context,
@@ -201,7 +282,7 @@ Future<bool> confirmAction(
       title: Text(title),
       content: Text(message),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(cancel)),
         FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(action)),
       ],
     ),

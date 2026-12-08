@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../common.dart';
+import '../memory_date.dart';
 
 /// Publicar rápido, organizar después: solo las fotos son necesarias.
 /// La fecha sale de la propia foto; texto y personas son opcionales.
@@ -20,7 +21,11 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
   final List<MediaFile> _media = [];
   final Set<String> _tagged = {};
   DateTime _memoryDate = DateTime.now();
+  DatePrecision _precision = DatePrecision.day;
   bool _dateChosen = false;
+
+  /// La fecha sale de la foto (EXIF) mientras no se cambie a mano.
+  bool get _fromPhoto => !_dateChosen && _media.any((m) => m.capturedAt != null);
   bool _busy = false;
 
   bool get _canPublish => !_busy && (_media.isNotEmpty || _body.text.trim().isNotEmpty);
@@ -61,6 +66,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
           session,
           body: _body.text.trim(),
           memoryDate: _memoryDate,
+          datePrecision: _precision.stored,
           media: _media,
           taggedPersonIds: _tagged,
         );
@@ -121,17 +127,25 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 8),
+          // Por defecto, la fecha de la foto; «Hoy» solo si no la trae.
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.event_outlined),
-            title: const Text('Fecha del recuerdo'),
-            subtitle: Text(fmtDay(_memoryDate)),
+            title: const Text('¿Cuándo fue?'),
+            subtitle: Text(switch (_precision) {
+              DatePrecision.unknown => 'No se sabe: irá a «Sin fecha»',
+              DatePrecision.day when !_dateChosen && !_fromPhoto && DateUtils.isSameDay(_memoryDate, DateTime.now()) =>
+                'Hoy',
+              DatePrecision.day when _fromPhoto => '${fmtDay(_memoryDate)} (fecha de la foto)',
+              _ => fmtMemory(_memoryDate, _precision.stored),
+            }),
             trailing: const Text('Cambiar'),
             onTap: () async {
-              final d = await pickDate(context, _memoryDate, help: '¿Cuándo pasó?');
-              if (d == null) return;
+              final picked = await pickMemoryDate(context, initial: _memoryDate, precision: _precision);
+              if (picked == null) return;
               setState(() {
-                _memoryDate = d;
+                _memoryDate = picked.$1;
+                _precision = picked.$2;
                 _dateChosen = true;
               });
             },

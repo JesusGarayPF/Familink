@@ -77,7 +77,8 @@ Future<void> showReactors(BuildContext context, WidgetRef ref, String postId) as
 }
 
 /// Botón de reacción: tocar da (o quita) la principal; mantener pulsado
-/// abre las de la familia.
+/// abre las de la familia. Icono arriba y texto debajo, como los demás
+/// botones de la publicación.
 class ReactionButton extends ConsumerWidget {
   const ReactionButton(this.view, {super.key});
   final PostView view;
@@ -87,34 +88,72 @@ class ReactionButton extends ConsumerWidget {
     final session = ref.watch(sessionProvider).requireValue!;
     final mine = view.myReaction;
     final main = mainReaction(ref);
-    return Tooltip(
-      message: 'Mantén pulsado para elegir reacción',
-      child: InkWell(
-        borderRadius: BorderRadius.circular(24),
-        onTap: () => ref.read(repoProvider).react(view.post.id, session.membership.id, mine ?? main),
-        onLongPress: () => pickReaction(context, ref, view),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
-                transitionBuilder: (c, a) =>
-                    ScaleTransition(scale: CurvedAnimation(parent: a, curve: Curves.elasticOut), child: c),
-                child: mine == null
-                    ? Icon(Icons.add_reaction_outlined, key: const ValueKey('none'), color: Theme.of(context).colorScheme.primary)
-                    : Text(mine, key: ValueKey(mine), style: const TextStyle(fontSize: 22)),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                mine == null ? 'Reaccionar' : 'Tu reacción',
-                style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
-              ),
-            ],
-          ),
+    return PostAction(
+      tooltip: 'Mantén pulsado para elegir reacción',
+      label: mine == null ? 'Reaccionar' : 'Tu reacción',
+      selected: mine != null,
+      icon: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 300),
+        transitionBuilder: (c, a) =>
+            ScaleTransition(scale: CurvedAnimation(parent: a, curve: Curves.elasticOut), child: c),
+        child: mine == null
+            ? const Icon(Icons.add_reaction_outlined, key: ValueKey('none'))
+            : Text(mine, key: ValueKey(mine), style: const TextStyle(fontSize: 24, height: 1.1)),
+      ),
+      onTap: () => ref.read(repoProvider).react(view.post.id, session.membership.id, mine ?? main),
+      onLongPress: () => pickReaction(context, ref, view),
+    );
+  }
+}
+
+/// Un botón de la fila de acciones de una publicación: icono grande con su
+/// nombre debajo, para que se entienda sin adivinar.
+class PostAction extends StatelessWidget {
+  const PostAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.onLongPress,
+    this.tooltip,
+    this.selected = false,
+  });
+  final Widget icon;
+  final String label;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final String? tooltip;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = selected ? scheme.primary : scheme.onSurfaceVariant;
+    final button = InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconTheme.merge(data: IconThemeData(color: color, size: 26), child: SizedBox(height: 28, child: Center(child: icon))),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 14, color: color, fontWeight: selected ? FontWeight.w700 : FontWeight.w500),
+            ),
+          ],
         ),
       ),
+    );
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: tooltip == null ? button : Tooltip(message: tooltip!, child: button),
     );
   }
 }

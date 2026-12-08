@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../common.dart';
+import '../memory_date.dart';
 
 /// Visor a pantalla completa del original, con sus tres fechas.
 class PhotoViewer extends ConsumerStatefulWidget {
@@ -25,10 +27,12 @@ class _PhotoViewerState extends ConsumerState<PhotoViewer> {
 
   Future<void> _changeDate() async {
     final m = _items[_index];
-    final d = await pickDate(context, m.memoryDate, help: 'Fecha del recuerdo');
-    if (d == null) return;
-    await ref.read(repoProvider).setMediaMemoryDate(m.id, d);
-    setState(() => _items[_index] = m.copyWith(memoryDate: d));
+    final picked = await pickMemoryDate(context,
+        initial: m.memoryDate, precision: DatePrecision.of(m.datePrecision));
+    if (picked == null) return;
+    final (d, precision) = picked;
+    await ref.read(repoProvider).setMediaMemoryDate(m.id, d, precision: precision.stored);
+    setState(() => _items[_index] = m.copyWith(memoryDate: d, datePrecision: Value(precision.stored)));
   }
 
   @override
@@ -65,7 +69,14 @@ class _PhotoViewerState extends ConsumerState<PhotoViewer> {
                 children: [
                   Row(
                     children: [
-                      Expanded(child: Text('Recuerdo del ${fmtDay(m.memoryDate)}', style: white)),
+                      Expanded(
+                        child: Text(
+                          m.datePrecision == 'unknown'
+                              ? 'Recuerdo sin fecha'
+                              : 'Recuerdo de ${fmtMemory(m.memoryDate, m.datePrecision)}',
+                          style: white,
+                        ),
+                      ),
                       TextButton(
                         onPressed: _changeDate,
                         style: TextButton.styleFrom(foregroundColor: Colors.white),

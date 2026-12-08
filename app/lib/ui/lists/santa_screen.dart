@@ -13,11 +13,12 @@ import 'list_screen.dart';
 const santaGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFFB3261E), Color(0xFF1E6B3A)],
+  colors: [Color(0xFF9E3A32), Color(0xFF3F6B4E)],
 );
 
-/// Crear un amigo invisible nuevo.
-Future<void> createSanta(BuildContext context, WidgetRef ref) async {
+/// Crear un amigo invisible nuevo; con [event], dentro de ese plan y con su
+/// fecha como día del intercambio.
+Future<void> createSanta(BuildContext context, WidgetRef ref, {FamilyEvent? event}) async {
   final title = TextEditingController(text: 'Amigo invisible ${DateTime.now().year}');
   final budget = TextEditingController();
   final ok = await showDialog<bool>(
@@ -44,7 +45,10 @@ Future<void> createSanta(BuildContext context, WidgetRef ref) async {
   if (ok != true || title.text.trim().isEmpty) return;
   final s = ref.read(sessionProvider).requireValue!;
   final id = await ref.read(repoProvider).createSanta(s,
-      title: title.text.trim(), budget: budget.text.trim().isEmpty ? null : budget.text.trim());
+      title: title.text.trim(),
+      budget: budget.text.trim().isEmpty ? null : budget.text.trim(),
+      exchangeDate: event?.startsAt,
+      eventId: event?.id);
   // Por defecto participan todos los que están vivos.
   for (final pv in ref.read(personsProvider).value ?? const <PersonView>[]) {
     if (!pv.person.deceased) await ref.read(repoProvider).setSantaParticipant(id, pv.person.id, true);
@@ -54,16 +58,17 @@ Future<void> createSanta(BuildContext context, WidgetRef ref) async {
   }
 }
 
-/// Tarjeta para la pestaña Listas.
+/// Tarjeta de un amigo invisible (en su plan y en la pantalla de Listas).
 class SantaCard extends StatelessWidget {
-  const SantaCard(this.view, {super.key});
+  const SantaCard(this.view, {super.key, this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 5)});
   final SantaView view;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
     final d = view.draw;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      padding: padding,
       child: Material(
         borderRadius: BorderRadius.circular(20),
         clipBehavior: Clip.antiAlias,

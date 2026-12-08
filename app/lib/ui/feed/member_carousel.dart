@@ -169,7 +169,7 @@ class _MemberTileState extends State<_MemberTile> {
                     count == 0 ? 'Aún nada' : (count == 1 ? '1 publicación' : '$count publicaciones'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+                    style: const TextStyle(color: Color(0xF2FFFFFF), fontSize: 15),
                   ),
                 ],
               ),
