@@ -8,6 +8,14 @@ Para empezar: abre el **Lanzador Familink**, marca «Recompilar» y pulsa
 «Las dos a la vez». Para tu móvil real hace falta un APK nuevo (te lo genero
 cuando quieras): los recordatorios y el chat instantáneo cambian también allí.
 
+## Versión 0.2.4: arreglo de la unión desde fuera de casa (9 de diciembre, noche)
+
+Arreglo urgente. Al guardar las direcciones de una invitación, la app añadía «:47800» también a la del relevo, que así no funcionaba: quien se unía desde fuera de tu casa (tu hermana) se quedaba en «Conectando con el PC de la familia…» para siempre. 🤖
+
+- [ ] Tu hermana instala la 0.2.4 encima (PC: el instalador; móvil: el APK), sin cancelar la unión: al abrirla, entra sola en menos de un minuto.
+- [ ] Si un intento falla, la pantalla de espera dice por qué («El último intento falló: …») aunque se esté reintentando.
+- [ ] Las direcciones de máquinas virtuales del PC (VirtualBox, Hyper-V…) ya no se reparten en las invitaciones.
+
 ## Versión 0.2.3: chat con reacciones y notas de voz, y la app se actualiza sola (9 de diciembre, tarde)
 
 Cambia la base de datos (versión 13). Instálala en el PC y en los móviles; sube «Familink 0.2.3» a GitHub con los dos archivos. 🤖 La prueba de sincronización real cubre lo marcado.

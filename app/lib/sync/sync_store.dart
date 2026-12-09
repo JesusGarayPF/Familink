@@ -420,7 +420,17 @@ class SyncStore {
 
   Future<List<String>> manualPeers() async {
     final rows = await db.customSelect('SELECT url FROM sync_peers').get();
-    return [for (final r in rows) r.read<String>('url')];
+    final out = <String>[];
+    for (final r in rows) {
+      final url = r.read<String>('url');
+      final fixed = repairUrl(url);
+      if (fixed != url) {
+        await db.customStatement('DELETE FROM sync_peers WHERE url = ?', [url]);
+        await db.customStatement('INSERT OR IGNORE INTO sync_peers (url) VALUES (?)', [fixed]);
+      }
+      if (!out.contains(fixed)) out.add(fixed);
+    }
+    return out;
   }
 
   Future<void> addPeer(String url) =>
@@ -451,9 +461,24 @@ class SyncStore {
 String normalizeUrl(String url) {
   var u = url.trim();
   if (!u.startsWith('http://') && !u.startsWith('https://')) u = 'http://$u';
-  if (u.endsWith('/')) u = u.substring(0, u.length - 1);
-  if (!RegExp(r':\d+$').hasMatch(Uri.parse(u).authority)) u = '$u:$nodePort';
+  while (u.endsWith('/')) {
+    u = u.substring(0, u.length - 1);
+  }
+  final uri = Uri.parse(u);
+  // El puerto de los nodos solo se añade a una dirección de casa escrita a
+  // mano («192.168.1.20»). Antes se añadía también a la del relevo
+  // («…/n/<id>:47800»), que así no funcionaba: quien se unía desde fuera de
+  // casa se quedaba esperando para siempre.
+  if (uri.scheme == 'http' && (uri.path.isEmpty || uri.path == '/') && !RegExp(r':\d+$').hasMatch(uri.authority)) {
+    u = '$u:$nodePort';
+  }
   return u;
+}
+
+/// Arregla las direcciones guardadas por versiones con el error de arriba.
+String repairUrl(String url) {
+  final m = RegExp(r'^(https?://.+/n/[0-9a-f]{32}):\d+$').firstMatch(url);
+  return m == null ? url : m.group(1)!;
 }
 
 /// Puerto en el que escuchan los nodos familiares.

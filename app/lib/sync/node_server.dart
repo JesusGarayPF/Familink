@@ -96,6 +96,9 @@ class NodeServer {
   static Future<List<String>> localUrls() async {
     final out = <String>[];
     for (final ni in await NetworkInterface.list(type: InternetAddressType.IPv4)) {
+      // Las redes de máquinas virtuales (VirtualBox, Hyper-V, WSL…) no
+      // llevan a ningún sitio: solo harían perder tiempo a los móviles.
+      if (RegExp('virtualbox|vmware|vethernet|hyper-v|wsl|docker', caseSensitive: false).hasMatch(ni.name)) continue;
       for (final a in ni.addresses) {
         if (!a.isLoopback && !a.isLinkLocal) out.add('http://${a.address}:$nodePort');
       }

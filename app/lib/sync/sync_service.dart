@@ -297,8 +297,14 @@ class SyncService {
     var reachable = 0;
     final groups = await peerGroups();
     final list = [for (final g in groups) ...g];
+    // Mientras se reintenta, se conserva el último error para poder enseñarlo.
     status.value = SyncStatus(
-        running: true, lastOk: status.value.lastOk, reachable: status.value.reachable, peers: list.length);
+        running: true,
+        lastOk: status.value.lastOk,
+        lastError: status.value.lastError,
+        reachable: status.value.reachable,
+        peers: list.length,
+        checked: status.value.checked);
     try {
       final fam = await _family();
       if (fam != null) {
@@ -318,7 +324,9 @@ class SyncService {
             try {
               final home = relayBaseOf(url) == null;
               _step(home ? 'Conectando con el PC de la familia…' : 'Conectando por internet con el PC de la familia…');
-              if (home && url != group.last) {
+              // Una dirección de casa se prueba antes (3 s como mucho): desde
+              // fuera de casa no responde y no hay que esperar 30 s por ella.
+              if (home) {
                 probedHome = true;
                 if (!await _answers(url)) throw Exception('No se puede conectar');
               }
@@ -573,7 +581,7 @@ class SyncService {
     for (final group in await peerGroups()) {
       for (final url in _order(group)) {
         try {
-          if (relayBaseOf(url) == null && url != group.last && !await _answers(url)) continue;
+          if (relayBaseOf(url) == null && !await _answers(url)) continue;
           if (await _download(url, fam.familyId, fam.cipher, kind, name)) return true;
           break;
         } catch (_) {}

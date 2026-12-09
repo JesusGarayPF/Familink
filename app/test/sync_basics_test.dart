@@ -49,5 +49,12 @@ void main() {
   test('las direcciones de servidor se completan', () {
     expect(normalizeUrl('192.168.1.20'), 'http://192.168.1.20:47800');
     expect(normalizeUrl('http://pc.local:9000/'), 'http://pc.local:9000');
+    // La del relevo se queda como está (antes se le añadía «:47800» y no
+    // funcionaba); las guardadas así se arreglan al leerlas.
+    const relay = 'https://familia-relevo.example.dev/n/b23ee593f55cc31631c5fbf382a1d6ac';
+    expect(normalizeUrl(relay), relay);
+    expect(normalizeUrl('$relay/'), relay);
+    expect(repairUrl('$relay:47800'), relay);
+    expect(repairUrl('http://192.168.1.30:47800'), 'http://192.168.1.30:47800');
   });
 }

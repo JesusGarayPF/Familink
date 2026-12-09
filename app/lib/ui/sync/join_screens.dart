@@ -250,6 +250,13 @@ class JoinWaitingScreen extends ConsumerWidget {
               valueListenable: sync.status,
               builder: (_, s, _) {
                 final (text, problem) = switch (s) {
+                  // Si el intento anterior falló, se dice por qué aunque ya
+                  // se esté reintentando (antes solo se veía «Conectando…»).
+                  SyncStatus(running: true, :final step, lastError: final e?) when !(step ?? '').startsWith('Recibiendo') => (
+                      '${step ?? 'Conectando con la familia…'}\n\nEl último intento falló: $e. '
+                          'Comprueba que el PC de la familia está encendido con Familink abierto.',
+                      true
+                    ),
                   SyncStatus(running: true, :final step) => (step ?? 'Conectando con la familia…', false),
                   SyncStatus(checked: false) => ('Conectando con la familia…', false),
                   SyncStatus(peers: 0) when !isNode => (
