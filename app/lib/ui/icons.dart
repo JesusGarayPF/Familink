@@ -4,6 +4,7 @@
 import 'package:flutter/widgets.dart';
 
 abstract final class PhosphorIconsBold {
+  static const arrowClockwise = IconData(0xe036, fontFamily: 'PhosphorBold');
   static const dotsThreeVertical = IconData(0xe208, fontFamily: 'PhosphorBold');
   static const plus = IconData(0xe3d4, fontFamily: 'PhosphorBold');
 }
@@ -26,6 +27,7 @@ abstract final class PhosphorIconsRegular {
   static const chatCircleDots = IconData(0xe16c, fontFamily: 'PhosphorRegular');
   static const check = IconData(0xe182, fontFamily: 'PhosphorRegular');
   static const house = IconData(0xe2c2, fontFamily: 'PhosphorRegular');
+  static const mapPin = IconData(0xe316, fontFamily: 'PhosphorRegular');
   static const plus = IconData(0xe3d4, fontFamily: 'PhosphorRegular');
   static const shareFat = IconData(0xed52, fontFamily: 'PhosphorRegular');
   static const smiley = IconData(0xe436, fontFamily: 'PhosphorRegular');

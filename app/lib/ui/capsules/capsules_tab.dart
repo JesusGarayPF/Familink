@@ -10,7 +10,7 @@ import 'capsule_viewer.dart';
 const capsuleGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFF4E4A7A), Color(0xFF7E6688), Color(0xFFB08A66)],
+  colors: [Color(0xFF34312D), Color(0xFF5E5447), Color(0xFF9A7B58)],
 );
 
 /// «Se abre en 2 años y 3 meses».

@@ -60,6 +60,20 @@ class _StoryViewerState extends ConsumerState<StoryViewer> {
     return out;
   }
 
+  @override
+  void initState() {
+    super.initState();
+    _markSeen(_initial);
+  }
+
+  /// La historia de esa persona pasa a «vista» (anillo gris, no ámbar).
+  void _markSeen(int i) {
+    if (i < 0 || i >= _slides.length) return;
+    final owner = _slides[i].owner.id;
+    final latest = widget.reels.where((r) => r.member.person.id == owner).firstOrNull?.latest;
+    if (latest != null) ref.read(repoProvider).markStorySeen(owner, latest);
+  }
+
   void _go(int delta) {
     final next = _index + delta;
     if (next < 0) return;
@@ -99,7 +113,10 @@ class _StoryViewerState extends ConsumerState<StoryViewer> {
                 PageView.builder(
                   controller: _pages,
                   itemCount: _slides.length,
-                  onPageChanged: (i) => setState(() => _index = i),
+                  onPageChanged: (i) {
+                    setState(() => _index = i);
+                    _markSeen(i);
+                  },
                   itemBuilder: (_, i) => _SlideView(_slides[i]),
                 ),
                 // Zonas de toque: izquierda = anterior, derecha = siguiente.
@@ -365,7 +382,7 @@ class _RoundButton extends StatelessWidget {
                 duration: const Duration(milliseconds: 250),
                 transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
                 child: emoji != null
-                    ? Text(emoji!, key: ValueKey(emoji), style: const TextStyle(fontSize: 24))
+                    ? ReactionGlyph(emoji!, key: ValueKey(emoji))
                     : Icon(icon, key: ValueKey(icon), color: color, size: 26),
               ),
               const SizedBox(width: 8),

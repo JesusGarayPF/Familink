@@ -3,6 +3,2014 @@
 part of 'database.dart';
 
 // ignore_for_file: type=lint
+class $PersonLocationsTable extends PersonLocations
+    with TableInfo<$PersonLocationsTable, PersonLocation> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PersonLocationsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _personIdMeta = const VerificationMeta(
+    'personId',
+  );
+  @override
+  late final GeneratedColumn<String> personId = GeneratedColumn<String>(
+    'person_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _latitudeMeta = const VerificationMeta(
+    'latitude',
+  );
+  @override
+  late final GeneratedColumn<double> latitude = GeneratedColumn<double>(
+    'latitude',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _longitudeMeta = const VerificationMeta(
+    'longitude',
+  );
+  @override
+  late final GeneratedColumn<double> longitude = GeneratedColumn<double>(
+    'longitude',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _accuracyMeta = const VerificationMeta(
+    'accuracy',
+  );
+  @override
+  late final GeneratedColumn<double> accuracy = GeneratedColumn<double>(
+    'accuracy',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    personId,
+    latitude,
+    longitude,
+    accuracy,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'person_locations';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PersonLocation> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('person_id')) {
+      context.handle(
+        _personIdMeta,
+        personId.isAcceptableOrUnknown(data['person_id']!, _personIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_personIdMeta);
+    }
+    if (data.containsKey('latitude')) {
+      context.handle(
+        _latitudeMeta,
+        latitude.isAcceptableOrUnknown(data['latitude']!, _latitudeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_latitudeMeta);
+    }
+    if (data.containsKey('longitude')) {
+      context.handle(
+        _longitudeMeta,
+        longitude.isAcceptableOrUnknown(data['longitude']!, _longitudeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_longitudeMeta);
+    }
+    if (data.containsKey('accuracy')) {
+      context.handle(
+        _accuracyMeta,
+        accuracy.isAcceptableOrUnknown(data['accuracy']!, _accuracyMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {personId};
+  @override
+  PersonLocation map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PersonLocation(
+      personId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}person_id'],
+      )!,
+      latitude: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}latitude'],
+      )!,
+      longitude: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}longitude'],
+      )!,
+      accuracy: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}accuracy'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PersonLocationsTable createAlias(String alias) {
+    return $PersonLocationsTable(attachedDatabase, alias);
+  }
+}
+
+class PersonLocation extends DataClass implements Insertable<PersonLocation> {
+  final String personId;
+  final double latitude;
+  final double longitude;
+  final double? accuracy;
+  final DateTime updatedAt;
+  const PersonLocation({
+    required this.personId,
+    required this.latitude,
+    required this.longitude,
+    this.accuracy,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['person_id'] = Variable<String>(personId);
+    map['latitude'] = Variable<double>(latitude);
+    map['longitude'] = Variable<double>(longitude);
+    if (!nullToAbsent || accuracy != null) {
+      map['accuracy'] = Variable<double>(accuracy);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  PersonLocationsCompanion toCompanion(bool nullToAbsent) {
+    return PersonLocationsCompanion(
+      personId: Value(personId),
+      latitude: Value(latitude),
+      longitude: Value(longitude),
+      accuracy: accuracy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accuracy),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory PersonLocation.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PersonLocation(
+      personId: serializer.fromJson<String>(json['personId']),
+      latitude: serializer.fromJson<double>(json['latitude']),
+      longitude: serializer.fromJson<double>(json['longitude']),
+      accuracy: serializer.fromJson<double?>(json['accuracy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'personId': serializer.toJson<String>(personId),
+      'latitude': serializer.toJson<double>(latitude),
+      'longitude': serializer.toJson<double>(longitude),
+      'accuracy': serializer.toJson<double?>(accuracy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  PersonLocation copyWith({
+    String? personId,
+    double? latitude,
+    double? longitude,
+    Value<double?> accuracy = const Value.absent(),
+    DateTime? updatedAt,
+  }) => PersonLocation(
+    personId: personId ?? this.personId,
+    latitude: latitude ?? this.latitude,
+    longitude: longitude ?? this.longitude,
+    accuracy: accuracy.present ? accuracy.value : this.accuracy,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  PersonLocation copyWithCompanion(PersonLocationsCompanion data) {
+    return PersonLocation(
+      personId: data.personId.present ? data.personId.value : this.personId,
+      latitude: data.latitude.present ? data.latitude.value : this.latitude,
+      longitude: data.longitude.present ? data.longitude.value : this.longitude,
+      accuracy: data.accuracy.present ? data.accuracy.value : this.accuracy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PersonLocation(')
+          ..write('personId: $personId, ')
+          ..write('latitude: $latitude, ')
+          ..write('longitude: $longitude, ')
+          ..write('accuracy: $accuracy, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(personId, latitude, longitude, accuracy, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PersonLocation &&
+          other.personId == this.personId &&
+          other.latitude == this.latitude &&
+          other.longitude == this.longitude &&
+          other.accuracy == this.accuracy &&
+          other.updatedAt == this.updatedAt);
+}
+
+class PersonLocationsCompanion extends UpdateCompanion<PersonLocation> {
+  final Value<String> personId;
+  final Value<double> latitude;
+  final Value<double> longitude;
+  final Value<double?> accuracy;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const PersonLocationsCompanion({
+    this.personId = const Value.absent(),
+    this.latitude = const Value.absent(),
+    this.longitude = const Value.absent(),
+    this.accuracy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PersonLocationsCompanion.insert({
+    required String personId,
+    required double latitude,
+    required double longitude,
+    this.accuracy = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : personId = Value(personId),
+       latitude = Value(latitude),
+       longitude = Value(longitude),
+       updatedAt = Value(updatedAt);
+  static Insertable<PersonLocation> custom({
+    Expression<String>? personId,
+    Expression<double>? latitude,
+    Expression<double>? longitude,
+    Expression<double>? accuracy,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (personId != null) 'person_id': personId,
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
+      if (accuracy != null) 'accuracy': accuracy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PersonLocationsCompanion copyWith({
+    Value<String>? personId,
+    Value<double>? latitude,
+    Value<double>? longitude,
+    Value<double?>? accuracy,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return PersonLocationsCompanion(
+      personId: personId ?? this.personId,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      accuracy: accuracy ?? this.accuracy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (personId.present) {
+      map['person_id'] = Variable<String>(personId.value);
+    }
+    if (latitude.present) {
+      map['latitude'] = Variable<double>(latitude.value);
+    }
+    if (longitude.present) {
+      map['longitude'] = Variable<double>(longitude.value);
+    }
+    if (accuracy.present) {
+      map['accuracy'] = Variable<double>(accuracy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PersonLocationsCompanion(')
+          ..write('personId: $personId, ')
+          ..write('latitude: $latitude, ')
+          ..write('longitude: $longitude, ')
+          ..write('accuracy: $accuracy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CommentReactionsTable extends CommentReactions
+    with TableInfo<$CommentReactionsTable, CommentReaction> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CommentReactionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _commentIdMeta = const VerificationMeta(
+    'commentId',
+  );
+  @override
+  late final GeneratedColumn<String> commentId = GeneratedColumn<String>(
+    'comment_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _membershipIdMeta = const VerificationMeta(
+    'membershipId',
+  );
+  @override
+  late final GeneratedColumn<String> membershipId = GeneratedColumn<String>(
+    'membership_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    commentId,
+    membershipId,
+    kind,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'comment_reactions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CommentReaction> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('comment_id')) {
+      context.handle(
+        _commentIdMeta,
+        commentId.isAcceptableOrUnknown(data['comment_id']!, _commentIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_commentIdMeta);
+    }
+    if (data.containsKey('membership_id')) {
+      context.handle(
+        _membershipIdMeta,
+        membershipId.isAcceptableOrUnknown(
+          data['membership_id']!,
+          _membershipIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_membershipIdMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {commentId, membershipId};
+  @override
+  CommentReaction map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CommentReaction(
+      commentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}comment_id'],
+      )!,
+      membershipId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}membership_id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $CommentReactionsTable createAlias(String alias) {
+    return $CommentReactionsTable(attachedDatabase, alias);
+  }
+}
+
+class CommentReaction extends DataClass implements Insertable<CommentReaction> {
+  final String commentId;
+  final String membershipId;
+  final String kind;
+  final DateTime createdAt;
+  const CommentReaction({
+    required this.commentId,
+    required this.membershipId,
+    required this.kind,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['comment_id'] = Variable<String>(commentId);
+    map['membership_id'] = Variable<String>(membershipId);
+    map['kind'] = Variable<String>(kind);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  CommentReactionsCompanion toCompanion(bool nullToAbsent) {
+    return CommentReactionsCompanion(
+      commentId: Value(commentId),
+      membershipId: Value(membershipId),
+      kind: Value(kind),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory CommentReaction.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CommentReaction(
+      commentId: serializer.fromJson<String>(json['commentId']),
+      membershipId: serializer.fromJson<String>(json['membershipId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'commentId': serializer.toJson<String>(commentId),
+      'membershipId': serializer.toJson<String>(membershipId),
+      'kind': serializer.toJson<String>(kind),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  CommentReaction copyWith({
+    String? commentId,
+    String? membershipId,
+    String? kind,
+    DateTime? createdAt,
+  }) => CommentReaction(
+    commentId: commentId ?? this.commentId,
+    membershipId: membershipId ?? this.membershipId,
+    kind: kind ?? this.kind,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  CommentReaction copyWithCompanion(CommentReactionsCompanion data) {
+    return CommentReaction(
+      commentId: data.commentId.present ? data.commentId.value : this.commentId,
+      membershipId: data.membershipId.present
+          ? data.membershipId.value
+          : this.membershipId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CommentReaction(')
+          ..write('commentId: $commentId, ')
+          ..write('membershipId: $membershipId, ')
+          ..write('kind: $kind, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(commentId, membershipId, kind, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CommentReaction &&
+          other.commentId == this.commentId &&
+          other.membershipId == this.membershipId &&
+          other.kind == this.kind &&
+          other.createdAt == this.createdAt);
+}
+
+class CommentReactionsCompanion extends UpdateCompanion<CommentReaction> {
+  final Value<String> commentId;
+  final Value<String> membershipId;
+  final Value<String> kind;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const CommentReactionsCompanion({
+    this.commentId = const Value.absent(),
+    this.membershipId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CommentReactionsCompanion.insert({
+    required String commentId,
+    required String membershipId,
+    required String kind,
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : commentId = Value(commentId),
+       membershipId = Value(membershipId),
+       kind = Value(kind),
+       createdAt = Value(createdAt);
+  static Insertable<CommentReaction> custom({
+    Expression<String>? commentId,
+    Expression<String>? membershipId,
+    Expression<String>? kind,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (commentId != null) 'comment_id': commentId,
+      if (membershipId != null) 'membership_id': membershipId,
+      if (kind != null) 'kind': kind,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CommentReactionsCompanion copyWith({
+    Value<String>? commentId,
+    Value<String>? membershipId,
+    Value<String>? kind,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return CommentReactionsCompanion(
+      commentId: commentId ?? this.commentId,
+      membershipId: membershipId ?? this.membershipId,
+      kind: kind ?? this.kind,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (commentId.present) {
+      map['comment_id'] = Variable<String>(commentId.value);
+    }
+    if (membershipId.present) {
+      map['membership_id'] = Variable<String>(membershipId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CommentReactionsCompanion(')
+          ..write('commentId: $commentId, ')
+          ..write('membershipId: $membershipId, ')
+          ..write('kind: $kind, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $StickersTable extends Stickers with TableInfo<$StickersTable, Sticker> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $StickersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _familyIdMeta = const VerificationMeta(
+    'familyId',
+  );
+  @override
+  late final GeneratedColumn<String> familyId = GeneratedColumn<String>(
+    'family_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _photoPathMeta = const VerificationMeta(
+    'photoPath',
+  );
+  @override
+  late final GeneratedColumn<String> photoPath = GeneratedColumn<String>(
+    'photo_path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMembershipIdMeta =
+      const VerificationMeta('createdByMembershipId');
+  @override
+  late final GeneratedColumn<String> createdByMembershipId =
+      GeneratedColumn<String>(
+        'created_by_membership_id',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    familyId,
+    name,
+    photoPath,
+    createdByMembershipId,
+    createdAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'stickers';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Sticker> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('family_id')) {
+      context.handle(
+        _familyIdMeta,
+        familyId.isAcceptableOrUnknown(data['family_id']!, _familyIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_familyIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('photo_path')) {
+      context.handle(
+        _photoPathMeta,
+        photoPath.isAcceptableOrUnknown(data['photo_path']!, _photoPathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_photoPathMeta);
+    }
+    if (data.containsKey('created_by_membership_id')) {
+      context.handle(
+        _createdByMembershipIdMeta,
+        createdByMembershipId.isAcceptableOrUnknown(
+          data['created_by_membership_id']!,
+          _createdByMembershipIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMembershipIdMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Sticker map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Sticker(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      familyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}family_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      photoPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}photo_path'],
+      )!,
+      createdByMembershipId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by_membership_id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $StickersTable createAlias(String alias) {
+    return $StickersTable(attachedDatabase, alias);
+  }
+}
+
+class Sticker extends DataClass implements Insertable<Sticker> {
+  final String id;
+  final String familyId;
+  final String name;
+  final String photoPath;
+  final String createdByMembershipId;
+  final DateTime createdAt;
+  final DateTime? deletedAt;
+  const Sticker({
+    required this.id,
+    required this.familyId,
+    required this.name,
+    required this.photoPath,
+    required this.createdByMembershipId,
+    required this.createdAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['family_id'] = Variable<String>(familyId);
+    map['name'] = Variable<String>(name);
+    map['photo_path'] = Variable<String>(photoPath);
+    map['created_by_membership_id'] = Variable<String>(createdByMembershipId);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  StickersCompanion toCompanion(bool nullToAbsent) {
+    return StickersCompanion(
+      id: Value(id),
+      familyId: Value(familyId),
+      name: Value(name),
+      photoPath: Value(photoPath),
+      createdByMembershipId: Value(createdByMembershipId),
+      createdAt: Value(createdAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory Sticker.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Sticker(
+      id: serializer.fromJson<String>(json['id']),
+      familyId: serializer.fromJson<String>(json['familyId']),
+      name: serializer.fromJson<String>(json['name']),
+      photoPath: serializer.fromJson<String>(json['photoPath']),
+      createdByMembershipId: serializer.fromJson<String>(
+        json['createdByMembershipId'],
+      ),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'familyId': serializer.toJson<String>(familyId),
+      'name': serializer.toJson<String>(name),
+      'photoPath': serializer.toJson<String>(photoPath),
+      'createdByMembershipId': serializer.toJson<String>(createdByMembershipId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  Sticker copyWith({
+    String? id,
+    String? familyId,
+    String? name,
+    String? photoPath,
+    String? createdByMembershipId,
+    DateTime? createdAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => Sticker(
+    id: id ?? this.id,
+    familyId: familyId ?? this.familyId,
+    name: name ?? this.name,
+    photoPath: photoPath ?? this.photoPath,
+    createdByMembershipId: createdByMembershipId ?? this.createdByMembershipId,
+    createdAt: createdAt ?? this.createdAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  Sticker copyWithCompanion(StickersCompanion data) {
+    return Sticker(
+      id: data.id.present ? data.id.value : this.id,
+      familyId: data.familyId.present ? data.familyId.value : this.familyId,
+      name: data.name.present ? data.name.value : this.name,
+      photoPath: data.photoPath.present ? data.photoPath.value : this.photoPath,
+      createdByMembershipId: data.createdByMembershipId.present
+          ? data.createdByMembershipId.value
+          : this.createdByMembershipId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Sticker(')
+          ..write('id: $id, ')
+          ..write('familyId: $familyId, ')
+          ..write('name: $name, ')
+          ..write('photoPath: $photoPath, ')
+          ..write('createdByMembershipId: $createdByMembershipId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    familyId,
+    name,
+    photoPath,
+    createdByMembershipId,
+    createdAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Sticker &&
+          other.id == this.id &&
+          other.familyId == this.familyId &&
+          other.name == this.name &&
+          other.photoPath == this.photoPath &&
+          other.createdByMembershipId == this.createdByMembershipId &&
+          other.createdAt == this.createdAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class StickersCompanion extends UpdateCompanion<Sticker> {
+  final Value<String> id;
+  final Value<String> familyId;
+  final Value<String> name;
+  final Value<String> photoPath;
+  final Value<String> createdByMembershipId;
+  final Value<DateTime> createdAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const StickersCompanion({
+    this.id = const Value.absent(),
+    this.familyId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.photoPath = const Value.absent(),
+    this.createdByMembershipId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  StickersCompanion.insert({
+    required String id,
+    required String familyId,
+    required String name,
+    required String photoPath,
+    required String createdByMembershipId,
+    required DateTime createdAt,
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       familyId = Value(familyId),
+       name = Value(name),
+       photoPath = Value(photoPath),
+       createdByMembershipId = Value(createdByMembershipId),
+       createdAt = Value(createdAt);
+  static Insertable<Sticker> custom({
+    Expression<String>? id,
+    Expression<String>? familyId,
+    Expression<String>? name,
+    Expression<String>? photoPath,
+    Expression<String>? createdByMembershipId,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (familyId != null) 'family_id': familyId,
+      if (name != null) 'name': name,
+      if (photoPath != null) 'photo_path': photoPath,
+      if (createdByMembershipId != null)
+        'created_by_membership_id': createdByMembershipId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  StickersCompanion copyWith({
+    Value<String>? id,
+    Value<String>? familyId,
+    Value<String>? name,
+    Value<String>? photoPath,
+    Value<String>? createdByMembershipId,
+    Value<DateTime>? createdAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return StickersCompanion(
+      id: id ?? this.id,
+      familyId: familyId ?? this.familyId,
+      name: name ?? this.name,
+      photoPath: photoPath ?? this.photoPath,
+      createdByMembershipId:
+          createdByMembershipId ?? this.createdByMembershipId,
+      createdAt: createdAt ?? this.createdAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (familyId.present) {
+      map['family_id'] = Variable<String>(familyId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (photoPath.present) {
+      map['photo_path'] = Variable<String>(photoPath.value);
+    }
+    if (createdByMembershipId.present) {
+      map['created_by_membership_id'] = Variable<String>(
+        createdByMembershipId.value,
+      );
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StickersCompanion(')
+          ..write('id: $id, ')
+          ..write('familyId: $familyId, ')
+          ..write('name: $name, ')
+          ..write('photoPath: $photoPath, ')
+          ..write('createdByMembershipId: $createdByMembershipId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $WallSharesTable extends WallShares
+    with TableInfo<$WallSharesTable, WallShare> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WallSharesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _postIdMeta = const VerificationMeta('postId');
+  @override
+  late final GeneratedColumn<String> postId = GeneratedColumn<String>(
+    'post_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _personIdMeta = const VerificationMeta(
+    'personId',
+  );
+  @override
+  late final GeneratedColumn<String> personId = GeneratedColumn<String>(
+    'person_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [postId, personId, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'wall_shares';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WallShare> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('post_id')) {
+      context.handle(
+        _postIdMeta,
+        postId.isAcceptableOrUnknown(data['post_id']!, _postIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_postIdMeta);
+    }
+    if (data.containsKey('person_id')) {
+      context.handle(
+        _personIdMeta,
+        personId.isAcceptableOrUnknown(data['person_id']!, _personIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_personIdMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {postId, personId};
+  @override
+  WallShare map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WallShare(
+      postId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}post_id'],
+      )!,
+      personId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}person_id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $WallSharesTable createAlias(String alias) {
+    return $WallSharesTable(attachedDatabase, alias);
+  }
+}
+
+class WallShare extends DataClass implements Insertable<WallShare> {
+  final String postId;
+  final String personId;
+  final DateTime createdAt;
+  const WallShare({
+    required this.postId,
+    required this.personId,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['post_id'] = Variable<String>(postId);
+    map['person_id'] = Variable<String>(personId);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  WallSharesCompanion toCompanion(bool nullToAbsent) {
+    return WallSharesCompanion(
+      postId: Value(postId),
+      personId: Value(personId),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory WallShare.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WallShare(
+      postId: serializer.fromJson<String>(json['postId']),
+      personId: serializer.fromJson<String>(json['personId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'postId': serializer.toJson<String>(postId),
+      'personId': serializer.toJson<String>(personId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  WallShare copyWith({String? postId, String? personId, DateTime? createdAt}) =>
+      WallShare(
+        postId: postId ?? this.postId,
+        personId: personId ?? this.personId,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  WallShare copyWithCompanion(WallSharesCompanion data) {
+    return WallShare(
+      postId: data.postId.present ? data.postId.value : this.postId,
+      personId: data.personId.present ? data.personId.value : this.personId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WallShare(')
+          ..write('postId: $postId, ')
+          ..write('personId: $personId, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(postId, personId, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WallShare &&
+          other.postId == this.postId &&
+          other.personId == this.personId &&
+          other.createdAt == this.createdAt);
+}
+
+class WallSharesCompanion extends UpdateCompanion<WallShare> {
+  final Value<String> postId;
+  final Value<String> personId;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const WallSharesCompanion({
+    this.postId = const Value.absent(),
+    this.personId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WallSharesCompanion.insert({
+    required String postId,
+    required String personId,
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : postId = Value(postId),
+       personId = Value(personId),
+       createdAt = Value(createdAt);
+  static Insertable<WallShare> custom({
+    Expression<String>? postId,
+    Expression<String>? personId,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (postId != null) 'post_id': postId,
+      if (personId != null) 'person_id': personId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WallSharesCompanion copyWith({
+    Value<String>? postId,
+    Value<String>? personId,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return WallSharesCompanion(
+      postId: postId ?? this.postId,
+      personId: personId ?? this.personId,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (postId.present) {
+      map['post_id'] = Variable<String>(postId.value);
+    }
+    if (personId.present) {
+      map['person_id'] = Variable<String>(personId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WallSharesCompanion(')
+          ..write('postId: $postId, ')
+          ..write('personId: $personId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $EventDateOptionsTable extends EventDateOptions
+    with TableInfo<$EventDateOptionsTable, EventDateOption> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $EventDateOptionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _eventIdMeta = const VerificationMeta(
+    'eventId',
+  );
+  @override
+  late final GeneratedColumn<String> eventId = GeneratedColumn<String>(
+    'event_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _startsAtMeta = const VerificationMeta(
+    'startsAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startsAt = GeneratedColumn<DateTime>(
+    'starts_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, eventId, startsAt, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'event_date_options';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<EventDateOption> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('event_id')) {
+      context.handle(
+        _eventIdMeta,
+        eventId.isAcceptableOrUnknown(data['event_id']!, _eventIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_eventIdMeta);
+    }
+    if (data.containsKey('starts_at')) {
+      context.handle(
+        _startsAtMeta,
+        startsAt.isAcceptableOrUnknown(data['starts_at']!, _startsAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startsAtMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  EventDateOption map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return EventDateOption(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      eventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}event_id'],
+      )!,
+      startsAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}starts_at'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $EventDateOptionsTable createAlias(String alias) {
+    return $EventDateOptionsTable(attachedDatabase, alias);
+  }
+}
+
+class EventDateOption extends DataClass implements Insertable<EventDateOption> {
+  final String id;
+  final String eventId;
+  final DateTime startsAt;
+  final DateTime createdAt;
+  const EventDateOption({
+    required this.id,
+    required this.eventId,
+    required this.startsAt,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['event_id'] = Variable<String>(eventId);
+    map['starts_at'] = Variable<DateTime>(startsAt);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  EventDateOptionsCompanion toCompanion(bool nullToAbsent) {
+    return EventDateOptionsCompanion(
+      id: Value(id),
+      eventId: Value(eventId),
+      startsAt: Value(startsAt),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory EventDateOption.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return EventDateOption(
+      id: serializer.fromJson<String>(json['id']),
+      eventId: serializer.fromJson<String>(json['eventId']),
+      startsAt: serializer.fromJson<DateTime>(json['startsAt']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'eventId': serializer.toJson<String>(eventId),
+      'startsAt': serializer.toJson<DateTime>(startsAt),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  EventDateOption copyWith({
+    String? id,
+    String? eventId,
+    DateTime? startsAt,
+    DateTime? createdAt,
+  }) => EventDateOption(
+    id: id ?? this.id,
+    eventId: eventId ?? this.eventId,
+    startsAt: startsAt ?? this.startsAt,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  EventDateOption copyWithCompanion(EventDateOptionsCompanion data) {
+    return EventDateOption(
+      id: data.id.present ? data.id.value : this.id,
+      eventId: data.eventId.present ? data.eventId.value : this.eventId,
+      startsAt: data.startsAt.present ? data.startsAt.value : this.startsAt,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EventDateOption(')
+          ..write('id: $id, ')
+          ..write('eventId: $eventId, ')
+          ..write('startsAt: $startsAt, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, eventId, startsAt, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is EventDateOption &&
+          other.id == this.id &&
+          other.eventId == this.eventId &&
+          other.startsAt == this.startsAt &&
+          other.createdAt == this.createdAt);
+}
+
+class EventDateOptionsCompanion extends UpdateCompanion<EventDateOption> {
+  final Value<String> id;
+  final Value<String> eventId;
+  final Value<DateTime> startsAt;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const EventDateOptionsCompanion({
+    this.id = const Value.absent(),
+    this.eventId = const Value.absent(),
+    this.startsAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  EventDateOptionsCompanion.insert({
+    required String id,
+    required String eventId,
+    required DateTime startsAt,
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       eventId = Value(eventId),
+       startsAt = Value(startsAt),
+       createdAt = Value(createdAt);
+  static Insertable<EventDateOption> custom({
+    Expression<String>? id,
+    Expression<String>? eventId,
+    Expression<DateTime>? startsAt,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (eventId != null) 'event_id': eventId,
+      if (startsAt != null) 'starts_at': startsAt,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  EventDateOptionsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? eventId,
+    Value<DateTime>? startsAt,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return EventDateOptionsCompanion(
+      id: id ?? this.id,
+      eventId: eventId ?? this.eventId,
+      startsAt: startsAt ?? this.startsAt,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (eventId.present) {
+      map['event_id'] = Variable<String>(eventId.value);
+    }
+    if (startsAt.present) {
+      map['starts_at'] = Variable<DateTime>(startsAt.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EventDateOptionsCompanion(')
+          ..write('id: $id, ')
+          ..write('eventId: $eventId, ')
+          ..write('startsAt: $startsAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $EventDateVotesTable extends EventDateVotes
+    with TableInfo<$EventDateVotesTable, EventDateVote> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $EventDateVotesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _optionIdMeta = const VerificationMeta(
+    'optionId',
+  );
+  @override
+  late final GeneratedColumn<String> optionId = GeneratedColumn<String>(
+    'option_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _personIdMeta = const VerificationMeta(
+    'personId',
+  );
+  @override
+  late final GeneratedColumn<String> personId = GeneratedColumn<String>(
+    'person_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [optionId, personId, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'event_date_votes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<EventDateVote> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('option_id')) {
+      context.handle(
+        _optionIdMeta,
+        optionId.isAcceptableOrUnknown(data['option_id']!, _optionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_optionIdMeta);
+    }
+    if (data.containsKey('person_id')) {
+      context.handle(
+        _personIdMeta,
+        personId.isAcceptableOrUnknown(data['person_id']!, _personIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_personIdMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {optionId, personId};
+  @override
+  EventDateVote map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return EventDateVote(
+      optionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}option_id'],
+      )!,
+      personId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}person_id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $EventDateVotesTable createAlias(String alias) {
+    return $EventDateVotesTable(attachedDatabase, alias);
+  }
+}
+
+class EventDateVote extends DataClass implements Insertable<EventDateVote> {
+  final String optionId;
+  final String personId;
+  final DateTime createdAt;
+  const EventDateVote({
+    required this.optionId,
+    required this.personId,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['option_id'] = Variable<String>(optionId);
+    map['person_id'] = Variable<String>(personId);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  EventDateVotesCompanion toCompanion(bool nullToAbsent) {
+    return EventDateVotesCompanion(
+      optionId: Value(optionId),
+      personId: Value(personId),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory EventDateVote.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return EventDateVote(
+      optionId: serializer.fromJson<String>(json['optionId']),
+      personId: serializer.fromJson<String>(json['personId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'optionId': serializer.toJson<String>(optionId),
+      'personId': serializer.toJson<String>(personId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  EventDateVote copyWith({
+    String? optionId,
+    String? personId,
+    DateTime? createdAt,
+  }) => EventDateVote(
+    optionId: optionId ?? this.optionId,
+    personId: personId ?? this.personId,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  EventDateVote copyWithCompanion(EventDateVotesCompanion data) {
+    return EventDateVote(
+      optionId: data.optionId.present ? data.optionId.value : this.optionId,
+      personId: data.personId.present ? data.personId.value : this.personId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EventDateVote(')
+          ..write('optionId: $optionId, ')
+          ..write('personId: $personId, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(optionId, personId, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is EventDateVote &&
+          other.optionId == this.optionId &&
+          other.personId == this.personId &&
+          other.createdAt == this.createdAt);
+}
+
+class EventDateVotesCompanion extends UpdateCompanion<EventDateVote> {
+  final Value<String> optionId;
+  final Value<String> personId;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const EventDateVotesCompanion({
+    this.optionId = const Value.absent(),
+    this.personId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  EventDateVotesCompanion.insert({
+    required String optionId,
+    required String personId,
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : optionId = Value(optionId),
+       personId = Value(personId),
+       createdAt = Value(createdAt);
+  static Insertable<EventDateVote> custom({
+    Expression<String>? optionId,
+    Expression<String>? personId,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (optionId != null) 'option_id': optionId,
+      if (personId != null) 'person_id': personId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  EventDateVotesCompanion copyWith({
+    Value<String>? optionId,
+    Value<String>? personId,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return EventDateVotesCompanion(
+      optionId: optionId ?? this.optionId,
+      personId: personId ?? this.personId,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (optionId.present) {
+      map['option_id'] = Variable<String>(optionId.value);
+    }
+    if (personId.present) {
+      map['person_id'] = Variable<String>(personId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EventDateVotesCompanion(')
+          ..write('optionId: $optionId, ')
+          ..write('personId: $personId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $FamiliesTable extends Families with TableInfo<$FamiliesTable, Family> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -37,8 +2045,20 @@ class $FamiliesTable extends Families with TableInfo<$FamiliesTable, Family> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _questionsPerWeekMeta = const VerificationMeta(
+    'questionsPerWeek',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, name, createdAt];
+  late final GeneratedColumn<int> questionsPerWeek = GeneratedColumn<int>(
+    'questions_per_week',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name, createdAt, questionsPerWeek];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -72,6 +2092,15 @@ class $FamiliesTable extends Families with TableInfo<$FamiliesTable, Family> {
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('questions_per_week')) {
+      context.handle(
+        _questionsPerWeekMeta,
+        questionsPerWeek.isAcceptableOrUnknown(
+          data['questions_per_week']!,
+          _questionsPerWeekMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -93,6 +2122,10 @@ class $FamiliesTable extends Families with TableInfo<$FamiliesTable, Family> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      questionsPerWeek: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}questions_per_week'],
+      )!,
     );
   }
 
@@ -106,13 +2139,20 @@ class Family extends DataClass implements Insertable<Family> {
   final String id;
   final String name;
   final DateTime createdAt;
-  const Family({required this.id, required this.name, required this.createdAt});
+  final int questionsPerWeek;
+  const Family({
+    required this.id,
+    required this.name,
+    required this.createdAt,
+    required this.questionsPerWeek,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
     map['name'] = Variable<String>(name);
     map['created_at'] = Variable<DateTime>(createdAt);
+    map['questions_per_week'] = Variable<int>(questionsPerWeek);
     return map;
   }
 
@@ -121,6 +2161,7 @@ class Family extends DataClass implements Insertable<Family> {
       id: Value(id),
       name: Value(name),
       createdAt: Value(createdAt),
+      questionsPerWeek: Value(questionsPerWeek),
     );
   }
 
@@ -133,6 +2174,7 @@ class Family extends DataClass implements Insertable<Family> {
       id: serializer.fromJson<String>(json['id']),
       name: serializer.fromJson<String>(json['name']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      questionsPerWeek: serializer.fromJson<int>(json['questionsPerWeek']),
     );
   }
   @override
@@ -142,19 +2184,29 @@ class Family extends DataClass implements Insertable<Family> {
       'id': serializer.toJson<String>(id),
       'name': serializer.toJson<String>(name),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'questionsPerWeek': serializer.toJson<int>(questionsPerWeek),
     };
   }
 
-  Family copyWith({String? id, String? name, DateTime? createdAt}) => Family(
+  Family copyWith({
+    String? id,
+    String? name,
+    DateTime? createdAt,
+    int? questionsPerWeek,
+  }) => Family(
     id: id ?? this.id,
     name: name ?? this.name,
     createdAt: createdAt ?? this.createdAt,
+    questionsPerWeek: questionsPerWeek ?? this.questionsPerWeek,
   );
   Family copyWithCompanion(FamiliesCompanion data) {
     return Family(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      questionsPerWeek: data.questionsPerWeek.present
+          ? data.questionsPerWeek.value
+          : this.questionsPerWeek,
     );
   }
 
@@ -163,37 +2215,42 @@ class Family extends DataClass implements Insertable<Family> {
     return (StringBuffer('Family(')
           ..write('id: $id, ')
           ..write('name: $name, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('questionsPerWeek: $questionsPerWeek')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, createdAt);
+  int get hashCode => Object.hash(id, name, createdAt, questionsPerWeek);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Family &&
           other.id == this.id &&
           other.name == this.name &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.questionsPerWeek == this.questionsPerWeek);
 }
 
 class FamiliesCompanion extends UpdateCompanion<Family> {
   final Value<String> id;
   final Value<String> name;
   final Value<DateTime> createdAt;
+  final Value<int> questionsPerWeek;
   final Value<int> rowid;
   const FamiliesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.questionsPerWeek = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   FamiliesCompanion.insert({
     required String id,
     required String name,
     required DateTime createdAt,
+    this.questionsPerWeek = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -202,12 +2259,14 @@ class FamiliesCompanion extends UpdateCompanion<Family> {
     Expression<String>? id,
     Expression<String>? name,
     Expression<DateTime>? createdAt,
+    Expression<int>? questionsPerWeek,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
       if (createdAt != null) 'created_at': createdAt,
+      if (questionsPerWeek != null) 'questions_per_week': questionsPerWeek,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -216,12 +2275,14 @@ class FamiliesCompanion extends UpdateCompanion<Family> {
     Value<String>? id,
     Value<String>? name,
     Value<DateTime>? createdAt,
+    Value<int>? questionsPerWeek,
     Value<int>? rowid,
   }) {
     return FamiliesCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
       createdAt: createdAt ?? this.createdAt,
+      questionsPerWeek: questionsPerWeek ?? this.questionsPerWeek,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -238,6 +2299,9 @@ class FamiliesCompanion extends UpdateCompanion<Family> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (questionsPerWeek.present) {
+      map['questions_per_week'] = Variable<int>(questionsPerWeek.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -250,6 +2314,7 @@ class FamiliesCompanion extends UpdateCompanion<Family> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('createdAt: $createdAt, ')
+          ..write('questionsPerWeek: $questionsPerWeek, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5464,6 +7529,28 @@ class $CommentsTable extends Comments with TableInfo<$CommentsTable, Comment> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _audioPathMeta = const VerificationMeta(
+    'audioPath',
+  );
+  @override
+  late final GeneratedColumn<String> audioPath = GeneratedColumn<String>(
+    'audio_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _audioSecondsMeta = const VerificationMeta(
+    'audioSeconds',
+  );
+  @override
+  late final GeneratedColumn<int> audioSeconds = GeneratedColumn<int>(
+    'audio_seconds',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -5472,6 +7559,8 @@ class $CommentsTable extends Comments with TableInfo<$CommentsTable, Comment> {
     body,
     createdAt,
     deletedAt,
+    audioPath,
+    audioSeconds,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5531,6 +7620,21 @@ class $CommentsTable extends Comments with TableInfo<$CommentsTable, Comment> {
         deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
       );
     }
+    if (data.containsKey('audio_path')) {
+      context.handle(
+        _audioPathMeta,
+        audioPath.isAcceptableOrUnknown(data['audio_path']!, _audioPathMeta),
+      );
+    }
+    if (data.containsKey('audio_seconds')) {
+      context.handle(
+        _audioSecondsMeta,
+        audioSeconds.isAcceptableOrUnknown(
+          data['audio_seconds']!,
+          _audioSecondsMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -5564,6 +7668,14 @@ class $CommentsTable extends Comments with TableInfo<$CommentsTable, Comment> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}deleted_at'],
       ),
+      audioPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}audio_path'],
+      ),
+      audioSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}audio_seconds'],
+      ),
     );
   }
 
@@ -5580,6 +7692,8 @@ class Comment extends DataClass implements Insertable<Comment> {
   final String body;
   final DateTime createdAt;
   final DateTime? deletedAt;
+  final String? audioPath;
+  final int? audioSeconds;
   const Comment({
     required this.id,
     required this.postId,
@@ -5587,6 +7701,8 @@ class Comment extends DataClass implements Insertable<Comment> {
     required this.body,
     required this.createdAt,
     this.deletedAt,
+    this.audioPath,
+    this.audioSeconds,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5598,6 +7714,12 @@ class Comment extends DataClass implements Insertable<Comment> {
     map['created_at'] = Variable<DateTime>(createdAt);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    if (!nullToAbsent || audioPath != null) {
+      map['audio_path'] = Variable<String>(audioPath);
+    }
+    if (!nullToAbsent || audioSeconds != null) {
+      map['audio_seconds'] = Variable<int>(audioSeconds);
     }
     return map;
   }
@@ -5612,6 +7734,12 @@ class Comment extends DataClass implements Insertable<Comment> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      audioPath: audioPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(audioPath),
+      audioSeconds: audioSeconds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(audioSeconds),
     );
   }
 
@@ -5629,6 +7757,8 @@ class Comment extends DataClass implements Insertable<Comment> {
       body: serializer.fromJson<String>(json['body']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      audioPath: serializer.fromJson<String?>(json['audioPath']),
+      audioSeconds: serializer.fromJson<int?>(json['audioSeconds']),
     );
   }
   @override
@@ -5641,6 +7771,8 @@ class Comment extends DataClass implements Insertable<Comment> {
       'body': serializer.toJson<String>(body),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'audioPath': serializer.toJson<String?>(audioPath),
+      'audioSeconds': serializer.toJson<int?>(audioSeconds),
     };
   }
 
@@ -5651,6 +7783,8 @@ class Comment extends DataClass implements Insertable<Comment> {
     String? body,
     DateTime? createdAt,
     Value<DateTime?> deletedAt = const Value.absent(),
+    Value<String?> audioPath = const Value.absent(),
+    Value<int?> audioSeconds = const Value.absent(),
   }) => Comment(
     id: id ?? this.id,
     postId: postId ?? this.postId,
@@ -5658,6 +7792,8 @@ class Comment extends DataClass implements Insertable<Comment> {
     body: body ?? this.body,
     createdAt: createdAt ?? this.createdAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    audioPath: audioPath.present ? audioPath.value : this.audioPath,
+    audioSeconds: audioSeconds.present ? audioSeconds.value : this.audioSeconds,
   );
   Comment copyWithCompanion(CommentsCompanion data) {
     return Comment(
@@ -5669,6 +7805,10 @@ class Comment extends DataClass implements Insertable<Comment> {
       body: data.body.present ? data.body.value : this.body,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      audioPath: data.audioPath.present ? data.audioPath.value : this.audioPath,
+      audioSeconds: data.audioSeconds.present
+          ? data.audioSeconds.value
+          : this.audioSeconds,
     );
   }
 
@@ -5680,14 +7820,24 @@ class Comment extends DataClass implements Insertable<Comment> {
           ..write('authorMembershipId: $authorMembershipId, ')
           ..write('body: $body, ')
           ..write('createdAt: $createdAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('audioPath: $audioPath, ')
+          ..write('audioSeconds: $audioSeconds')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, postId, authorMembershipId, body, createdAt, deletedAt);
+  int get hashCode => Object.hash(
+    id,
+    postId,
+    authorMembershipId,
+    body,
+    createdAt,
+    deletedAt,
+    audioPath,
+    audioSeconds,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -5697,7 +7847,9 @@ class Comment extends DataClass implements Insertable<Comment> {
           other.authorMembershipId == this.authorMembershipId &&
           other.body == this.body &&
           other.createdAt == this.createdAt &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.audioPath == this.audioPath &&
+          other.audioSeconds == this.audioSeconds);
 }
 
 class CommentsCompanion extends UpdateCompanion<Comment> {
@@ -5707,6 +7859,8 @@ class CommentsCompanion extends UpdateCompanion<Comment> {
   final Value<String> body;
   final Value<DateTime> createdAt;
   final Value<DateTime?> deletedAt;
+  final Value<String?> audioPath;
+  final Value<int?> audioSeconds;
   final Value<int> rowid;
   const CommentsCompanion({
     this.id = const Value.absent(),
@@ -5715,6 +7869,8 @@ class CommentsCompanion extends UpdateCompanion<Comment> {
     this.body = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.audioPath = const Value.absent(),
+    this.audioSeconds = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CommentsCompanion.insert({
@@ -5724,6 +7880,8 @@ class CommentsCompanion extends UpdateCompanion<Comment> {
     required String body,
     required DateTime createdAt,
     this.deletedAt = const Value.absent(),
+    this.audioPath = const Value.absent(),
+    this.audioSeconds = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        postId = Value(postId),
@@ -5737,6 +7895,8 @@ class CommentsCompanion extends UpdateCompanion<Comment> {
     Expression<String>? body,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? deletedAt,
+    Expression<String>? audioPath,
+    Expression<int>? audioSeconds,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -5747,6 +7907,8 @@ class CommentsCompanion extends UpdateCompanion<Comment> {
       if (body != null) 'body': body,
       if (createdAt != null) 'created_at': createdAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (audioPath != null) 'audio_path': audioPath,
+      if (audioSeconds != null) 'audio_seconds': audioSeconds,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -5758,6 +7920,8 @@ class CommentsCompanion extends UpdateCompanion<Comment> {
     Value<String>? body,
     Value<DateTime>? createdAt,
     Value<DateTime?>? deletedAt,
+    Value<String?>? audioPath,
+    Value<int?>? audioSeconds,
     Value<int>? rowid,
   }) {
     return CommentsCompanion(
@@ -5767,6 +7931,8 @@ class CommentsCompanion extends UpdateCompanion<Comment> {
       body: body ?? this.body,
       createdAt: createdAt ?? this.createdAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      audioPath: audioPath ?? this.audioPath,
+      audioSeconds: audioSeconds ?? this.audioSeconds,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -5792,6 +7958,12 @@ class CommentsCompanion extends UpdateCompanion<Comment> {
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
     }
+    if (audioPath.present) {
+      map['audio_path'] = Variable<String>(audioPath.value);
+    }
+    if (audioSeconds.present) {
+      map['audio_seconds'] = Variable<int>(audioSeconds.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -5807,6 +7979,8 @@ class CommentsCompanion extends UpdateCompanion<Comment> {
           ..write('body: $body, ')
           ..write('createdAt: $createdAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('audioPath: $audioPath, ')
+          ..write('audioSeconds: $audioSeconds, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6282,6 +8456,55 @@ class $EventsTable extends Events with TableInfo<$EventsTable, FamilyEvent> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _previousStartsAtMeta = const VerificationMeta(
+    'previousStartsAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> previousStartsAt =
+      GeneratedColumn<DateTime>(
+        'previous_starts_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _previousLocationMeta = const VerificationMeta(
+    'previousLocation',
+  );
+  @override
+  late final GeneratedColumn<String> previousLocation = GeneratedColumn<String>(
+    'previous_location',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _cancelNoteMeta = const VerificationMeta(
+    'cancelNote',
+  );
+  @override
+  late final GeneratedColumn<String> cancelNote = GeneratedColumn<String>(
+    'cancel_note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _dateOpenMeta = const VerificationMeta(
+    'dateOpen',
+  );
+  @override
+  late final GeneratedColumn<bool> dateOpen = GeneratedColumn<bool>(
+    'date_open',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("date_open" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -6298,6 +8521,10 @@ class $EventsTable extends Events with TableInfo<$EventsTable, FamilyEvent> {
     updatedByMembershipId,
     invitees,
     cancelledAt,
+    previousStartsAt,
+    previousLocation,
+    cancelNote,
+    dateOpen,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -6413,6 +8640,36 @@ class $EventsTable extends Events with TableInfo<$EventsTable, FamilyEvent> {
         ),
       );
     }
+    if (data.containsKey('previous_starts_at')) {
+      context.handle(
+        _previousStartsAtMeta,
+        previousStartsAt.isAcceptableOrUnknown(
+          data['previous_starts_at']!,
+          _previousStartsAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('previous_location')) {
+      context.handle(
+        _previousLocationMeta,
+        previousLocation.isAcceptableOrUnknown(
+          data['previous_location']!,
+          _previousLocationMeta,
+        ),
+      );
+    }
+    if (data.containsKey('cancel_note')) {
+      context.handle(
+        _cancelNoteMeta,
+        cancelNote.isAcceptableOrUnknown(data['cancel_note']!, _cancelNoteMeta),
+      );
+    }
+    if (data.containsKey('date_open')) {
+      context.handle(
+        _dateOpenMeta,
+        dateOpen.isAcceptableOrUnknown(data['date_open']!, _dateOpenMeta),
+      );
+    }
     return context;
   }
 
@@ -6478,6 +8735,22 @@ class $EventsTable extends Events with TableInfo<$EventsTable, FamilyEvent> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}cancelled_at'],
       ),
+      previousStartsAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}previous_starts_at'],
+      ),
+      previousLocation: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}previous_location'],
+      ),
+      cancelNote: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cancel_note'],
+      ),
+      dateOpen: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}date_open'],
+      )!,
     );
   }
 
@@ -6502,6 +8775,10 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
   final String? updatedByMembershipId;
   final String? invitees;
   final DateTime? cancelledAt;
+  final DateTime? previousStartsAt;
+  final String? previousLocation;
+  final String? cancelNote;
+  final bool dateOpen;
   const FamilyEvent({
     required this.id,
     required this.familyId,
@@ -6517,6 +8794,10 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
     this.updatedByMembershipId,
     this.invitees,
     this.cancelledAt,
+    this.previousStartsAt,
+    this.previousLocation,
+    this.cancelNote,
+    required this.dateOpen,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -6549,6 +8830,16 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
     if (!nullToAbsent || cancelledAt != null) {
       map['cancelled_at'] = Variable<DateTime>(cancelledAt);
     }
+    if (!nullToAbsent || previousStartsAt != null) {
+      map['previous_starts_at'] = Variable<DateTime>(previousStartsAt);
+    }
+    if (!nullToAbsent || previousLocation != null) {
+      map['previous_location'] = Variable<String>(previousLocation);
+    }
+    if (!nullToAbsent || cancelNote != null) {
+      map['cancel_note'] = Variable<String>(cancelNote);
+    }
+    map['date_open'] = Variable<bool>(dateOpen);
     return map;
   }
 
@@ -6582,6 +8873,16 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
       cancelledAt: cancelledAt == null && nullToAbsent
           ? const Value.absent()
           : Value(cancelledAt),
+      previousStartsAt: previousStartsAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(previousStartsAt),
+      previousLocation: previousLocation == null && nullToAbsent
+          ? const Value.absent()
+          : Value(previousLocation),
+      cancelNote: cancelNote == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cancelNote),
+      dateOpen: Value(dateOpen),
     );
   }
 
@@ -6609,6 +8910,12 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
       ),
       invitees: serializer.fromJson<String?>(json['invitees']),
       cancelledAt: serializer.fromJson<DateTime?>(json['cancelledAt']),
+      previousStartsAt: serializer.fromJson<DateTime?>(
+        json['previousStartsAt'],
+      ),
+      previousLocation: serializer.fromJson<String?>(json['previousLocation']),
+      cancelNote: serializer.fromJson<String?>(json['cancelNote']),
+      dateOpen: serializer.fromJson<bool>(json['dateOpen']),
     );
   }
   @override
@@ -6631,6 +8938,10 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
       ),
       'invitees': serializer.toJson<String?>(invitees),
       'cancelledAt': serializer.toJson<DateTime?>(cancelledAt),
+      'previousStartsAt': serializer.toJson<DateTime?>(previousStartsAt),
+      'previousLocation': serializer.toJson<String?>(previousLocation),
+      'cancelNote': serializer.toJson<String?>(cancelNote),
+      'dateOpen': serializer.toJson<bool>(dateOpen),
     };
   }
 
@@ -6649,6 +8960,10 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
     Value<String?> updatedByMembershipId = const Value.absent(),
     Value<String?> invitees = const Value.absent(),
     Value<DateTime?> cancelledAt = const Value.absent(),
+    Value<DateTime?> previousStartsAt = const Value.absent(),
+    Value<String?> previousLocation = const Value.absent(),
+    Value<String?> cancelNote = const Value.absent(),
+    bool? dateOpen,
   }) => FamilyEvent(
     id: id ?? this.id,
     familyId: familyId ?? this.familyId,
@@ -6666,6 +8981,14 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
         : this.updatedByMembershipId,
     invitees: invitees.present ? invitees.value : this.invitees,
     cancelledAt: cancelledAt.present ? cancelledAt.value : this.cancelledAt,
+    previousStartsAt: previousStartsAt.present
+        ? previousStartsAt.value
+        : this.previousStartsAt,
+    previousLocation: previousLocation.present
+        ? previousLocation.value
+        : this.previousLocation,
+    cancelNote: cancelNote.present ? cancelNote.value : this.cancelNote,
+    dateOpen: dateOpen ?? this.dateOpen,
   );
   FamilyEvent copyWithCompanion(EventsCompanion data) {
     return FamilyEvent(
@@ -6689,6 +9012,16 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
       cancelledAt: data.cancelledAt.present
           ? data.cancelledAt.value
           : this.cancelledAt,
+      previousStartsAt: data.previousStartsAt.present
+          ? data.previousStartsAt.value
+          : this.previousStartsAt,
+      previousLocation: data.previousLocation.present
+          ? data.previousLocation.value
+          : this.previousLocation,
+      cancelNote: data.cancelNote.present
+          ? data.cancelNote.value
+          : this.cancelNote,
+      dateOpen: data.dateOpen.present ? data.dateOpen.value : this.dateOpen,
     );
   }
 
@@ -6708,7 +9041,11 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
           ..write('updatedAt: $updatedAt, ')
           ..write('updatedByMembershipId: $updatedByMembershipId, ')
           ..write('invitees: $invitees, ')
-          ..write('cancelledAt: $cancelledAt')
+          ..write('cancelledAt: $cancelledAt, ')
+          ..write('previousStartsAt: $previousStartsAt, ')
+          ..write('previousLocation: $previousLocation, ')
+          ..write('cancelNote: $cancelNote, ')
+          ..write('dateOpen: $dateOpen')
           ..write(')'))
         .toString();
   }
@@ -6729,6 +9066,10 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
     updatedByMembershipId,
     invitees,
     cancelledAt,
+    previousStartsAt,
+    previousLocation,
+    cancelNote,
+    dateOpen,
   );
   @override
   bool operator ==(Object other) =>
@@ -6747,7 +9088,11 @@ class FamilyEvent extends DataClass implements Insertable<FamilyEvent> {
           other.updatedAt == this.updatedAt &&
           other.updatedByMembershipId == this.updatedByMembershipId &&
           other.invitees == this.invitees &&
-          other.cancelledAt == this.cancelledAt);
+          other.cancelledAt == this.cancelledAt &&
+          other.previousStartsAt == this.previousStartsAt &&
+          other.previousLocation == this.previousLocation &&
+          other.cancelNote == this.cancelNote &&
+          other.dateOpen == this.dateOpen);
 }
 
 class EventsCompanion extends UpdateCompanion<FamilyEvent> {
@@ -6765,6 +9110,10 @@ class EventsCompanion extends UpdateCompanion<FamilyEvent> {
   final Value<String?> updatedByMembershipId;
   final Value<String?> invitees;
   final Value<DateTime?> cancelledAt;
+  final Value<DateTime?> previousStartsAt;
+  final Value<String?> previousLocation;
+  final Value<String?> cancelNote;
+  final Value<bool> dateOpen;
   final Value<int> rowid;
   const EventsCompanion({
     this.id = const Value.absent(),
@@ -6781,6 +9130,10 @@ class EventsCompanion extends UpdateCompanion<FamilyEvent> {
     this.updatedByMembershipId = const Value.absent(),
     this.invitees = const Value.absent(),
     this.cancelledAt = const Value.absent(),
+    this.previousStartsAt = const Value.absent(),
+    this.previousLocation = const Value.absent(),
+    this.cancelNote = const Value.absent(),
+    this.dateOpen = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   EventsCompanion.insert({
@@ -6798,6 +9151,10 @@ class EventsCompanion extends UpdateCompanion<FamilyEvent> {
     this.updatedByMembershipId = const Value.absent(),
     this.invitees = const Value.absent(),
     this.cancelledAt = const Value.absent(),
+    this.previousStartsAt = const Value.absent(),
+    this.previousLocation = const Value.absent(),
+    this.cancelNote = const Value.absent(),
+    this.dateOpen = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        familyId = Value(familyId),
@@ -6820,6 +9177,10 @@ class EventsCompanion extends UpdateCompanion<FamilyEvent> {
     Expression<String>? updatedByMembershipId,
     Expression<String>? invitees,
     Expression<DateTime>? cancelledAt,
+    Expression<DateTime>? previousStartsAt,
+    Expression<String>? previousLocation,
+    Expression<String>? cancelNote,
+    Expression<bool>? dateOpen,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -6839,6 +9200,10 @@ class EventsCompanion extends UpdateCompanion<FamilyEvent> {
         'updated_by_membership_id': updatedByMembershipId,
       if (invitees != null) 'invitees': invitees,
       if (cancelledAt != null) 'cancelled_at': cancelledAt,
+      if (previousStartsAt != null) 'previous_starts_at': previousStartsAt,
+      if (previousLocation != null) 'previous_location': previousLocation,
+      if (cancelNote != null) 'cancel_note': cancelNote,
+      if (dateOpen != null) 'date_open': dateOpen,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -6858,6 +9223,10 @@ class EventsCompanion extends UpdateCompanion<FamilyEvent> {
     Value<String?>? updatedByMembershipId,
     Value<String?>? invitees,
     Value<DateTime?>? cancelledAt,
+    Value<DateTime?>? previousStartsAt,
+    Value<String?>? previousLocation,
+    Value<String?>? cancelNote,
+    Value<bool>? dateOpen,
     Value<int>? rowid,
   }) {
     return EventsCompanion(
@@ -6877,6 +9246,10 @@ class EventsCompanion extends UpdateCompanion<FamilyEvent> {
           updatedByMembershipId ?? this.updatedByMembershipId,
       invitees: invitees ?? this.invitees,
       cancelledAt: cancelledAt ?? this.cancelledAt,
+      previousStartsAt: previousStartsAt ?? this.previousStartsAt,
+      previousLocation: previousLocation ?? this.previousLocation,
+      cancelNote: cancelNote ?? this.cancelNote,
+      dateOpen: dateOpen ?? this.dateOpen,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -6930,6 +9303,18 @@ class EventsCompanion extends UpdateCompanion<FamilyEvent> {
     if (cancelledAt.present) {
       map['cancelled_at'] = Variable<DateTime>(cancelledAt.value);
     }
+    if (previousStartsAt.present) {
+      map['previous_starts_at'] = Variable<DateTime>(previousStartsAt.value);
+    }
+    if (previousLocation.present) {
+      map['previous_location'] = Variable<String>(previousLocation.value);
+    }
+    if (cancelNote.present) {
+      map['cancel_note'] = Variable<String>(cancelNote.value);
+    }
+    if (dateOpen.present) {
+      map['date_open'] = Variable<bool>(dateOpen.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -6953,6 +9338,10 @@ class EventsCompanion extends UpdateCompanion<FamilyEvent> {
           ..write('updatedByMembershipId: $updatedByMembershipId, ')
           ..write('invitees: $invitees, ')
           ..write('cancelledAt: $cancelledAt, ')
+          ..write('previousStartsAt: $previousStartsAt, ')
+          ..write('previousLocation: $previousLocation, ')
+          ..write('cancelNote: $cancelNote, ')
+          ..write('dateOpen: $dateOpen, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -16389,6 +18778,18 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
+  late final $PersonLocationsTable personLocations = $PersonLocationsTable(
+    this,
+  );
+  late final $CommentReactionsTable commentReactions = $CommentReactionsTable(
+    this,
+  );
+  late final $StickersTable stickers = $StickersTable(this);
+  late final $WallSharesTable wallShares = $WallSharesTable(this);
+  late final $EventDateOptionsTable eventDateOptions = $EventDateOptionsTable(
+    this,
+  );
+  late final $EventDateVotesTable eventDateVotes = $EventDateVotesTable(this);
   late final $FamiliesTable families = $FamiliesTable(this);
   late final $PersonsTable persons = $PersonsTable(this);
   late final $PrivateDetailsTable privateDetails = $PrivateDetailsTable(this);
@@ -16444,6 +18845,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
+    personLocations,
+    commentReactions,
+    stickers,
+    wallShares,
+    eventDateOptions,
+    eventDateVotes,
     families,
     persons,
     privateDetails,
@@ -16487,16 +18894,1207 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   ];
 }
 
+typedef $$PersonLocationsTableCreateCompanionBuilder =
+    PersonLocationsCompanion Function({
+      required String personId,
+      required double latitude,
+      required double longitude,
+      Value<double?> accuracy,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$PersonLocationsTableUpdateCompanionBuilder =
+    PersonLocationsCompanion Function({
+      Value<String> personId,
+      Value<double> latitude,
+      Value<double> longitude,
+      Value<double?> accuracy,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$PersonLocationsTableFilterComposer
+    extends Composer<_$AppDatabase, $PersonLocationsTable> {
+  $$PersonLocationsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get personId => $composableBuilder(
+    column: $table.personId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get latitude => $composableBuilder(
+    column: $table.latitude,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get longitude => $composableBuilder(
+    column: $table.longitude,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get accuracy => $composableBuilder(
+    column: $table.accuracy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PersonLocationsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PersonLocationsTable> {
+  $$PersonLocationsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get personId => $composableBuilder(
+    column: $table.personId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get latitude => $composableBuilder(
+    column: $table.latitude,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get longitude => $composableBuilder(
+    column: $table.longitude,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get accuracy => $composableBuilder(
+    column: $table.accuracy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PersonLocationsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PersonLocationsTable> {
+  $$PersonLocationsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get personId =>
+      $composableBuilder(column: $table.personId, builder: (column) => column);
+
+  GeneratedColumn<double> get latitude =>
+      $composableBuilder(column: $table.latitude, builder: (column) => column);
+
+  GeneratedColumn<double> get longitude =>
+      $composableBuilder(column: $table.longitude, builder: (column) => column);
+
+  GeneratedColumn<double> get accuracy =>
+      $composableBuilder(column: $table.accuracy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$PersonLocationsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PersonLocationsTable,
+          PersonLocation,
+          $$PersonLocationsTableFilterComposer,
+          $$PersonLocationsTableOrderingComposer,
+          $$PersonLocationsTableAnnotationComposer,
+          $$PersonLocationsTableCreateCompanionBuilder,
+          $$PersonLocationsTableUpdateCompanionBuilder,
+          (
+            PersonLocation,
+            BaseReferences<
+              _$AppDatabase,
+              $PersonLocationsTable,
+              PersonLocation
+            >,
+          ),
+          PersonLocation,
+          PrefetchHooks Function()
+        > {
+  $$PersonLocationsTableTableManager(
+    _$AppDatabase db,
+    $PersonLocationsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PersonLocationsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PersonLocationsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PersonLocationsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> personId = const Value.absent(),
+                Value<double> latitude = const Value.absent(),
+                Value<double> longitude = const Value.absent(),
+                Value<double?> accuracy = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PersonLocationsCompanion(
+                personId: personId,
+                latitude: latitude,
+                longitude: longitude,
+                accuracy: accuracy,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String personId,
+                required double latitude,
+                required double longitude,
+                Value<double?> accuracy = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => PersonLocationsCompanion.insert(
+                personId: personId,
+                latitude: latitude,
+                longitude: longitude,
+                accuracy: accuracy,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PersonLocationsTable, PersonLocation>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PersonLocationsTable,
+                    PersonLocation
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PersonLocationsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PersonLocationsTable,
+      PersonLocation,
+      $$PersonLocationsTableFilterComposer,
+      $$PersonLocationsTableOrderingComposer,
+      $$PersonLocationsTableAnnotationComposer,
+      $$PersonLocationsTableCreateCompanionBuilder,
+      $$PersonLocationsTableUpdateCompanionBuilder,
+      (
+        PersonLocation,
+        BaseReferences<_$AppDatabase, $PersonLocationsTable, PersonLocation>,
+      ),
+      PersonLocation,
+      PrefetchHooks Function()
+    >;
+typedef $$CommentReactionsTableCreateCompanionBuilder =
+    CommentReactionsCompanion Function({
+      required String commentId,
+      required String membershipId,
+      required String kind,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$CommentReactionsTableUpdateCompanionBuilder =
+    CommentReactionsCompanion Function({
+      Value<String> commentId,
+      Value<String> membershipId,
+      Value<String> kind,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$CommentReactionsTableFilterComposer
+    extends Composer<_$AppDatabase, $CommentReactionsTable> {
+  $$CommentReactionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get commentId => $composableBuilder(
+    column: $table.commentId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get membershipId => $composableBuilder(
+    column: $table.membershipId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CommentReactionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CommentReactionsTable> {
+  $$CommentReactionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get commentId => $composableBuilder(
+    column: $table.commentId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get membershipId => $composableBuilder(
+    column: $table.membershipId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CommentReactionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CommentReactionsTable> {
+  $$CommentReactionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get commentId =>
+      $composableBuilder(column: $table.commentId, builder: (column) => column);
+
+  GeneratedColumn<String> get membershipId => $composableBuilder(
+    column: $table.membershipId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$CommentReactionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CommentReactionsTable,
+          CommentReaction,
+          $$CommentReactionsTableFilterComposer,
+          $$CommentReactionsTableOrderingComposer,
+          $$CommentReactionsTableAnnotationComposer,
+          $$CommentReactionsTableCreateCompanionBuilder,
+          $$CommentReactionsTableUpdateCompanionBuilder,
+          (
+            CommentReaction,
+            BaseReferences<
+              _$AppDatabase,
+              $CommentReactionsTable,
+              CommentReaction
+            >,
+          ),
+          CommentReaction,
+          PrefetchHooks Function()
+        > {
+  $$CommentReactionsTableTableManager(
+    _$AppDatabase db,
+    $CommentReactionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CommentReactionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CommentReactionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CommentReactionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> commentId = const Value.absent(),
+                Value<String> membershipId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CommentReactionsCompanion(
+                commentId: commentId,
+                membershipId: membershipId,
+                kind: kind,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String commentId,
+                required String membershipId,
+                required String kind,
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => CommentReactionsCompanion.insert(
+                commentId: commentId,
+                membershipId: membershipId,
+                kind: kind,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CommentReactionsTable, CommentReaction>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $CommentReactionsTable,
+                    CommentReaction
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CommentReactionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CommentReactionsTable,
+      CommentReaction,
+      $$CommentReactionsTableFilterComposer,
+      $$CommentReactionsTableOrderingComposer,
+      $$CommentReactionsTableAnnotationComposer,
+      $$CommentReactionsTableCreateCompanionBuilder,
+      $$CommentReactionsTableUpdateCompanionBuilder,
+      (
+        CommentReaction,
+        BaseReferences<_$AppDatabase, $CommentReactionsTable, CommentReaction>,
+      ),
+      CommentReaction,
+      PrefetchHooks Function()
+    >;
+typedef $$StickersTableCreateCompanionBuilder = StickersCompanion Function({
+  required String id,
+  required String familyId,
+  required String name,
+  required String photoPath,
+  required String createdByMembershipId,
+  required DateTime createdAt,
+  Value<DateTime?> deletedAt,
+  Value<int> rowid,
+});
+typedef $$StickersTableUpdateCompanionBuilder = StickersCompanion Function({
+  Value<String> id,
+  Value<String> familyId,
+  Value<String> name,
+  Value<String> photoPath,
+  Value<String> createdByMembershipId,
+  Value<DateTime> createdAt,
+  Value<DateTime?> deletedAt,
+  Value<int> rowid,
+});
+
+class $$StickersTableFilterComposer
+    extends Composer<_$AppDatabase, $StickersTable> {
+  $$StickersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get familyId => $composableBuilder(
+    column: $table.familyId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get photoPath => $composableBuilder(
+    column: $table.photoPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdByMembershipId => $composableBuilder(
+    column: $table.createdByMembershipId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$StickersTableOrderingComposer
+    extends Composer<_$AppDatabase, $StickersTable> {
+  $$StickersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get familyId => $composableBuilder(
+    column: $table.familyId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get photoPath => $composableBuilder(
+    column: $table.photoPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdByMembershipId => $composableBuilder(
+    column: $table.createdByMembershipId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$StickersTableAnnotationComposer
+    extends Composer<_$AppDatabase, $StickersTable> {
+  $$StickersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get familyId =>
+      $composableBuilder(column: $table.familyId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get photoPath =>
+      $composableBuilder(column: $table.photoPath, builder: (column) => column);
+
+  GeneratedColumn<String> get createdByMembershipId => $composableBuilder(
+    column: $table.createdByMembershipId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$StickersTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $StickersTable,
+          Sticker,
+          $$StickersTableFilterComposer,
+          $$StickersTableOrderingComposer,
+          $$StickersTableAnnotationComposer,
+          $$StickersTableCreateCompanionBuilder,
+          $$StickersTableUpdateCompanionBuilder,
+          (Sticker, BaseReferences<_$AppDatabase, $StickersTable, Sticker>),
+          Sticker,
+          PrefetchHooks Function()
+        > {
+  $$StickersTableTableManager(_$AppDatabase db, $StickersTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$StickersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$StickersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$StickersTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> familyId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> photoPath = const Value.absent(),
+                Value<String> createdByMembershipId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => StickersCompanion(
+                id: id,
+                familyId: familyId,
+                name: name,
+                photoPath: photoPath,
+                createdByMembershipId: createdByMembershipId,
+                createdAt: createdAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String familyId,
+                required String name,
+                required String photoPath,
+                required String createdByMembershipId,
+                required DateTime createdAt,
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => StickersCompanion.insert(
+                id: id,
+                familyId: familyId,
+                name: name,
+                photoPath: photoPath,
+                createdByMembershipId: createdByMembershipId,
+                createdAt: createdAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$StickersTable, Sticker>(table),
+                  BaseReferences<_$AppDatabase, $StickersTable, Sticker>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$StickersTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $StickersTable,
+      Sticker,
+      $$StickersTableFilterComposer,
+      $$StickersTableOrderingComposer,
+      $$StickersTableAnnotationComposer,
+      $$StickersTableCreateCompanionBuilder,
+      $$StickersTableUpdateCompanionBuilder,
+      (Sticker, BaseReferences<_$AppDatabase, $StickersTable, Sticker>),
+      Sticker,
+      PrefetchHooks Function()
+    >;
+typedef $$WallSharesTableCreateCompanionBuilder = WallSharesCompanion Function({
+  required String postId,
+  required String personId,
+  required DateTime createdAt,
+  Value<int> rowid,
+});
+typedef $$WallSharesTableUpdateCompanionBuilder = WallSharesCompanion Function({
+  Value<String> postId,
+  Value<String> personId,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+class $$WallSharesTableFilterComposer
+    extends Composer<_$AppDatabase, $WallSharesTable> {
+  $$WallSharesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get postId => $composableBuilder(
+    column: $table.postId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get personId => $composableBuilder(
+    column: $table.personId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$WallSharesTableOrderingComposer
+    extends Composer<_$AppDatabase, $WallSharesTable> {
+  $$WallSharesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get postId => $composableBuilder(
+    column: $table.postId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get personId => $composableBuilder(
+    column: $table.personId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$WallSharesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WallSharesTable> {
+  $$WallSharesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get postId =>
+      $composableBuilder(column: $table.postId, builder: (column) => column);
+
+  GeneratedColumn<String> get personId =>
+      $composableBuilder(column: $table.personId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$WallSharesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WallSharesTable,
+          WallShare,
+          $$WallSharesTableFilterComposer,
+          $$WallSharesTableOrderingComposer,
+          $$WallSharesTableAnnotationComposer,
+          $$WallSharesTableCreateCompanionBuilder,
+          $$WallSharesTableUpdateCompanionBuilder,
+          (
+            WallShare,
+            BaseReferences<_$AppDatabase, $WallSharesTable, WallShare>,
+          ),
+          WallShare,
+          PrefetchHooks Function()
+        > {
+  $$WallSharesTableTableManager(_$AppDatabase db, $WallSharesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WallSharesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WallSharesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WallSharesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> postId = const Value.absent(),
+                Value<String> personId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WallSharesCompanion(
+                postId: postId,
+                personId: personId,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String postId,
+                required String personId,
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => WallSharesCompanion.insert(
+                postId: postId,
+                personId: personId,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$WallSharesTable, WallShare>(table),
+                  BaseReferences<_$AppDatabase, $WallSharesTable, WallShare>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$WallSharesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WallSharesTable,
+      WallShare,
+      $$WallSharesTableFilterComposer,
+      $$WallSharesTableOrderingComposer,
+      $$WallSharesTableAnnotationComposer,
+      $$WallSharesTableCreateCompanionBuilder,
+      $$WallSharesTableUpdateCompanionBuilder,
+      (WallShare, BaseReferences<_$AppDatabase, $WallSharesTable, WallShare>),
+      WallShare,
+      PrefetchHooks Function()
+    >;
+typedef $$EventDateOptionsTableCreateCompanionBuilder =
+    EventDateOptionsCompanion Function({
+      required String id,
+      required String eventId,
+      required DateTime startsAt,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$EventDateOptionsTableUpdateCompanionBuilder =
+    EventDateOptionsCompanion Function({
+      Value<String> id,
+      Value<String> eventId,
+      Value<DateTime> startsAt,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$EventDateOptionsTableFilterComposer
+    extends Composer<_$AppDatabase, $EventDateOptionsTable> {
+  $$EventDateOptionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get eventId => $composableBuilder(
+    column: $table.eventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startsAt => $composableBuilder(
+    column: $table.startsAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$EventDateOptionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $EventDateOptionsTable> {
+  $$EventDateOptionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get eventId => $composableBuilder(
+    column: $table.eventId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startsAt => $composableBuilder(
+    column: $table.startsAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$EventDateOptionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $EventDateOptionsTable> {
+  $$EventDateOptionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get eventId =>
+      $composableBuilder(column: $table.eventId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get startsAt =>
+      $composableBuilder(column: $table.startsAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$EventDateOptionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $EventDateOptionsTable,
+          EventDateOption,
+          $$EventDateOptionsTableFilterComposer,
+          $$EventDateOptionsTableOrderingComposer,
+          $$EventDateOptionsTableAnnotationComposer,
+          $$EventDateOptionsTableCreateCompanionBuilder,
+          $$EventDateOptionsTableUpdateCompanionBuilder,
+          (
+            EventDateOption,
+            BaseReferences<
+              _$AppDatabase,
+              $EventDateOptionsTable,
+              EventDateOption
+            >,
+          ),
+          EventDateOption,
+          PrefetchHooks Function()
+        > {
+  $$EventDateOptionsTableTableManager(
+    _$AppDatabase db,
+    $EventDateOptionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$EventDateOptionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$EventDateOptionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$EventDateOptionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> eventId = const Value.absent(),
+                Value<DateTime> startsAt = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EventDateOptionsCompanion(
+                id: id,
+                eventId: eventId,
+                startsAt: startsAt,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String eventId,
+                required DateTime startsAt,
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => EventDateOptionsCompanion.insert(
+                id: id,
+                eventId: eventId,
+                startsAt: startsAt,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$EventDateOptionsTable, EventDateOption>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $EventDateOptionsTable,
+                    EventDateOption
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$EventDateOptionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $EventDateOptionsTable,
+      EventDateOption,
+      $$EventDateOptionsTableFilterComposer,
+      $$EventDateOptionsTableOrderingComposer,
+      $$EventDateOptionsTableAnnotationComposer,
+      $$EventDateOptionsTableCreateCompanionBuilder,
+      $$EventDateOptionsTableUpdateCompanionBuilder,
+      (
+        EventDateOption,
+        BaseReferences<_$AppDatabase, $EventDateOptionsTable, EventDateOption>,
+      ),
+      EventDateOption,
+      PrefetchHooks Function()
+    >;
+typedef $$EventDateVotesTableCreateCompanionBuilder =
+    EventDateVotesCompanion Function({
+      required String optionId,
+      required String personId,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$EventDateVotesTableUpdateCompanionBuilder =
+    EventDateVotesCompanion Function({
+      Value<String> optionId,
+      Value<String> personId,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$EventDateVotesTableFilterComposer
+    extends Composer<_$AppDatabase, $EventDateVotesTable> {
+  $$EventDateVotesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get optionId => $composableBuilder(
+    column: $table.optionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get personId => $composableBuilder(
+    column: $table.personId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$EventDateVotesTableOrderingComposer
+    extends Composer<_$AppDatabase, $EventDateVotesTable> {
+  $$EventDateVotesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get optionId => $composableBuilder(
+    column: $table.optionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get personId => $composableBuilder(
+    column: $table.personId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$EventDateVotesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $EventDateVotesTable> {
+  $$EventDateVotesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get optionId =>
+      $composableBuilder(column: $table.optionId, builder: (column) => column);
+
+  GeneratedColumn<String> get personId =>
+      $composableBuilder(column: $table.personId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$EventDateVotesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $EventDateVotesTable,
+          EventDateVote,
+          $$EventDateVotesTableFilterComposer,
+          $$EventDateVotesTableOrderingComposer,
+          $$EventDateVotesTableAnnotationComposer,
+          $$EventDateVotesTableCreateCompanionBuilder,
+          $$EventDateVotesTableUpdateCompanionBuilder,
+          (
+            EventDateVote,
+            BaseReferences<_$AppDatabase, $EventDateVotesTable, EventDateVote>,
+          ),
+          EventDateVote,
+          PrefetchHooks Function()
+        > {
+  $$EventDateVotesTableTableManager(
+    _$AppDatabase db,
+    $EventDateVotesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$EventDateVotesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$EventDateVotesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$EventDateVotesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> optionId = const Value.absent(),
+                Value<String> personId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EventDateVotesCompanion(
+                optionId: optionId,
+                personId: personId,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String optionId,
+                required String personId,
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => EventDateVotesCompanion.insert(
+                optionId: optionId,
+                personId: personId,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$EventDateVotesTable, EventDateVote>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $EventDateVotesTable,
+                    EventDateVote
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$EventDateVotesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $EventDateVotesTable,
+      EventDateVote,
+      $$EventDateVotesTableFilterComposer,
+      $$EventDateVotesTableOrderingComposer,
+      $$EventDateVotesTableAnnotationComposer,
+      $$EventDateVotesTableCreateCompanionBuilder,
+      $$EventDateVotesTableUpdateCompanionBuilder,
+      (
+        EventDateVote,
+        BaseReferences<_$AppDatabase, $EventDateVotesTable, EventDateVote>,
+      ),
+      EventDateVote,
+      PrefetchHooks Function()
+    >;
 typedef $$FamiliesTableCreateCompanionBuilder = FamiliesCompanion Function({
   required String id,
   required String name,
   required DateTime createdAt,
+  Value<int> questionsPerWeek,
   Value<int> rowid,
 });
 typedef $$FamiliesTableUpdateCompanionBuilder = FamiliesCompanion Function({
   Value<String> id,
   Value<String> name,
   Value<DateTime> createdAt,
+  Value<int> questionsPerWeek,
   Value<int> rowid,
 });
 
@@ -16521,6 +20119,11 @@ class $$FamiliesTableFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get questionsPerWeek => $composableBuilder(
+    column: $table.questionsPerWeek,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -16548,6 +20151,11 @@ class $$FamiliesTableOrderingComposer
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get questionsPerWeek => $composableBuilder(
+    column: $table.questionsPerWeek,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$FamiliesTableAnnotationComposer
@@ -16567,6 +20175,11 @@ class $$FamiliesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get questionsPerWeek => $composableBuilder(
+    column: $table.questionsPerWeek,
+    builder: (column) => column,
+  );
 }
 
 class $$FamiliesTableTableManager
@@ -16600,11 +20213,13 @@ class $$FamiliesTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<int> questionsPerWeek = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => FamiliesCompanion(
                 id: id,
                 name: name,
                 createdAt: createdAt,
+                questionsPerWeek: questionsPerWeek,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -16612,11 +20227,13 @@ class $$FamiliesTableTableManager
                 required String id,
                 required String name,
                 required DateTime createdAt,
+                Value<int> questionsPerWeek = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => FamiliesCompanion.insert(
                 id: id,
                 name: name,
                 createdAt: createdAt,
+                questionsPerWeek: questionsPerWeek,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -19476,6 +23093,8 @@ typedef $$CommentsTableCreateCompanionBuilder = CommentsCompanion Function({
   required String body,
   required DateTime createdAt,
   Value<DateTime?> deletedAt,
+  Value<String?> audioPath,
+  Value<int?> audioSeconds,
   Value<int> rowid,
 });
 typedef $$CommentsTableUpdateCompanionBuilder = CommentsCompanion Function({
@@ -19485,6 +23104,8 @@ typedef $$CommentsTableUpdateCompanionBuilder = CommentsCompanion Function({
   Value<String> body,
   Value<DateTime> createdAt,
   Value<DateTime?> deletedAt,
+  Value<String?> audioPath,
+  Value<int?> audioSeconds,
   Value<int> rowid,
 });
 
@@ -19524,6 +23145,16 @@ class $$CommentsTableFilterComposer
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get audioPath => $composableBuilder(
+    column: $table.audioPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get audioSeconds => $composableBuilder(
+    column: $table.audioSeconds,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -19566,6 +23197,16 @@ class $$CommentsTableOrderingComposer
     column: $table.deletedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get audioPath => $composableBuilder(
+    column: $table.audioPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get audioSeconds => $composableBuilder(
+    column: $table.audioSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$CommentsTableAnnotationComposer
@@ -19596,6 +23237,14 @@ class $$CommentsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get audioPath =>
+      $composableBuilder(column: $table.audioPath, builder: (column) => column);
+
+  GeneratedColumn<int> get audioSeconds => $composableBuilder(
+    column: $table.audioSeconds,
+    builder: (column) => column,
+  );
 }
 
 class $$CommentsTableTableManager
@@ -19632,6 +23281,8 @@ class $$CommentsTableTableManager
                 Value<String> body = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String?> audioPath = const Value.absent(),
+                Value<int?> audioSeconds = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CommentsCompanion(
                 id: id,
@@ -19640,6 +23291,8 @@ class $$CommentsTableTableManager
                 body: body,
                 createdAt: createdAt,
                 deletedAt: deletedAt,
+                audioPath: audioPath,
+                audioSeconds: audioSeconds,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -19650,6 +23303,8 @@ class $$CommentsTableTableManager
                 required String body,
                 required DateTime createdAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String?> audioPath = const Value.absent(),
+                Value<int?> audioSeconds = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CommentsCompanion.insert(
                 id: id,
@@ -19658,6 +23313,8 @@ class $$CommentsTableTableManager
                 body: body,
                 createdAt: createdAt,
                 deletedAt: deletedAt,
+                audioPath: audioPath,
+                audioSeconds: audioSeconds,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -19890,6 +23547,10 @@ typedef $$EventsTableCreateCompanionBuilder = EventsCompanion Function({
   Value<String?> updatedByMembershipId,
   Value<String?> invitees,
   Value<DateTime?> cancelledAt,
+  Value<DateTime?> previousStartsAt,
+  Value<String?> previousLocation,
+  Value<String?> cancelNote,
+  Value<bool> dateOpen,
   Value<int> rowid,
 });
 typedef $$EventsTableUpdateCompanionBuilder = EventsCompanion Function({
@@ -19907,6 +23568,10 @@ typedef $$EventsTableUpdateCompanionBuilder = EventsCompanion Function({
   Value<String?> updatedByMembershipId,
   Value<String?> invitees,
   Value<DateTime?> cancelledAt,
+  Value<DateTime?> previousStartsAt,
+  Value<String?> previousLocation,
+  Value<String?> cancelNote,
+  Value<bool> dateOpen,
   Value<int> rowid,
 });
 
@@ -19986,6 +23651,26 @@ class $$EventsTableFilterComposer
 
   ColumnFilters<DateTime> get cancelledAt => $composableBuilder(
     column: $table.cancelledAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get previousStartsAt => $composableBuilder(
+    column: $table.previousStartsAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get previousLocation => $composableBuilder(
+    column: $table.previousLocation,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cancelNote => $composableBuilder(
+    column: $table.cancelNote,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get dateOpen => $composableBuilder(
+    column: $table.dateOpen,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -20068,6 +23753,26 @@ class $$EventsTableOrderingComposer
     column: $table.cancelledAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<DateTime> get previousStartsAt => $composableBuilder(
+    column: $table.previousStartsAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get previousLocation => $composableBuilder(
+    column: $table.previousLocation,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cancelNote => $composableBuilder(
+    column: $table.cancelNote,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get dateOpen => $composableBuilder(
+    column: $table.dateOpen,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$EventsTableAnnotationComposer
@@ -20126,6 +23831,24 @@ class $$EventsTableAnnotationComposer
     column: $table.cancelledAt,
     builder: (column) => column,
   );
+
+  GeneratedColumn<DateTime> get previousStartsAt => $composableBuilder(
+    column: $table.previousStartsAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get previousLocation => $composableBuilder(
+    column: $table.previousLocation,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get cancelNote => $composableBuilder(
+    column: $table.cancelNote,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get dateOpen =>
+      $composableBuilder(column: $table.dateOpen, builder: (column) => column);
 }
 
 class $$EventsTableTableManager
@@ -20173,6 +23896,10 @@ class $$EventsTableTableManager
                 Value<String?> updatedByMembershipId = const Value.absent(),
                 Value<String?> invitees = const Value.absent(),
                 Value<DateTime?> cancelledAt = const Value.absent(),
+                Value<DateTime?> previousStartsAt = const Value.absent(),
+                Value<String?> previousLocation = const Value.absent(),
+                Value<String?> cancelNote = const Value.absent(),
+                Value<bool> dateOpen = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => EventsCompanion(
                 id: id,
@@ -20189,6 +23916,10 @@ class $$EventsTableTableManager
                 updatedByMembershipId: updatedByMembershipId,
                 invitees: invitees,
                 cancelledAt: cancelledAt,
+                previousStartsAt: previousStartsAt,
+                previousLocation: previousLocation,
+                cancelNote: cancelNote,
+                dateOpen: dateOpen,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -20207,6 +23938,10 @@ class $$EventsTableTableManager
                 Value<String?> updatedByMembershipId = const Value.absent(),
                 Value<String?> invitees = const Value.absent(),
                 Value<DateTime?> cancelledAt = const Value.absent(),
+                Value<DateTime?> previousStartsAt = const Value.absent(),
+                Value<String?> previousLocation = const Value.absent(),
+                Value<String?> cancelNote = const Value.absent(),
+                Value<bool> dateOpen = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => EventsCompanion.insert(
                 id: id,
@@ -20223,6 +23958,10 @@ class $$EventsTableTableManager
                 updatedByMembershipId: updatedByMembershipId,
                 invitees: invitees,
                 cancelledAt: cancelledAt,
+                previousStartsAt: previousStartsAt,
+                previousLocation: previousLocation,
+                cancelNote: cancelNote,
+                dateOpen: dateOpen,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -25475,6 +29214,18 @@ typedef $$SettingsTableProcessedTableManager =
 class $AppDatabaseManager {
   final _$AppDatabase _db;
   $AppDatabaseManager(this._db);
+  $$PersonLocationsTableTableManager get personLocations =>
+      $$PersonLocationsTableTableManager(_db, _db.personLocations);
+  $$CommentReactionsTableTableManager get commentReactions =>
+      $$CommentReactionsTableTableManager(_db, _db.commentReactions);
+  $$StickersTableTableManager get stickers =>
+      $$StickersTableTableManager(_db, _db.stickers);
+  $$WallSharesTableTableManager get wallShares =>
+      $$WallSharesTableTableManager(_db, _db.wallShares);
+  $$EventDateOptionsTableTableManager get eventDateOptions =>
+      $$EventDateOptionsTableTableManager(_db, _db.eventDateOptions);
+  $$EventDateVotesTableTableManager get eventDateVotes =>
+      $$EventDateVotesTableTableManager(_db, _db.eventDateVotes);
   $$FamiliesTableTableManager get families =>
       $$FamiliesTableTableManager(_db, _db.families);
   $$PersonsTableTableManager get persons =>

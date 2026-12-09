@@ -14,6 +14,8 @@ class Families extends Table {
   TextColumn get id => text()();
   TextColumn get name => text()();
   DateTimeColumn get createdAt => dateTime()();
+  // v15: cuántas preguntas salen cada semana (lo elige la familia).
+  IntColumn get questionsPerWeek => integer().withDefault(const Constant(1))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -205,9 +207,66 @@ class Comments extends Table {
   TextColumn get body => text()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
+  // v15: comentarios de voz.
+  TextColumn get audioPath => text().nullable()();
+  IntColumn get audioSeconds => integer().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
+}
+
+/// Reacción a un comentario (v15): una por membresía; puede ser un emoji o
+/// una pegatina de la familia («sticker:<id>»).
+@DataClassName('CommentReaction')
+class CommentReactions extends Table {
+  TextColumn get commentId => text()();
+  TextColumn get membershipId => text()();
+  TextColumn get kind => text()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {commentId, membershipId};
+}
+
+/// Pegatina hecha por alguien de la familia (v15), para reaccionar.
+@DataClassName('Sticker')
+class Stickers extends Table {
+  TextColumn get id => text()();
+  TextColumn get familyId => text()();
+  TextColumn get name => text()();
+  TextColumn get photoPath => text()();
+  TextColumn get createdByMembershipId => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Última posición que una persona comparte con la familia (v15). Solo
+/// existe mientras ella tiene activado «Compartir mi ubicación».
+@DataClassName('PersonLocation')
+class PersonLocations extends Table {
+  TextColumn get personId => text()();
+  RealColumn get latitude => real()();
+  RealColumn get longitude => real()();
+  RealColumn get accuracy => real().nullable()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {personId};
+}
+
+/// Publicación de otra persona que alguien añade a su muro (v15): por
+/// ejemplo, una en la que la han etiquetado.
+@DataClassName('WallShare')
+class WallShares extends Table {
+  TextColumn get postId => text()();
+  TextColumn get personId => text()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {postId, personId};
 }
 
 /// Una reacción por membresía y publicación. [kind] es el emoji elegido
@@ -242,6 +301,12 @@ class Events extends Table {
   // familia) y cuándo se canceló (el plan sigue visible, tachado).
   TextColumn get invitees => text().nullable()();
   DateTimeColumn get cancelledAt => dateTime().nullable()();
+  // v15: lo de antes de un cambio (se ve tachado junto a lo nuevo), la nota
+  // de quien lo cancela y si la fecha aún se está votando.
+  DateTimeColumn get previousStartsAt => dateTime().nullable()();
+  TextColumn get previousLocation => text().nullable()();
+  TextColumn get cancelNote => text().nullable()();
+  BoolColumn get dateOpen => boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -511,6 +576,29 @@ class ChatMessages extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Fecha posible de un plan cuya fecha se vota (v15).
+@DataClassName('EventDateOption')
+class EventDateOptions extends Table {
+  TextColumn get id => text()();
+  TextColumn get eventId => text()();
+  DateTimeColumn get startsAt => dateTime()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Voto de una persona a una fecha posible (puede votar varias).
+@DataClassName('EventDateVote')
+class EventDateVotes extends Table {
+  TextColumn get optionId => text()();
+  TextColumn get personId => text()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {optionId, personId};
+}
+
 /// Reacción a un mensaje del chat (una por persona; tocar otra la cambia).
 @DataClassName('ChatReaction')
 class ChatReactions extends Table {
@@ -576,6 +664,12 @@ class Settings extends Table {
 }
 
 @DriftDatabase(tables: [
+  PersonLocations,
+  CommentReactions,
+  Stickers,
+  WallShares,
+  EventDateOptions,
+  EventDateVotes,
   Families,
   Persons,
   PrivateDetails,
@@ -622,7 +716,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? driftDatabase(name: 'familia'));
 
   @override
-  int get schemaVersion => 14;
+  int get schemaVersion => 15;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -682,6 +776,21 @@ class AppDatabase extends _$AppDatabase {
           if (from < 14) {
             await m.addColumn(chatMessages, chatMessages.filePath);
             await m.addColumn(chatMessages, chatMessages.fileName);
+          }
+          if (from < 15) {
+            await m.addColumn(families, families.questionsPerWeek);
+            await m.addColumn(events, events.previousStartsAt);
+            await m.addColumn(events, events.previousLocation);
+            await m.addColumn(events, events.cancelNote);
+            await m.addColumn(events, events.dateOpen);
+            await m.addColumn(comments, comments.audioPath);
+            await m.addColumn(comments, comments.audioSeconds);
+            await m.createTable(commentReactions);
+            await m.createTable(stickers);
+            await m.createTable(wallShares);
+            await m.createTable(personLocations);
+            await m.createTable(eventDateOptions);
+            await m.createTable(eventDateVotes);
           }
         },
         beforeOpen: (_) async {

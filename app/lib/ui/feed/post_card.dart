@@ -8,6 +8,7 @@ import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
+import '../download.dart';
 import '../design.dart';
 import '../family/person_screen.dart';
 import '../memories/photo_viewer.dart';
@@ -39,6 +40,8 @@ class PostCard extends ConsumerWidget {
         : sameDay
             ? fmtRelative(p.publishedAt)
             : '${fmtRelative(p.publishedAt)} · del ${fmtShort(p.memoryDate)}';
+    // «Hace 3 horas · Todos»: lo publicado lo ve toda la familia.
+    final meta = '${when[0].toUpperCase()}${when.substring(1)} · Todos';
     final hasPhotos = view.media.isNotEmpty;
 
     // Autor: encima de la foto (con un velo) o, sin fotos, arriba del texto.
@@ -65,14 +68,29 @@ class PostCard extends ConsumerWidget {
                 children: [
                   Text(displayName(view.author),
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(14, pal.authorText, weight: FontWeight.w500)),
-                  Text(when, maxLines: 2, overflow: TextOverflow.ellipsis, style: mono(13, pal.authorMeta)),
+                  Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, style: mono(13, pal.authorMeta)),
                 ],
               ),
             ),
-            IconButton(
-              tooltip: 'Ver la publicación',
+            PopupMenuButton<String>(
+              tooltip: 'Más opciones',
               icon: Icon(PhosphorIconsBold.dotsThreeVertical, size: 24, color: pal.authorText),
-              onPressed: openDetail,
+              onSelected: (v) => v == 'descargar' ? downloadMedia(context, view.media) : openDetail(),
+              itemBuilder: (_) => [
+                const PopupMenuItem(
+                  value: 'ver',
+                  child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.open_in_full), title: Text('Ver la publicación')),
+                ),
+                if (hasPhotos)
+                  PopupMenuItem(
+                    value: 'descargar',
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.download_outlined),
+                      title: Text(view.media.length == 1 ? 'Descargar la foto' : 'Descargar las fotos'),
+                    ),
+                  ),
+              ],
             ),
           ],
         ),
@@ -193,7 +211,7 @@ class PostCard extends ConsumerWidget {
 }
 
 /// Fotos de una publicación, una a una a lo ancho (cuadradas), con «1/3»
-/// arriba a la derecha y puntos debajo. Al tocar se abre a pantalla completa.
+/// abajo en el centro y puntos debajo de la foto. Al tocar se abre a pantalla completa.
 class PhotoPager extends StatefulWidget {
   const PhotoPager(this.media, {super.key});
   final List<MediaFile> media;
@@ -209,59 +227,70 @@ class _PhotoPagerState extends State<PhotoPager> {
   Widget build(BuildContext context) {
     final media = widget.media;
     final many = media.length > 1;
-    return AspectRatio(
-      aspectRatio: 1,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          PageView.builder(
-            itemCount: media.length,
-            onPageChanged: (i) => setState(() => _page = i),
-            itemBuilder: (context, i) => GestureDetector(
-              onTap: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => PhotoViewer(media: media, initial: i))),
-              child: MediaThumb(media[i]),
-            ),
-          ),
-          if (many) ...[
-            Positioned(
-              right: 16,
-              bottom: 40,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 2, sigmaY: 2),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    color: const Color(0x66F6F6F4),
-                    child: Text('${_page + 1}/${media.length}', style: mono(14, const Color(0xFF1C1C1A))),
+    final k = Tokens.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AspectRatio(
+          aspectRatio: 1,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                PageView.builder(
+                  itemCount: media.length,
+                  onPageChanged: (i) => setState(() => _page = i),
+                  itemBuilder: (context, i) => GestureDetector(
+                    onTap: () => Navigator.push(
+                        context, MaterialPageRoute(builder: (_) => PhotoViewer(media: media, initial: i))),
+                    child: MediaThumb(media[i]),
                   ),
                 ),
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 16,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (var i = 0; i < media.length && i < 10; i++)
-                    Container(
-                      width: 6,
-                      height: 6,
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: i == _page ? Colors.white : Colors.white.withValues(alpha: 0.5),
+                if (many)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 16,
+                    child: Center(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 2, sigmaY: 2),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                            color: const Color(0x66F6F6F4),
+                            child: Text('${_page + 1}/${media.length}', style: mono(14, const Color(0xFF1A1A1A))),
+                          ),
+                        ),
                       ),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
-          ],
-        ],
-      ),
+          ),
+        ),
+        // Puntos debajo de la foto: el de la que se ve, oscuro.
+        if (many)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < media.length && i < 10; i++)
+                  Container(
+                    width: 6,
+                    height: 6,
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: i == _page ? k.text : k.storyBorder,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

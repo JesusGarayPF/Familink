@@ -83,10 +83,19 @@ class PostView {
 }
 
 class CommentView {
-  const CommentView(this.comment, this.author);
+  const CommentView(this.comment, this.author, {this.reactions = const {}, this.myReaction});
   final Comment comment;
   final Person author;
+
+  /// Reacción → cuántas (emoji o «sticker:<id>»).
+  final Map<String, int> reactions;
+  final String? myReaction;
+
+  bool get isVoice => comment.audioPath != null;
 }
+
+/// Prefijo de las reacciones que son pegatinas de la familia.
+const stickerPrefix = 'sticker:';
 
 class AlbumView {
   const AlbumView(this.album, this.cover, this.count);
@@ -112,11 +121,23 @@ class CalendarItem {
 }
 
 class EventDetail {
-  const EventDetail(this.event, this.responses);
+  const EventDetail(this.event, this.responses, {this.dateOptions = const []});
   final FamilyEvent event;
 
   /// personId → 'yes' | 'no' | 'maybe'
   final Map<String, String> responses;
+
+  /// Si la fecha se vota: cada fecha posible y quién la ha votado.
+  final List<DateChoice> dateOptions;
+
+  /// Cuántas personas han votado alguna fecha.
+  int get voters => {for (final o in dateOptions) ...o.voters}.length;
+}
+
+class DateChoice {
+  const DateChoice(this.option, this.voters);
+  final EventDateOption option;
+  final Set<String> voters;
 }
 
 class MemberReel {
@@ -464,14 +485,15 @@ class AppRepository {
         .write(PersonsCompanion(photoPath: Value(stored.thumbPath)));
   }
 
-  /// Publicaciones de una persona: las suyas y aquellas en las que sale.
+  /// Publicaciones del muro de una persona: las suyas y las de otros que
+  /// ella ha añadido a su muro (por ejemplo, una en la que la etiquetan).
+  /// Que la etiqueten no basta: se le avisa y ella decide.
   Future<List<PostView>> _personPosts(String familyId, String personId, String myMembershipId) async {
     final mids = await (db.select(db.memberships)..where((t) => t.personId.equals(personId)))
         .map((m) => m.id)
         .get();
-    final tagged = await (db.select(db.tags)
-          ..where((t) => t.personId.equals(personId) & t.postId.isNotNull()))
-        .map((t) => t.postId!)
+    final tagged = await (db.select(db.wallShares)..where((t) => t.personId.equals(personId)))
+        .map((t) => t.postId)
         .get();
     final posts = await (db.select(db.posts)
           ..where((t) =>
@@ -793,7 +815,7 @@ class AppRepository {
   }
 
   List<TableInfo> get _postTables =>
-      [db.posts, db.postMedia, db.mediaFiles, db.tags, db.reactions, db.comments, db.persons];
+      [db.posts, db.postMedia, db.mediaFiles, db.tags, db.reactions, db.comments, db.persons, db.wallShares];
 
   /// Persona de cada membresía de la familia (también de quien ya salió),
   /// en una sola consulta.
@@ -869,15 +891,130 @@ class AppRepository {
     await _audit(s.membership.id, 'restaurar_publicacion', postId);
   }
 
-  Stream<List<CommentView>> watchComments(String postId) =>
-      _watch([db.comments, db.persons, db.memberships], () async {
+  Stream<List<CommentView>> watchComments(String postId, {String? myMembershipId}) =>
+      _watch([db.comments, db.persons, db.memberships, db.commentReactions], () async {
         final comments = await (db.select(db.comments)
               ..where((t) => t.postId.equals(postId) & t.deletedAt.isNull())
               ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
             .get();
+        final reactions = comments.isEmpty
+            ? const <CommentReaction>[]
+            : await (db.select(db.commentReactions)..where((t) => t.commentId.isIn([for (final c in comments) c.id])))
+                .get();
         return [
-          for (final c in comments) CommentView(c, await _personOfMembership(c.authorMembershipId)),
+          for (final c in comments)
+            CommentView(
+              c,
+              await _personOfMembership(c.authorMembershipId),
+              reactions: {
+                for (final r in reactions.where((r) => r.commentId == c.id))
+                  r.kind: reactions.where((x) => x.commentId == c.id && x.kind == r.kind).length,
+              },
+              myReaction: reactions
+                  .where((r) => r.commentId == c.id && r.membershipId == myMembershipId)
+                  .firstOrNull
+                  ?.kind,
+            ),
         ];
+      });
+
+  /// Comentario de voz.
+  Future<void> addVoiceComment(Session s, String postId, {required String recordedPath, required int seconds}) async {
+    final (_, path) = await files.storeAudio(recordedPath);
+    await db.into(db.comments).insert(CommentsCompanion.insert(
+          id: newId(),
+          postId: postId,
+          authorMembershipId: s.membership.id,
+          body: voiceNoteText,
+          audioPath: Value(path),
+          audioSeconds: Value(seconds),
+          createdAt: DateTime.now(),
+        ));
+  }
+
+  /// Reaccionar a un comentario; la misma otra vez la quita.
+  Future<void> reactComment(String commentId, String membershipId, String kind) async {
+    final existing = await (db.select(db.commentReactions)
+          ..where((t) => t.commentId.equals(commentId) & t.membershipId.equals(membershipId)))
+        .getSingleOrNull();
+    if (existing != null && existing.kind == kind) {
+      await db.delete(db.commentReactions).delete(existing);
+    } else {
+      await db.into(db.commentReactions).insertOnConflictUpdate(CommentReactionsCompanion.insert(
+          commentId: commentId, membershipId: membershipId, kind: kind, createdAt: DateTime.now()));
+    }
+  }
+
+  // ------------------------------------------------- Pegatinas
+
+  Stream<List<Sticker>> watchStickers(String familyId) => _watch([db.stickers], () async {
+        return (db.select(db.stickers)
+              ..where((t) => t.familyId.equals(familyId) & t.deletedAt.isNull())
+              ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+            .get();
+      });
+
+  /// Guarda una pegatina ya dibujada (PNG). Devuelve su id.
+  Future<String> addSticker(Session s, {required String name, required List<int> png}) async {
+    final path = await files.storeSticker(png);
+    final id = newId();
+    await db.into(db.stickers).insert(StickersCompanion.insert(
+          id: id,
+          familyId: s.family.id,
+          name: name,
+          photoPath: path,
+          createdByMembershipId: s.membership.id,
+          createdAt: DateTime.now(),
+        ));
+    return id;
+  }
+
+  Future<void> deleteSticker(String id) => (db.update(db.stickers)..where((t) => t.id.equals(id)))
+      .write(StickersCompanion(deletedAt: Value(DateTime.now())));
+
+  // ------------------------------------------------- Localizador
+
+  /// Posiciones compartidas por la familia, de la más reciente a la más antigua.
+  Stream<List<(Person, PersonLocation)>> watchLocations(String familyId) =>
+      _watch([db.personLocations, db.persons, db.memberships], () async {
+        final people = {for (final pv in await _loadPersons(familyId)) pv.person.id: pv.person};
+        final rows = await (db.select(db.personLocations)..orderBy([(t) => OrderingTerm.desc(t.updatedAt)])).get();
+        return [
+          for (final r in rows)
+            if (people[r.personId] != null) (people[r.personId]!, r),
+        ];
+      });
+
+  Future<void> saveMyLocation(String personId, double lat, double lng, double? accuracy) =>
+      db.into(db.personLocations).insertOnConflictUpdate(PersonLocationsCompanion.insert(
+            personId: personId,
+            latitude: lat,
+            longitude: lng,
+            accuracy: Value(accuracy),
+            updatedAt: DateTime.now(),
+          ));
+
+  /// Dejar de compartir: se borra la posición de todos los dispositivos.
+  Future<void> forgetMyLocation(String personId) =>
+      (db.delete(db.personLocations)..where((t) => t.personId.equals(personId))).go();
+
+  // ------------------------------------------------- Mi muro
+
+  /// Añadir (o quitar) de mi muro una publicación de otra persona.
+  Future<void> setOnMyWall(String postId, String personId, bool on) async {
+    if (on) {
+      await db.into(db.wallShares).insertOnConflictUpdate(
+          WallSharesCompanion.insert(postId: postId, personId: personId, createdAt: DateTime.now()));
+    } else {
+      await (db.delete(db.wallShares)..where((t) => t.postId.equals(postId) & t.personId.equals(personId))).go();
+    }
+  }
+
+  Stream<bool> watchOnMyWall(String postId, String personId) => _watch([db.wallShares], () async {
+        final row = await (db.select(db.wallShares)
+              ..where((t) => t.postId.equals(postId) & t.personId.equals(personId)))
+            .getSingleOrNull();
+        return row != null;
       });
 
   Future<void> addComment(Session s, String postId, String body) =>
@@ -1008,24 +1145,35 @@ class AppRepository {
     required DateTime startsAt,
     required bool allDay,
     Set<String>? invitees,
-  }) =>
-      (db.update(db.events)..where((t) => t.id.equals(eventId))).write(EventsCompanion(
-        title: Value(title),
-        location: Value(location),
-        notes: Value(notes),
-        startsAt: Value(startsAt),
-        allDay: Value(allDay),
-        invitees: Value(_inviteesJson(invitees)),
-        updatedAt: Value(DateTime.now()),
-        updatedByMembershipId: Value(s.membership.id),
-      ));
+  }) async {
+    // Si cambia la fecha o el sitio, se guarda lo de antes para enseñarlo
+    // tachado junto a lo nuevo (las respuestas se mantienen).
+    final old = await (db.select(db.events)..where((t) => t.id.equals(eventId))).getSingle();
+    // La base de datos guarda segundos: se compara a esa precisión.
+    int secs(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
+    final dateChanged = secs(old.startsAt) != secs(startsAt) || old.allDay != allDay;
+    final placeChanged = (old.location ?? '') != (location ?? '');
+    await (db.update(db.events)..where((t) => t.id.equals(eventId))).write(EventsCompanion(
+      title: Value(title),
+      location: Value(location),
+      notes: Value(notes),
+      startsAt: Value(startsAt),
+      allDay: Value(allDay),
+      invitees: Value(_inviteesJson(invitees)),
+      updatedAt: Value(DateTime.now()),
+      updatedByMembershipId: Value(s.membership.id),
+      previousStartsAt: dateChanged && !old.dateOpen ? Value(old.startsAt) : const Value.absent(),
+      previousLocation: placeChanged ? Value(old.location ?? '') : const Value.absent(),
+    ));
+  }
 
   /// Cancelar un plan: sigue en el calendario, tachado, y se avisa a los
   /// invitados. Se puede volver a activar.
-  Future<void> setEventCancelled(Session s, String eventId, bool cancelled) async {
+  Future<void> setEventCancelled(Session s, String eventId, bool cancelled, {String? note}) async {
     final now = DateTime.now();
     await (db.update(db.events)..where((t) => t.id.equals(eventId))).write(EventsCompanion(
       cancelledAt: Value(cancelled ? now : null),
+      cancelNote: Value(cancelled && (note?.trim().isNotEmpty ?? false) ? note!.trim() : null),
       updatedAt: Value(now),
       updatedByMembershipId: Value(s.membership.id),
     ));
@@ -1081,9 +1229,10 @@ class AppRepository {
             }
           }
         }
-        // Cápsulas que ya se han abierto y son para mí.
+        // Cápsulas que ya se han abierto: solo en el muro de quien iba
+        // dirigida (si era para toda la familia, en el de todos).
         for (final c in await _loadCapsules(s)) {
-          if (c.isOpen && c.isForMe && c.capsule.opensAt.isAfter(since)) entries.add(CapsuleEntry(c));
+          if (c.isOpen && c.isAddressedToMe && c.capsule.opensAt.isAfter(since)) entries.add(CapsuleEntry(c));
         }
         entries.sort((a, b) => b.date.compareTo(a.date));
         final upcomingIds = [for (final c in upcoming) if (c.event != null) c.event!.id];
@@ -1099,6 +1248,23 @@ class AppRepository {
 
   /// Un ajuste de este dispositivo.
   Stream<String?> watchSetting(String name) => _watch([db.settings], () => sync.setting(name));
+
+  /// Hasta dónde he visto las historias de cada persona (solo en este
+  /// dispositivo): personId → fecha de la última publicación vista.
+  Stream<Map<String, DateTime>> watchStoriesSeen() => _watch([db.settings], () async {
+        final rows = await (db.select(db.settings)..where((t) => t.name.like('historia_vista:%'))).get();
+        return {
+          for (final r in rows)
+            if (DateTime.tryParse(r.content) != null) r.name.substring('historia_vista:'.length): DateTime.parse(r.content),
+        };
+      });
+
+  Future<void> markStorySeen(String personId, DateTime latest) async {
+    final key = 'historia_vista:$personId';
+    final before = DateTime.tryParse(await sync.setting(key) ?? '');
+    if (before != null && !latest.isAfter(before)) return;
+    await sync.setSetting(key, latest.toIso8601String());
+  }
 
   /// Tamaño de letra de la app: 1 normal, 1.15 grande, 1.3 muy grande.
   Stream<double> watchTextSize() =>
@@ -1240,13 +1406,86 @@ class AppRepository {
   }
 
   Stream<EventDetail?> watchEvent(String eventId) =>
-      _watch([db.events, db.attendances], () async {
+      _watch([db.events, db.attendances, db.eventDateOptions, db.eventDateVotes], () async {
         final e = await (db.select(db.events)..where((t) => t.id.equals(eventId)))
             .getSingleOrNull();
         if (e == null || e.deletedAt != null) return null;
         final att = await (db.select(db.attendances)..where((t) => t.eventId.equals(eventId))).get();
-        return EventDetail(e, {for (final a in att) a.personId: a.response});
+        final choices = <DateChoice>[];
+        if (e.dateOpen) {
+          final options = await (db.select(db.eventDateOptions)
+                ..where((t) => t.eventId.equals(eventId))
+                ..orderBy([(t) => OrderingTerm.asc(t.startsAt)]))
+              .get();
+          final votes = options.isEmpty
+              ? const <EventDateVote>[]
+              : await (db.select(db.eventDateVotes)..where((t) => t.optionId.isIn([for (final o in options) o.id])))
+                  .get();
+          for (final o in options) {
+            choices.add(DateChoice(o, {for (final v in votes) if (v.optionId == o.id) v.personId}));
+          }
+        }
+        return EventDetail(e, {for (final a in att) a.personId: a.response}, dateOptions: choices);
       });
+
+  /// Plan con la fecha por decidir: se proponen varias y la familia vota.
+  /// La fecha del plan es la primera propuesta hasta que se elija una.
+  Future<String> createDatePoll(
+    Session s, {
+    required String title,
+    String? location,
+    String? notes,
+    required List<DateTime> options,
+    required bool allDay,
+    Set<String>? invitees,
+  }) async {
+    final sorted = [...options]..sort();
+    final id = newId();
+    await db.transaction(() async {
+      await db.into(db.events).insert(EventsCompanion.insert(
+            id: id,
+            familyId: s.family.id,
+            title: title,
+            location: Value(location),
+            notes: Value(notes),
+            startsAt: sorted.first,
+            allDay: Value(allDay),
+            createdByMembershipId: s.membership.id,
+            createdAt: DateTime.now(),
+            invitees: Value(_inviteesJson(invitees)),
+            dateOpen: const Value(true),
+          ));
+      for (final d in sorted) {
+        await db.into(db.eventDateOptions).insert(
+            EventDateOptionsCompanion.insert(id: newId(), eventId: id, startsAt: d, createdAt: DateTime.now()));
+      }
+    });
+    return id;
+  }
+
+  /// Marca o desmarca una fecha posible (se pueden votar varias).
+  Future<void> voteDate(String optionId, String personId, bool on) async {
+    if (on) {
+      await db.into(db.eventDateVotes).insertOnConflictUpdate(
+          EventDateVotesCompanion.insert(optionId: optionId, personId: personId, createdAt: DateTime.now()));
+    } else {
+      await (db.delete(db.eventDateVotes)
+            ..where((t) => t.optionId.equals(optionId) & t.personId.equals(personId)))
+          .go();
+    }
+  }
+
+  /// Quien organiza elige la fecha: el plan pasa a tener fecha fija.
+  Future<void> chooseDate(Session s, String eventId, String optionId) async {
+    final o = await (db.select(db.eventDateOptions)..where((t) => t.id.equals(optionId))).getSingle();
+    await (db.update(db.events)..where((t) => t.id.equals(eventId))).write(EventsCompanion(
+      startsAt: Value(o.startsAt),
+      dateOpen: const Value(false),
+      updatedAt: Value(DateTime.now()),
+      updatedByMembershipId: Value(s.membership.id),
+    ));
+    await _audit(s.membership.id, 'elegir_fecha', eventId);
+  }
 
   Future<void> setAttendance(String eventId, String personId, String response) =>
       db.into(db.attendances).insertOnConflictUpdate(AttendancesCompanion.insert(
@@ -1436,38 +1675,97 @@ class AppRepository {
   static String _weekKey(DateTime monday) =>
       '${monday.year}-${monday.month.toString().padLeft(2, '0')}-${monday.day.toString().padLeft(2, '0')}';
 
-  /// La pregunta de esta semana. Si aún no existe, se crea con la propuesta
-  /// más antigua de la familia o, si no hay, con una del banco. El id
-  /// depende de la semana, así dos dispositivos no crean dos preguntas.
+  /// La primera pregunta de esta semana (la de siempre).
   Stream<QuestionView?> watchCurrentQuestion(Session s) =>
-      _watch([db.weeklyQuestions, db.questionAnswers, db.persons], () async {
+      watchCurrentQuestions(s).map((l) => l.isEmpty ? null : l.first);
+
+  /// Las preguntas de esta semana: tantas como haya elegido la familia y,
+  /// además, las que se hayan pedido de más («Otra pregunta»). Las que
+  /// faltan se crean con la propuesta más antigua de la familia o, si no
+  /// hay, con una del banco que aún no haya salido. El id depende de la
+  /// semana, así dos dispositivos no crean dos preguntas.
+  Stream<List<QuestionView>> watchCurrentQuestions(Session s) =>
+      _watch([db.weeklyQuestions, db.questionAnswers, db.persons, db.families], () async {
         final monday = weekStartOf(DateTime.now());
-        final id = '${s.family.id}-semana-${_weekKey(monday)}';
-        var q = await (db.select(db.weeklyQuestions)..where((t) => t.id.equals(id))).getSingleOrNull();
-        if (q == null) {
-          final proposal = await (db.select(db.weeklyQuestions)
-                ..where((t) => t.familyId.equals(s.family.id) & t.weekStart.isNull() & t.deletedAt.isNull())
-                ..orderBy([(t) => OrderingTerm.asc(t.createdAt)])
-                ..limit(1))
-              .getSingleOrNull();
-          final weekNumber = monday.difference(DateTime(2024, 1, 1)).inDays ~/ 7;
-          final body = proposal?.body ?? questionBank[weekNumber % questionBank.length];
-          await db.into(db.weeklyQuestions).insertOnConflictUpdate(WeeklyQuestionsCompanion.insert(
-                id: id,
-                familyId: s.family.id,
-                body: body,
-                weekStart: Value(monday),
-                proposedByMembershipId: Value(proposal?.proposedByMembershipId),
-                createdAt: DateTime.now(),
-              ));
-          if (proposal != null) {
-            await (db.update(db.weeklyQuestions)..where((t) => t.id.equals(proposal.id)))
-                .write(WeeklyQuestionsCompanion(deletedAt: Value(DateTime.now())));
-          }
-          q = await (db.select(db.weeklyQuestions)..where((t) => t.id.equals(id))).getSingle();
+        final family = await (db.select(db.families)..where((t) => t.id.equals(s.family.id))).getSingleOrNull();
+        final count = (family?.questionsPerWeek ?? 1).clamp(1, 3);
+        final base = '${s.family.id}-semana-${_weekKey(monday)}';
+        for (var i = 0; i < count; i++) {
+          final id = i == 0 ? base : '$base-$i';
+          final exists = await (db.select(db.weeklyQuestions)..where((t) => t.id.equals(id))).getSingleOrNull();
+          if (exists == null) await _newQuestion(s, id, monday, slot: i);
         }
-        return _questionView(q, s);
+        final rows = await (db.select(db.weeklyQuestions)
+              ..where((t) =>
+                  t.familyId.equals(s.family.id) & t.weekStart.equals(monday) & t.deletedAt.isNull())
+              ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+            .get();
+        // Las de la semana en su orden; las pedidas de más, detrás.
+        int rank(WeeklyQuestion q) {
+          if (q.id == base) return 0;
+          final m = RegExp(r'-semana-[\d-]+-(\d)$').firstMatch(q.id);
+          return m != null && q.id.startsWith(base) ? int.parse(m.group(1)!) : 10;
+        }
+        rows.sort((a, b) {
+          final r = rank(a).compareTo(rank(b));
+          return r != 0 ? r : a.createdAt.compareTo(b.createdAt);
+        });
+        return [
+          for (final q in rows)
+            if (rank(q) < count || rank(q) == 10) await _questionView(q, s),
+        ];
       });
+
+  /// Crea una pregunta de esta semana: la propuesta más antigua de la
+  /// familia (que se gasta) o una del banco que no haya salido aún.
+  Future<void> _newQuestion(Session s, String id, DateTime monday, {int slot = 0}) async {
+    final proposal = await (db.select(db.weeklyQuestions)
+          ..where((t) => t.familyId.equals(s.family.id) & t.weekStart.isNull() & t.deletedAt.isNull())
+          ..orderBy([(t) => OrderingTerm.asc(t.createdAt)])
+          ..limit(1))
+        .getSingleOrNull();
+    var body = proposal?.body;
+    if (body == null) {
+      final used = (await (db.select(db.weeklyQuestions)..where((t) => t.familyId.equals(s.family.id))).get())
+          .map((q) => q.body)
+          .toSet();
+      final weekNumber = monday.difference(DateTime(2024, 1, 1)).inDays ~/ 7;
+      final start = weekNumber * 3 + slot;
+      body = questionBank[start % questionBank.length];
+      for (var k = 0; k < questionBank.length; k++) {
+        final candidate = questionBank[(start + k) % questionBank.length];
+        if (!used.contains(candidate)) {
+          body = candidate;
+          break;
+        }
+      }
+    }
+    await db.into(db.weeklyQuestions).insertOnConflictUpdate(WeeklyQuestionsCompanion.insert(
+          id: id,
+          familyId: s.family.id,
+          body: body!,
+          weekStart: Value(monday),
+          proposedByMembershipId: Value(proposal?.proposedByMembershipId),
+          createdAt: DateTime.now(),
+        ));
+    if (proposal != null) {
+      await (db.update(db.weeklyQuestions)..where((t) => t.id.equals(proposal.id)))
+          .write(WeeklyQuestionsCompanion(deletedAt: Value(DateTime.now())));
+    }
+  }
+
+  /// «Otra pregunta»: saca ya la siguiente (propuesta o del banco) para
+  /// esta semana. Devuelve su id.
+  Future<String> askAnotherQuestion(Session s) async {
+    final id = newId();
+    await _newQuestion(s, id, weekStartOf(DateTime.now()), slot: 7);
+    return id;
+  }
+
+  /// Cuántas preguntas salen cada semana (de 1 a 3), para toda la familia.
+  Future<void> setQuestionsPerWeek(Session s, int n) =>
+      (db.update(db.families)..where((t) => t.id.equals(s.family.id)))
+          .write(FamiliesCompanion(questionsPerWeek: Value(n.clamp(1, 3))));
 
   Stream<QuestionView?> watchQuestion(Session s, String id) =>
       _watch([db.weeklyQuestions, db.questionAnswers, db.persons], () async {
@@ -1849,7 +2147,20 @@ class AppRepository {
               t.authorMembershipId.equals(me).not() &
               t.publishedAt.isBiggerThanValue(since)))
         .get();
+    // Donde me etiquetan, el aviso es otro: que salgo y que puedo
+    // añadirla a mi muro.
+    final taggedMe = (await (db.select(db.tags)
+              ..where((t) => t.personId.equals(s.person.id) & t.postId.isNotNull()))
+            .map((t) => t.postId!)
+            .get())
+        .toSet();
     for (final p in posts) {
+      if (taggedMe.contains(p.id)) {
+        out.add(ActivityItem('etiqueta:${p.id}', ActivityKind.tagged, p.publishedAt, await who(p.authorMembershipId),
+            'te ha etiquetado en una publicación',
+            detail: 'Ábrela si quieres añadirla a tu muro', targetId: p.id));
+        continue;
+      }
       final n = (await (db.select(db.postMedia)..where((t) => t.postId.equals(p.id))).get()).length;
       final what = n == 0 ? 'ha publicado' : n == 1 ? 'ha compartido una foto' : 'ha compartido $n fotos';
       out.add(ActivityItem('post:${p.id}', ActivityKind.post, p.publishedAt, await who(p.authorMembershipId), what,
@@ -2495,14 +2806,17 @@ class CapsuleView {
   final String myPersonId;
 
   bool get isOpen => !capsule.opensAt.isAfter(DateTime.now());
-  bool get isForMe => recipients.isEmpty || recipients.any((p) => p.id == myPersonId) || isMine;
+  bool get isForMe => isAddressedToMe || isMine;
+
+  /// Va dirigida a mí (o a toda la familia), sin contar que la escribí yo.
+  bool get isAddressedToMe => recipients.isEmpty || recipients.any((p) => p.id == myPersonId);
 
   /// Antes de abrirse, solo el autor ve el contenido.
   bool get canSeeContent => isMine || (isOpen && isForMe);
 }
 
 
-enum ActivityKind { post, comment, event, eventChanged, attendance, joined }
+enum ActivityKind { post, comment, event, eventChanged, attendance, joined, tagged }
 
 /// Una novedad de la bandeja: «Ana ha comentado tu publicación».
 class ActivityItem {

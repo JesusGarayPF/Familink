@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/providers.dart';
+import '../sync/keep_awake.dart';
 import '../sync/mobile_data.dart';
 import '../update/installer.dart';
 import '../update/update_check.dart';
@@ -145,6 +146,22 @@ class SettingsScreen extends ConsumerWidget {
                 onChanged: (on) async {
                   await ref.read(syncStoreProvider).setSetting(mobileDataSetting, on ? 'si' : 'no');
                   if (on) ref.read(syncServiceProvider).syncFiles();
+                },
+              ),
+            ),
+          // En el PC (Windows): que no se suspenda solo mientras hace de servidor.
+          if (Platform.isWindows)
+            StreamBuilder<String?>(
+              stream: ref.watch(repoProvider).watchSetting(awakeSetting),
+              builder: (context, snap) => SwitchListTile(
+                secondary: const Icon(Icons.power_settings_new),
+                title: const Text('No dejar que el PC se suspenda'),
+                subtitle: const Text('Mientras Familink está abierto, los móviles pueden ponerse al día '
+                    'aunque nadie use el ordenador. La pantalla sí se apaga y se bloquea como siempre.'),
+                value: snap.data != 'no',
+                onChanged: (on) async {
+                  await ref.read(syncStoreProvider).setSetting(awakeSetting, on ? 'si' : 'no');
+                  keepSystemAwake(on);
                 },
               ),
             ),

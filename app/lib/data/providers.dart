@@ -44,6 +44,9 @@ final nodeServerProvider = Provider<NodeServer>((ref) {
 /// Tamaño de letra elegido en Ajustes (1 = normal). Se suma al del sistema.
 final textSizeProvider = StreamProvider<double>((ref) => ref.watch(repoProvider).watchTextSize());
 
+/// Historias ya vistas en este dispositivo: personId → última vista.
+final storiesSeenProvider = StreamProvider<Map<String, DateTime>>((ref) => ref.watch(repoProvider).watchStoriesSeen());
+
 /// Aspecto de la app (Ajustes): automático, claro, oscuro o colorido.
 final lookProvider = StreamProvider<Look>((ref) => ref.watch(repoProvider).watchSetting('aspecto').map(Look.parse));
 
@@ -126,7 +129,22 @@ final postProvider =StreamProvider.family<PostView?, String>(
 );
 
 final commentsProvider = StreamProvider.family<List<CommentView>, String>(
-  (ref, postId) => ref.watch(repoProvider).watchComments(postId),
+  (ref, postId) => ref.watch(repoProvider).watchComments(postId, myMembershipId: _session(ref).membership.id),
+);
+
+/// Pegatinas de la familia.
+final stickersProvider = StreamProvider<List<Sticker>>(
+  (ref) => ref.watch(repoProvider).watchStickers(_session(ref).family.id),
+);
+
+/// Dónde está cada uno (solo quien lo comparte).
+final locationsProvider = StreamProvider<List<(Person, PersonLocation)>>(
+  (ref) => ref.watch(repoProvider).watchLocations(_session(ref).family.id),
+);
+
+/// Si una publicación de otra persona está en mi muro.
+final onMyWallProvider = StreamProvider.family<bool, String>(
+  (ref, postId) => ref.watch(repoProvider).watchOnMyWall(postId, _session(ref).person.id),
 );
 
 /// Archivo de fotos; con un personId, solo las de esa persona.
@@ -197,6 +215,11 @@ final reactionKindsProvider = StreamProvider<List<ReactionKind>>(
 
 final currentQuestionProvider = StreamProvider<QuestionView?>(
   (ref) => ref.watch(repoProvider).watchCurrentQuestion(_session(ref)),
+);
+
+/// Todas las preguntas de esta semana (una o varias, según la familia).
+final currentQuestionsProvider = StreamProvider<List<QuestionView>>(
+  (ref) => ref.watch(repoProvider).watchCurrentQuestions(_session(ref)),
 );
 
 final questionProvider = StreamProvider.family<QuestionView?, String>(

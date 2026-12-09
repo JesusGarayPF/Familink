@@ -44,7 +44,7 @@ class _CapsuleViewerState extends ConsumerState<CapsuleViewer> with SingleTicker
               pinned: true,
               expandedHeight: 230,
               foregroundColor: Colors.white,
-              backgroundColor: const Color(0xFF4B3B8F),
+              backgroundColor: const Color(0xFF34312D),
               actions: [
                 if (c.isMine && !c.isOpen) ...[
                   IconButton(

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../data/database.dart';
+import 'design.dart';
 
 String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
@@ -351,7 +352,13 @@ class SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 24, 8, 8),
       child: Row(
         children: [
-          Expanded(child: Text(text, style: Theme.of(context).textTheme.titleMedium)),
+          // Como las etiquetas del diseño: Geist Mono, en gris.
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(text, style: mono(14, Tokens.of(context).textSoft, weight: FontWeight.w500, letterSpacing: 0.3)),
+            ),
+          ),
           if (trailing != null) trailing!,
         ],
       ),

@@ -5,6 +5,8 @@ import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
+import '../components.dart';
+import '../design.dart';
 
 class EventFormScreen extends ConsumerStatefulWidget {
   const EventFormScreen({super.key, this.initialDate, this.event});
@@ -28,6 +30,26 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
   late TimeOfDay _time =
       widget.event == null ? const TimeOfDay(hour: 14, minute: 0) : TimeOfDay.fromDateTime(widget.event!.startsAt);
   late bool _allDay = widget.event?.allDay ?? false;
+
+  /// Plan nuevo con la fecha por decidir: se proponen varias y se vota.
+  bool _poll = false;
+  final List<DateTime> _options = [];
+
+  Future<void> _addOption() async {
+    final d = await pickDate(context, _options.isEmpty ? _date : _options.last.add(const Duration(days: 1)));
+    if (d == null || !mounted) return;
+    var at = DateTime(d.year, d.month, d.day);
+    if (!_allDay) {
+      final t = await showTimePicker(context: context, initialTime: _time);
+      if (t == null) return;
+      _time = t;
+      at = DateTime(d.year, d.month, d.day, t.hour, t.minute);
+    }
+    if (_options.contains(at)) return;
+    setState(() => _options
+      ..add(at)
+      ..sort());
+  }
 
   /// Invitados; null: toda la familia (lo normal).
   late Set<String>? _invitees = widget.event == null ? null : inviteesOf(widget.event!);
@@ -105,7 +127,15 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
         : DateTime(_date.year, _date.month, _date.day, _time.hour, _time.minute);
     String? opt(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
     final repo = ref.read(repoProvider);
-    if (widget.event == null) {
+    if (widget.event == null && _poll) {
+      await repo.createDatePoll(s,
+          title: _title.text.trim(),
+          location: opt(_location),
+          notes: opt(_notes),
+          options: _options,
+          allDay: _allDay,
+          invitees: _invitees);
+    } else if (widget.event == null) {
       await repo.createEvent(s,
           title: _title.text.trim(),
           location: opt(_location),
@@ -140,23 +170,68 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 16),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.event_outlined),
-            title: const Text('Día'),
-            subtitle: Text('${fmtWeekday(_date)}, ${fmtDay(_date)}'),
-            onTap: () async {
-              final d = await pickDate(context, _date);
-              if (d != null) setState(() => _date = d);
-            },
-          ),
+          if (widget.event == null)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Aún no sé el día'),
+              subtitle: const Text('Propón varias fechas y que la familia vote'),
+              value: _poll,
+              onChanged: (v) => setState(() => _poll = v),
+            ),
+          if (_poll) ...[
+            for (final o in _options)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.event_outlined),
+                title: Text(planWhen(o, allDay: _allDay), style: mono(16, Tokens.of(context).text)),
+                trailing: IconButton(
+                  tooltip: 'Quitar esta fecha',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => setState(() => _options.remove(o)),
+                ),
+              ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.add),
+                label: Text(_options.isEmpty ? 'Añadir una fecha posible' : 'Añadir otra fecha'),
+                onPressed: _addOption,
+              ),
+            ),
+            if (_options.length < 2)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('Hacen falta al menos dos fechas.', style: TextStyle(color: Tokens.of(context).textSoft)),
+              ),
+          ] else
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.event_outlined),
+              title: const Text('Día'),
+              subtitle: Text('${fmtWeekday(_date)}, ${fmtDay(_date)}'),
+              onTap: () async {
+                final d = await pickDate(context, _date);
+                if (d != null) setState(() => _date = d);
+              },
+            ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Todo el día'),
             value: _allDay,
-            onChanged: (v) => setState(() => _allDay = v),
+            onChanged: (v) => setState(() {
+              _allDay = v;
+              if (v) {
+                for (var i = 0; i < _options.length; i++) {
+                  _options[i] = DateUtils.dateOnly(_options[i]);
+                }
+                final unique = _options.toSet().toList()..sort();
+                _options
+                  ..clear()
+                  ..addAll(unique);
+              }
+            }),
           ),
-          if (!_allDay)
+          if (!_allDay && !_poll)
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.schedule),
@@ -199,7 +274,10 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
             const Text('Al guardar, se avisará del cambio a los invitados.'),
           ],
           const SizedBox(height: 24),
-          FilledButton(onPressed: _title.text.trim().isEmpty ? null : _save, child: const Text('Guardar')),
+          FilledButton(
+            onPressed: _title.text.trim().isEmpty || (_poll && _options.length < 2) ? null : _save,
+            child: Text(_poll ? 'Proponer las fechas' : 'Guardar'),
+          ),
         ],
       ),
     );

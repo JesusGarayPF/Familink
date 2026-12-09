@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
+import 'locator_screen.dart';
 import '../design.dart';
 import '../settings_screen.dart';
 import '../sync/invite_sheet.dart';
@@ -118,39 +119,30 @@ class FamilyScreen extends ConsumerWidget {
             // Mi perfil, destacado arriba.
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Material(
-                borderRadius: BorderRadius.circular(24),
-                clipBehavior: Clip.antiAlias,
-                child: Ink(
-                  decoration: BoxDecoration(gradient: personGradient(me)),
-                  child: InkWell(
-                    onTap: () => Navigator.push(
-                        context, MaterialPageRoute(builder: (_) => PersonScreen(personId: me.id))),
-                    child: Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(3),
-                            decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
-                            child: PersonAvatar(me, radius: 32),
+              child: Card(
+                margin: EdgeInsets.zero,
+                child: InkWell(
+                  onTap: () => Navigator.push(
+                      context, MaterialPageRoute(builder: (_) => PersonScreen(personId: me.id))),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        PersonAvatar(me, radius: 32),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(me.name,
+                                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.2)),
+                              const SizedBox(height: 2),
+                              Text('Ver mi perfil y mi muro', style: mono(13, Tokens.of(context).textSoft)),
+                            ],
                           ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(me.name,
-                                    style: const TextStyle(
-                                        color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
-                                const Text('Ver mi perfil y mi muro',
-                                    style: TextStyle(color: Colors.white70, fontSize: 15)),
-                              ],
-                            ),
-                          ),
-                          const Icon(Icons.chevron_right, color: Colors.white),
-                        ],
-                      ),
+                        ),
+                        Icon(Icons.chevron_right, color: Tokens.of(context).textMuted),
+                      ],
                     ),
                   ),
                 ),
@@ -166,6 +158,14 @@ class FamilyScreen extends ConsumerWidget {
             ),
             ListTile(
               contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              leading: const Icon(Icons.location_on_outlined),
+              title: const Text('¿Dónde estamos?'),
+              subtitle: const Text('Quién comparte su ubicación con la familia'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LocatorScreen())),
+            ),
+            ListTile(
+              contentPadding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
               leading: const Icon(Icons.account_tree_outlined),
               title: const Text('Árbol genealógico'),
               subtitle: const Text('Padres, abuelos, hijos… e importar un GEDCOM'),
@@ -175,7 +175,7 @@ class FamilyScreen extends ConsumerWidget {
             if (admins < 2)
               Card(
                 margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                color: Theme.of(context).colorScheme.secondaryContainer,
+                color: Tokens.of(context).amberSoft,
                 child: const Padding(
                   padding: EdgeInsets.all(16),
                   child: Text(

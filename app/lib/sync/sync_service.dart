@@ -506,6 +506,11 @@ class SyncService {
   int _uploadFails = 0;
   Timer? _uploadRetry;
 
+  /// Si hay fotos propias subiéndose o si la última subida falló (para
+  /// «Subiendo…» y «Reintentar» en tu historia).
+  final uploadState = ValueNotifier(UploadState.idle);
+  int _putting = 0;
+
   /// Primera espera para volver a subir lo que falló (luego crece, hasta 2 min).
   Duration uploadRetryBase = const Duration(seconds: 15);
 
@@ -557,10 +562,12 @@ class SyncService {
           }),
       ]);
       if (results.every((ok) => ok)) {
+        uploadState.value = UploadState.idle;
         _uploadedUpTo = mine;
         _uploadFails = 0;
         _uploadRetry?.cancel();
       } else {
+        uploadState.value = UploadState.failed;
         _uploadFails++;
         _uploadRetry?.cancel();
         final wait = uploadRetryBase * _uploadFails;
@@ -638,13 +645,24 @@ class SyncService {
     final sig = Object.hashAll([for (final f in mine) '${f['kind']}/${f['name']}']);
     if (_filesSent[url] == sig) return;
     final res = await _post(url, familyId, cipher, 'files/missing', {'files': mine});
-    for (final f in (res['missing'] as List).cast<Map>()) {
-      final kind = f['kind'] as String, name = f['name'] as String;
-      final bytes = await (await files.local(kind, name)).readAsBytes();
-      final r = await _http
-          .put(_uri(url, familyId, 'files/$kind/$name'), body: await cipher.seal(bytes))
-          .timeout(const Duration(minutes: 3));
-      if (r.statusCode != 200) throw Exception('HTTP ${r.statusCode} al subir $name');
+    final missing = (res['missing'] as List).cast<Map>();
+    if (missing.isNotEmpty) {
+      _putting++;
+      uploadState.value = UploadState.uploading;
+    }
+    try {
+      for (final f in missing) {
+        final kind = f['kind'] as String, name = f['name'] as String;
+        final bytes = await (await files.local(kind, name)).readAsBytes();
+        final r = await _http
+            .put(_uri(url, familyId, 'files/$kind/$name'), body: await cipher.seal(bytes))
+            .timeout(const Duration(minutes: 3));
+        if (r.statusCode != 200) throw Exception('HTTP ${r.statusCode} al subir $name');
+      }
+    } finally {
+      if (missing.isNotEmpty && --_putting == 0 && uploadState.value == UploadState.uploading) {
+        uploadState.value = UploadState.idle;
+      }
     }
     _filesSent[url] = sig;
   }
@@ -726,7 +744,10 @@ class SyncService {
     _filesRetry?.cancel();
     _uploadRetry?.cancel();
     _http.close();
+    uploadState.dispose();
     status.dispose();
     filesStatus.dispose();
   }
 }
+
+enum UploadState { idle, uploading, failed }

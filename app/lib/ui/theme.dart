@@ -36,10 +36,18 @@ abstract final class Brand {
 ThemeData buildTheme(Brightness brightness, {bool colorful = false}) {
   final dark = brightness == Brightness.dark;
   final seeded = ColorScheme.fromSeed(seedColor: Brand.sage, brightness: brightness);
+  // Acción principal casi negra (blanca en oscuro), como los botones
+  // «Votar fecha» o el «Voy» elegido del diseño; el salvia queda de acento.
   final scheme = dark
       ? seeded.copyWith(
-          primary: const Color(0xFFA9C7B6),
-          secondary: const Color(0xFFA9BED6),
+          primary: Colors.white,
+          onPrimary: Brand.ink,
+          primaryContainer: const Color(0xFF4A4A46),
+          onPrimaryContainer: Colors.white,
+          secondary: const Color(0xFFA9C7B6),
+          onSecondary: Brand.ink,
+          secondaryContainer: const Color(0xFF3B4A41),
+          onSecondaryContainer: const Color(0xFFD9E4DC),
           tertiary: const Color(0xFF8FB09F),
           // Grises neutros del tema Oscuro del diseño (#2B2B2B y #373737).
           surface: const Color(0xFF2B2B2B),
@@ -53,14 +61,14 @@ ThemeData buildTheme(Brightness brightness, {bool colorful = false}) {
           outlineVariant: const Color(0xFF4A4A47),
         )
       : seeded.copyWith(
-          primary: Brand.sage,
+          primary: const Color(0xFF1E1E1C),
           onPrimary: Colors.white,
-          primaryContainer: Brand.sageContainer,
-          onPrimaryContainer: const Color(0xFF1F3329),
-          secondary: Brand.slate,
+          primaryContainer: const Color(0xFFE9E8E3),
+          onPrimaryContainer: Brand.ink,
+          secondary: Brand.sage,
           onSecondary: Colors.white,
-          secondaryContainer: Brand.slateContainer,
-          onSecondaryContainer: const Color(0xFF1F3248),
+          secondaryContainer: Brand.sageContainer,
+          onSecondaryContainer: const Color(0xFF1F3329),
           // Los degradados de la app van de primary a tertiary: con un
           // salvia más claro quedan suaves, como en el diseño.
           tertiary: Brand.sageLight,
@@ -79,13 +87,18 @@ ThemeData buildTheme(Brightness brightness, {bool colorful = false}) {
   final background = dark ? const Color(0xFF262626) : Brand.background;
   final cardColor = dark ? const Color(0xFF2B2B2B) : Brand.card;
   final border = dark ? const Color(0xFF4A4A47) : Brand.border;
+  final cardBorder = dark ? const Color(0xFF3A3A38) : const Color(0xFFE9E8E3);
+  final field = dark ? const Color(0xFF373737) : Brand.block;
+  final ink = dark ? Colors.white : Brand.ink;
 
   final base = ThemeData(colorScheme: scheme, useMaterial3: true, fontFamily: sansFamily);
   final text = base.textTheme;
   final textTheme = text.copyWith(
-    headlineMedium: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
-    headlineSmall: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
-    titleLarge: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+    // Títulos en Instrument Sans SemiBold, algo apretados, como en Figma.
+    headlineLarge: text.headlineLarge?.copyWith(fontWeight: FontWeight.w600, letterSpacing: -0.4),
+    headlineMedium: text.headlineMedium?.copyWith(fontWeight: FontWeight.w600, letterSpacing: -0.3),
+    headlineSmall: text.headlineSmall?.copyWith(fontWeight: FontWeight.w600, letterSpacing: -0.24),
+    titleLarge: text.titleLarge?.copyWith(fontWeight: FontWeight.w600, letterSpacing: -0.2),
     titleMedium: text.titleMedium?.copyWith(fontSize: 17, fontWeight: FontWeight.w600),
     titleSmall: text.titleSmall?.copyWith(fontSize: 16, fontWeight: FontWeight.w600),
     bodyLarge: text.bodyLarge?.copyWith(fontSize: 17),
@@ -96,11 +109,12 @@ ThemeData buildTheme(Brightness brightness, {bool colorful = false}) {
     labelSmall: text.labelSmall?.copyWith(fontSize: 13),
   );
 
-  const buttonSize = Size(64, 56);
-  const buttonText = TextStyle(fontFamily: sansFamily, fontSize: 17, fontWeight: FontWeight.w600);
+  const buttonSize = Size(64, 52);
+  const buttonText = TextStyle(fontFamily: sansFamily, fontSize: 16, fontWeight: FontWeight.w500);
   final rounded = RoundedRectangleBorder(borderRadius: BorderRadius.circular(20));
+  const pill = StadiumBorder();
   return base.copyWith(
-    extensions: [dark ? Palette.dark : (colorful ? Palette.colorful : Palette.light)],
+    extensions: [dark ? Palette.dark : (colorful ? Palette.colorful : Palette.light), dark ? Tokens.dark : Tokens.light],
     scaffoldBackgroundColor: background,
     canvasColor: background,
     textTheme: textTheme,
@@ -113,19 +127,37 @@ ThemeData buildTheme(Brightness brightness, {bool colorful = false}) {
       centerTitle: false,
       titleTextStyle: textTheme.titleLarge?.copyWith(color: scheme.onSurface, fontSize: 22),
     ),
+    // Botones en píldora, como «Votar fecha» y las opciones de RSVP.
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(minimumSize: buttonSize, textStyle: buttonText),
+      style: FilledButton.styleFrom(minimumSize: buttonSize, textStyle: buttonText, shape: pill),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        minimumSize: buttonSize,
+        textStyle: buttonText,
+        shape: pill,
+        elevation: 0,
+        backgroundColor: cardColor,
+        foregroundColor: ink,
+      ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         minimumSize: buttonSize,
         textStyle: buttonText,
+        shape: pill,
+        foregroundColor: ink,
         backgroundColor: cardColor,
         side: BorderSide(color: border, width: 1.5),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(minimumSize: const Size(48, 48), textStyle: textTheme.labelLarge),
+      style: TextButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        textStyle: textTheme.labelLarge,
+        foregroundColor: ink,
+        shape: pill,
+      ),
     ),
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
@@ -134,7 +166,8 @@ ThemeData buildTheme(Brightness brightness, {bool colorful = false}) {
       backgroundColor: scheme.primary,
       foregroundColor: scheme.onPrimary,
       elevation: 2,
-      extendedTextStyle: buttonText,
+      shape: pill,
+      extendedTextStyle: buttonText.copyWith(fontSize: 17),
     ),
     // Barra inferior opaca: en el vídeo era translúcida sobre las fotos y
     // perdía contraste.
@@ -155,39 +188,57 @@ ThemeData buildTheme(Brightness brightness, {bool colorful = false}) {
       ),
     ),
     navigationRailTheme: NavigationRailThemeData(
-      backgroundColor: cardColor,
+      backgroundColor: background,
       indicatorColor: scheme.primaryContainer,
       selectedLabelTextStyle: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: scheme.onSurface),
       unselectedLabelTextStyle: TextStyle(fontSize: 15, color: scheme.onSurface),
     ),
+    // Campos rellenos en gris cálido (bg/surface) con esquinas de 12; al
+    // escribir, borde oscuro de 2 para que se vea bien dónde se está.
     inputDecorationTheme: InputDecorationTheme(
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       filled: true,
-      fillColor: cardColor,
+      fillColor: field,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: border)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: border)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: ink, width: 2)),
+      labelStyle: TextStyle(color: scheme.onSurfaceVariant),
+      floatingLabelStyle: TextStyle(color: ink, fontWeight: FontWeight.w500),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     ),
-    // Tarjetas blancas, planas y con un borde fino, como en el diseño.
+    // Tarjetas blancas (bg/elevated), planas, de esquinas de 20.
     cardTheme: CardThemeData(
       clipBehavior: Clip.antiAlias,
       color: cardColor,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      shape: rounded.copyWith(side: BorderSide(color: border)),
+      shape: rounded.copyWith(side: BorderSide(color: cardBorder)),
     ),
+    switchTheme: SwitchThemeData(
+      trackOutlineColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? Colors.transparent : border),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: ink),
     listTileTheme: ListTileThemeData(
       minVerticalPadding: 12,
       titleTextStyle: textTheme.bodyLarge?.copyWith(color: scheme.onSurface),
       subtitleTextStyle: textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
     ),
     chipTheme: ChipThemeData(
-      shape: const StadiumBorder(),
+      shape: pill,
       side: BorderSide(color: border),
-      labelStyle: textTheme.bodyMedium,
+      backgroundColor: cardColor,
+      selectedColor: scheme.primary,
+      secondarySelectedColor: scheme.primary,
+      checkmarkColor: scheme.onPrimary,
+      labelStyle: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+      secondaryLabelStyle: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500, color: scheme.onPrimary),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: SegmentedButton.styleFrom(
         minimumSize: const Size(48, 52),
         textStyle: buttonText,
+        shape: pill,
         backgroundColor: cardColor,
         selectedBackgroundColor: scheme.primary,
         selectedForegroundColor: scheme.onPrimary,
@@ -195,25 +246,33 @@ ThemeData buildTheme(Brightness brightness, {bool colorful = false}) {
       ),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: dark ? scheme.surfaceContainerHigh : Brand.block,
+      backgroundColor: dark ? const Color(0xFF2B2B2B) : background,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      titleTextStyle: textTheme.titleLarge?.copyWith(color: scheme.onSurface),
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: dark ? scheme.surfaceContainerHigh : Brand.block,
+      backgroundColor: dark ? const Color(0xFF2B2B2B) : background,
       surfaceTintColor: Colors.transparent,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      showDragHandle: true,
+      dragHandleColor: border,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     ),
     tabBarTheme: TabBarThemeData(
       labelStyle: textTheme.titleSmall,
       unselectedLabelStyle: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w500),
+      labelColor: ink,
+      unselectedLabelColor: scheme.onSurfaceVariant,
+      indicatorColor: ink,
+      dividerColor: cardBorder,
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      contentTextStyle: textTheme.bodyLarge?.copyWith(color: scheme.onInverseSurface),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      contentTextStyle: textTheme.bodyLarge?.copyWith(color: dark ? Brand.ink : Colors.white),
+      backgroundColor: dark ? Colors.white : const Color(0xFF1E1E1C),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
-    badgeTheme: const BadgeThemeData(backgroundColor: Brand.accent, textColor: Colors.white),
+    badgeTheme: const BadgeThemeData(backgroundColor: Color(0xFFCF7210), textColor: Colors.white),
     dividerTheme: DividerThemeData(color: border, space: 1),
   );
 }

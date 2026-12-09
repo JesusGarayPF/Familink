@@ -6,6 +6,7 @@ import '../../data/database.dart';
 import '../../data/repository.dart';
 import '../../notify/planner.dart';
 import '../common.dart';
+import '../components.dart';
 import '../lists/lists_screen.dart';
 import '../lists/santa_screen.dart';
 import '../share_text.dart';
@@ -31,7 +32,6 @@ class EventDetailScreen extends ConsumerWidget {
         );
       }
       final e = detail.event;
-      final mine = detail.responses[session.person.id];
       final canDelete = e.createdByMembershipId == session.membership.id || session.isAdmin;
       final invitees = inviteesOf(e);
       final cancelled = e.cancelledAt != null;
@@ -64,15 +64,8 @@ class EventDetailScreen extends ConsumerWidget {
                   final repo = ref.read(repoProvider);
                   switch (v) {
                     case 'cancel':
-                      final ok = await confirmAction(
-                        context,
-                        title: '¿Cancelar el plan?',
-                        message: 'Seguirá en el calendario, tachado, y se avisará a los invitados. '
-                            'Podrás volver a activarlo.',
-                        action: 'Sí, cancelarlo',
-                        cancel: 'No, dejarlo',
-                      );
-                      if (ok) await repo.setEventCancelled(session, eventId, true);
+                      final note = await _askCancel(context);
+                      if (note != null) await repo.setEventCancelled(session, eventId, true, note: note);
                     case 'restore':
                       await repo.setEventCancelled(session, eventId, false);
                     case 'delete':
@@ -116,46 +109,8 @@ class EventDetailScreen extends ConsumerWidget {
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            if (cancelled)
-              Container(
-                margin: const EdgeInsets.only(bottom: 16),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.errorContainer,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(children: [
-                  Icon(Icons.event_busy, color: Theme.of(context).colorScheme.onErrorContainer),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text('Este plan se ha cancelado',
-                        style: t.titleMedium?.copyWith(color: Theme.of(context).colorScheme.onErrorContainer)),
-                  ),
-                ]),
-              ),
-            Text(
-              e.title,
-              style: t.headlineSmall?.copyWith(decoration: cancelled ? TextDecoration.lineThrough : null),
-            ),
-            const SizedBox(height: 12),
-            Row(children: [
-              const Icon(Icons.event_outlined),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  '${fmtWeekday(e.startsAt)}, ${fmtDay(e.startsAt)}${e.allDay ? '' : ' a las ${fmtTime(e.startsAt)}'}',
-                  style: t.bodyLarge,
-                ),
-              ),
-            ]),
-            if (e.location?.isNotEmpty ?? false) ...[
-              const SizedBox(height: 8),
-              Row(children: [
-                const Icon(Icons.place_outlined),
-                const SizedBox(width: 12),
-                Expanded(child: Text(e.location!, style: t.bodyLarge)),
-              ]),
-            ],
+            EventCard(detail, onBackdrop: false),
+            const SizedBox(height: 20),
             if (e.notes?.isNotEmpty ?? false) ...[
               const SizedBox(height: 8),
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -178,18 +133,6 @@ class EventDetailScreen extends ConsumerWidget {
               ),
             ]),
             if (!cancelled) ...[
-              const SizedBox(height: 24),
-              Text('¿Vas a ir?', style: t.titleMedium),
-              const SizedBox(height: 8),
-              SegmentedButton<String>(
-                emptySelectionAllowed: true,
-                segments: [for (final k in _labels.keys) ButtonSegment(value: k, label: Text(_labels[k]!))],
-                selected: {if (mine != null) mine},
-                onSelectionChanged: (sel) {
-                  if (sel.isEmpty) return;
-                  ref.read(repoProvider).setAttendance(eventId, session.person.id, sel.first);
-                },
-              ),
               const SizedBox(height: 24),
               _PlanLists(e),
               const SizedBox(height: 24),
@@ -310,4 +253,39 @@ class _Reminders extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Pregunta si se cancela el plan y, opcionalmente, una nota para los
+/// invitados («Se ha puesto mala la abuela, lo dejamos para enero»).
+/// Devuelve null si no se cancela.
+Future<String?> _askCancel(BuildContext context) {
+  final note = TextEditingController();
+  return showDialog<String>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      title: const Text('¿Cancelar el plan?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Seguirá en el calendario, tachado, y se avisará a los invitados. Podrás volver a activarlo.'),
+          const SizedBox(height: 16),
+          TextField(
+            controller: note,
+            minLines: 2,
+            maxLines: 4,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              labelText: 'Unas palabras para la familia (opcional)',
+              hintText: 'Lo dejamos para la semana que viene',
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('No, dejarlo')),
+        FilledButton(onPressed: () => Navigator.pop(dialog, note.text), child: const Text('Sí, cancelarlo')),
+      ],
+    ),
+  );
 }

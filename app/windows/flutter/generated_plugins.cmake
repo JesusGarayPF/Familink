@@ -7,6 +7,8 @@ list(APPEND FLUTTER_PLUGIN_LIST
   connectivity_plus
   file_selector_windows
   flutter_timezone
+  gal
+  geolocator_windows
   record_windows
   url_launcher_windows
   share_plus

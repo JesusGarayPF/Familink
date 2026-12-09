@@ -9,7 +9,6 @@ import 'icons.dart';
 
 import '../data/database.dart';
 import 'common.dart';
-import 'theme.dart' show Brand;
 
 /// Letras del diseño: Instrument Sans para todo y Geist Mono para fechas,
 /// contadores y datos.
@@ -361,9 +360,135 @@ class Glass extends StatelessWidget {
   }
 }
 
-/// Botón redondo de 44 de la cabecera (campana, chat). Con avisos nuevos
-/// lleva un punto ámbar con un anillo de 2 px del color del botón.
-class RoundHeaderButton extends StatelessWidget {
+/// Colores de los componentes de Figma («Componentes»), en claro y oscuro.
+@immutable
+class Tokens extends ThemeExtension<Tokens> {
+  const Tokens({
+    required this.text,
+    required this.textSoft,
+    required this.textMuted,
+    required this.amber,
+    required this.amberSoft,
+    required this.onAmberSoft,
+    required this.voting,
+    required this.chip,
+    required this.onChip,
+    required this.note,
+    required this.error,
+    required this.neutral,
+    required this.storyBorder,
+    required this.storyEmpty,
+    required this.pressed,
+    required this.focus,
+    required this.page,
+    required this.surface,
+    required this.elevated,
+    required this.primaryButton,
+    required this.onPrimaryButton,
+  });
+
+  /// text/primary, text/secondary y text/muted.
+  final Color text;
+  final Color textSoft;
+  final Color textMuted;
+
+  /// Ámbar de «nuevo»: punto de avisos, anillo de historia, «Fecha por decidir».
+  final Color amber;
+
+  /// Etiqueta «NUEVA FECHA».
+  final Color amberSoft;
+  final Color onAmberSoft;
+
+  /// «● Fecha por decidir».
+  final Color voting;
+
+  /// Etiqueta «CANCELADO» y otras etiquetas grises.
+  final Color chip;
+  final Color onChip;
+
+  /// Recuadro de la nota de quien cancela un plan.
+  final Color note;
+  final Color error;
+
+  /// Opciones de RSVP sin responder.
+  final Color neutral;
+  final Color storyBorder;
+  final Color storyEmpty;
+
+  /// Botón de la cabecera pulsado, y el anillo de foco del teclado.
+  final Color pressed;
+  final Color focus;
+
+  /// bg/page, bg/surface y bg/elevated.
+  final Color page;
+  final Color surface;
+  final Color elevated;
+
+  /// Botón principal («Votar fecha», «Guardar»…): casi negro en claro.
+  final Color primaryButton;
+  final Color onPrimaryButton;
+
+  static const light = Tokens(
+    text: Color(0xFF1C1C1A),
+    textSoft: Color(0xFF6B6B66),
+    textMuted: Color(0xFF9A9A94),
+    amber: Color(0xFFCF7210),
+    amberSoft: Color(0xFFFBE7CC),
+    onAmberSoft: Color(0xFF7A4308),
+    voting: Color(0xFF9A5A0E),
+    chip: Color(0xFFE9E8E3),
+    onChip: Color(0xFF4A4A46),
+    note: Color(0xFFF1F0EC),
+    error: Color(0xFFB3261E),
+    neutral: Color(0xFFF1F0EC),
+    storyBorder: Color(0xFFCFCFCA),
+    storyEmpty: Colors.white,
+    pressed: Color(0xE6E6E4DF),
+    focus: Color(0xFF1C1C1A),
+    page: Color(0xFFF7F7F3),
+    surface: Color(0xFFF6F6F4),
+    elevated: Colors.white,
+    primaryButton: Color(0xFF1E1E1C),
+    onPrimaryButton: Colors.white,
+  );
+
+  static const dark = Tokens(
+    text: Colors.white,
+    textSoft: Color(0xFFB7B7B3),
+    textMuted: Color(0xFF8A8A85),
+    amber: Color(0xFFE08A2E),
+    amberSoft: Color(0xFF4A3418),
+    onAmberSoft: Color(0xFFF6C58C),
+    voting: Color(0xFFF2A65A),
+    chip: Color(0xFF4A4A46),
+    onChip: Color(0xFFE9E8E3),
+    note: Color(0xFF2B2B2B),
+    error: Color(0xFFF2B8B5),
+    neutral: Color(0xFF444442),
+    storyBorder: Color(0xFF5A5A56),
+    storyEmpty: Colors.white,
+    pressed: Color(0xFF4A4A48),
+    focus: Colors.white,
+    page: Color(0xFF262626),
+    surface: Color(0xFF373737),
+    elevated: Color(0xFF2B2B2B),
+    primaryButton: Colors.white,
+    onPrimaryButton: Color(0xFF1C1C1A),
+  );
+
+  static Tokens of(BuildContext context) => Theme.of(context).extension<Tokens>() ?? light;
+
+  @override
+  Tokens copyWith() => this;
+
+  @override
+  Tokens lerp(Tokens? other, double t) => t < 0.5 || other == null ? this : other;
+}
+
+/// Botón redondo de 44 de la cabecera (componente «Botón de notificaciones»).
+/// Estados: normal, pulsado (gris) y con foco de teclado (anillo de 2 px).
+/// Con avisos nuevos lleva un punto ámbar con un anillo de 2 px.
+class RoundHeaderButton extends StatefulWidget {
   const RoundHeaderButton({
     super.key,
     required this.icon,
@@ -372,51 +497,83 @@ class RoundHeaderButton extends StatelessWidget {
     this.alert = false,
   });
   final IconData icon;
+
+  /// Etiqueta accesible: «Notificaciones» o «Notificaciones, tienes avisos nuevos».
   final String tooltip;
   final VoidCallback onPressed;
   final bool alert;
 
-  static const amber = Color(0xFFE0832F);
+  static const amber = Color(0xFFCF7210);
+
+  @override
+  State<RoundHeaderButton> createState() => _RoundHeaderButtonState();
+}
+
+class _RoundHeaderButtonState extends State<RoundHeaderButton> {
+  bool _pressed = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
+    final k = Tokens.of(context);
     return Semantics(
       button: true,
-      label: tooltip,
+      label: widget.tooltip,
       excludeSemantics: true,
       child: Tooltip(
-        message: tooltip,
-        child: SizedBox(
-          width: 48,
-          height: 48,
-          child: Center(
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Glass(
-                  color: p.headerButton,
-                  border: p.headerButtonBorder,
-                  radius: 22,
-                  padding: EdgeInsets.zero,
-                  onTap: onPressed,
-                  child: SizedBox(width: 44, height: 44, child: Icon(icon, size: 22, color: p.headerIcon)),
-                ),
-                if (alert)
-                  Positioned(
-                    right: 2,
-                    top: 2,
-                    child: Container(
-                      width: 12,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        color: amber,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: p.headerButton.withValues(alpha: 1), width: 2),
+        message: widget.tooltip,
+        child: FocusableActionDetector(
+          onShowFocusHighlight: (v) => setState(() => _focused = v),
+          actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onPressed())},
+          child: GestureDetector(
+            onTapDown: (_) => setState(() => _pressed = true),
+            onTapCancel: () => setState(() => _pressed = false),
+            onTapUp: (_) => setState(() => _pressed = false),
+            onTap: widget.onPressed,
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Center(
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    ClipOval(
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 120),
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _pressed ? k.pressed : p.headerButton,
+                            border: _focused
+                                ? Border.all(color: k.focus, width: 2)
+                                : Border.all(color: p.headerButtonBorder),
+                          ),
+                          child: Icon(widget.icon, size: 22, color: p.headerIcon),
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                    if (widget.alert)
+                      Positioned(
+                        // Centro en (31, 13) de 44: radio 6 y anillo de 2.
+                        left: 25 - 2,
+                        top: 7 - 2,
+                        child: Container(
+                          width: 16,
+                          height: 16,
+                          decoration: BoxDecoration(
+                            color: RoundHeaderButton.amber,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: k.page, width: 2),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -473,6 +630,7 @@ class RsvpSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
+    final k = Tokens.of(context);
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(color: p.rsvpTrack, borderRadius: BorderRadius.circular(999)),
@@ -485,7 +643,9 @@ class RsvpSelector extends StatelessWidget {
                 selected: value == key,
                 button: true,
                 child: Material(
-                  color: value == key ? p.rsvpSelected : Colors.transparent,
+                  // Sin responder, las tres en gris neutro; al responder, la
+                  // elegida en oscuro y las otras sin fondo.
+                  color: value == key ? p.rsvpSelected : (value == null ? k.neutral : Colors.transparent),
                   shape: const StadiumBorder(),
                   child: InkWell(
                     customBorder: const StadiumBorder(),
@@ -565,7 +725,7 @@ class FloatingNav extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(on ? iconOn : icon, size: 24, color: on ? Brand.sage : p.navText),
+                  Icon(on ? iconOn : icon, size: 24, color: p.navText),
                   const SizedBox(height: 2),
                   Text(
                     label,
@@ -574,7 +734,7 @@ class FloatingNav extends StatelessWidget {
                     softWrap: false,
                     style: TextStyle(
                       fontSize: 13,
-                      color: on ? Brand.sage : p.navText,
+                      color: p.navText,
                       fontWeight: on ? FontWeight.w600 : FontWeight.w400,
                     ),
                   ),

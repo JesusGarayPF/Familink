@@ -4,12 +4,55 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
+import '../design.dart';
 
 const questionGradient = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
   colors: [Color(0xFF4A6657), Color(0xFF557364)],
 );
+
+/// Saca ya otra pregunta para esta semana (propuesta o del banco) y la abre.
+Future<void> askAnother(BuildContext context, WidgetRef ref) async {
+  final ok = await confirmAction(
+    context,
+    title: '¿Sacar otra pregunta?',
+    message: 'Saldrá ahora la siguiente propuesta de la familia o, si no hay, una nueva. '
+        'La verán todos.',
+    action: 'Sacarla',
+  );
+  if (!ok) return;
+  final id = await ref.read(repoProvider).askAnotherQuestion(ref.read(sessionProvider).requireValue!);
+  if (context.mounted) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => QuestionScreen(questionId: id)));
+  }
+}
+
+/// Cuántas preguntas salen cada semana (para toda la familia).
+Future<void> chooseQuestionsPerWeek(BuildContext context, WidgetRef ref) async {
+  final s = ref.read(sessionProvider).requireValue!;
+  final now = s.family.questionsPerWeek;
+  final n = await showDialog<int>(
+    context: context,
+    builder: (dialog) => SimpleDialog(
+      title: const Text('Preguntas cada semana'),
+      children: [
+        for (final i in const [1, 2, 3])
+          RadioListTile<int>(
+            value: i,
+            groupValue: now,
+            title: Text(i == 1 ? 'Una' : (i == 2 ? 'Dos' : 'Tres')),
+            onChanged: (v) => Navigator.pop(dialog, v),
+          ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(24, 8, 24, 0),
+          child: Text('Primero salen las que propone la familia y, si no hay, unas generales.'),
+        ),
+      ],
+    ),
+  );
+  if (n != null) await ref.read(repoProvider).setQuestionsPerWeek(s, n);
+}
 
 Future<void> proposeQuestion(BuildContext context, WidgetRef ref) async {
   final c = TextEditingController();
@@ -157,6 +200,17 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen> {
               icon: const Icon(Icons.history),
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PastQuestionsScreen())),
             ),
+            PopupMenuButton<String>(
+              tooltip: 'Más opciones',
+              onSelected: (v) => v == 'otra' ? askAnother(context, ref) : chooseQuestionsPerWeek(context, ref),
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'otra', child: Text('Sacar otra pregunta ahora')),
+                PopupMenuItem(
+                  value: 'cuantas',
+                  child: Text('Preguntas cada semana: ${session.family.questionsPerWeek}'),
+                ),
+              ],
+            ),
           ],
         ),
         body: Column(
@@ -165,20 +219,24 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen> {
               child: ListView(
                 padding: const EdgeInsets.only(bottom: 16),
                 children: [
-                  Container(
-                    margin: const EdgeInsets.all(12),
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(gradient: questionGradient, borderRadius: BorderRadius.circular(24)),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(q.question.body,
-                            style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800, height: 1.25)),
-                        if (q.proposer != null) ...[
-                          const SizedBox(height: 8),
-                          Text('Propuesta por ${displayName(q.proposer!)}', style: const TextStyle(color: Colors.white70)),
+                  Card(
+                    margin: const EdgeInsets.all(16),
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('PREGUNTA',
+                              style: mono(11, Tokens.of(context).textSoft, weight: FontWeight.w500, letterSpacing: 0.88)),
+                          const SizedBox(height: 10),
+                          Text(q.question.body,
+                              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, height: 1.25, letterSpacing: -0.24)),
+                          if (q.proposer != null) ...[
+                            const SizedBox(height: 8),
+                            Text('Propuesta por ${displayName(q.proposer!)}', style: mono(13, Tokens.of(context).textSoft)),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                   if (q.answers.isEmpty)
@@ -229,6 +287,14 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen> {
                       ),
                     ),
                   const SizedBox(height: 8),
+                  if (isCurrent)
+                    Center(
+                      child: TextButton.icon(
+                        icon: const Icon(Icons.add_comment_outlined),
+                        label: const Text('Sacar otra pregunta ahora'),
+                        onPressed: () => askAnother(context, ref),
+                      ),
+                    ),
                   Center(
                     child: TextButton.icon(
                       icon: const Icon(Icons.lightbulb_outline),

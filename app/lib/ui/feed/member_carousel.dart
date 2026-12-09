@@ -1,39 +1,46 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../icons.dart';
 
 import '../../data/providers.dart';
 import '../../data/repository.dart';
+import '../../sync/sync_service.dart';
 import '../common.dart';
 import '../create_sheet.dart';
-import '../design.dart';
+import '../components.dart';
 import 'story_viewer.dart';
 
 /// Historias de Inicio (componente «Historia» de Figma): primero la tuya,
-/// luego quien tiene algo nuevo (anillo ámbar y nombre en Medium) y después
-/// el resto. Cada una abre lo que ha compartido esa persona.
+/// luego las que no has visto (anillo ámbar y nombre en Medium) y después
+/// las ya vistas (borde gris). La miniatura enseña lo compartido, no la cara.
 class MemberCarousel extends ConsumerWidget {
   const MemberCarousel({super.key});
 
-  /// Lo publicado en estos días cuenta como «nuevo».
-  static const fresh = Duration(days: 2);
+  /// Lo que no has visto cuenta como «nuevo» durante estos días.
+  static const fresh = Duration(days: 7);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final reels = ref.watch(reelsProvider).value;
+    final seen = ref.watch(storiesSeenProvider).value ?? const <String, DateTime>{};
     if (reels == null) return const SizedBox(height: 104);
     final me = ref.watch(sessionProvider).requireValue!.person.id;
+    final sync = ref.watch(syncServiceProvider);
     final now = DateTime.now();
-    bool isNew(MemberReel r) => r.latest != null && now.difference(r.latest!) < fresh;
+    bool isNew(MemberReel r) {
+      final latest = r.latest;
+      if (latest == null || now.difference(latest) > fresh) return false;
+      final s = seen[r.member.person.id];
+      return s == null || latest.isAfter(s);
+    }
+
     final mine = reels.where((r) => r.member.person.id == me).firstOrNull;
     final others = reels.where((r) => r.member.person.id != me && r.posts.isNotEmpty).toList()
       ..sort((a, b) {
         final byNew = (isNew(b) ? 1 : 0) - (isNew(a) ? 1 : 0);
         return byNew != 0 ? byNew : b.latest!.compareTo(a.latest!);
       });
-    final withContent = [if (mine != null && mine.posts.isNotEmpty) mine, ...others];
+    final hasMine = mine != null && mine.posts.isNotEmpty;
+    final withContent = [if (hasMine) mine, ...others];
 
     void open(MemberReel reel) => Navigator.push(
           context,
@@ -54,116 +61,64 @@ class MemberCarousel extends ConsumerWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         children: [
-          _Story(
-            label: 'Tu historia',
-            reel: mine != null && mine.posts.isNotEmpty ? mine : null,
-            onTap: mine != null && mine.posts.isNotEmpty ? () => open(mine) : () => showCreateSheet(context, ref),
-            onAdd: () => showCreateSheet(context, ref),
+          // La tuya cambia mientras tus fotos se suben o si falló la subida
+          // (solo si lo último tuyo es de hoy: lo antiguo ya está subido).
+          ValueListenableBuilder(
+            valueListenable: sync.uploadState,
+            builder: (context, upload, _) {
+              final recent = hasMine && now.difference(mine.latest!) < const Duration(days: 1);
+              final state = !hasMine
+                  ? StoryState.mineEmpty
+                  : recent && upload == UploadState.uploading
+                      ? StoryState.uploading
+                      : recent && upload == UploadState.failed
+                          ? StoryState.error
+                          : StoryState.mine;
+              return StoryTile(
+                state: state,
+                label: 'Tu historia',
+                thumb: hasMine ? storyThumb(mine) : null,
+                onTap: switch (state) {
+                  StoryState.mineEmpty => () => showCreateSheet(context, ref),
+                  StoryState.error => () => sync.syncFiles(),
+                  _ => () => open(mine!),
+                },
+                onAdd: () => showCreateSheet(context, ref),
+              );
+            },
           ),
           for (final r in others)
-            _Story(label: displayName(r.member.person), reel: r, isNew: isNew(r), onTap: () => open(r)),
+            StoryTile(
+              state: isNew(r) ? StoryState.fresh : StoryState.seen,
+              label: displayName(r.member.person),
+              thumb: storyThumb(r),
+              onTap: () => open(r),
+            ),
         ],
       ),
     );
   }
 }
 
-class _Story extends StatelessWidget {
-  const _Story({required this.label, required this.reel, required this.onTap, this.onAdd, this.isNew = false});
-  final String label;
-  final MemberReel? reel;
-  final VoidCallback onTap;
-
-  /// Solo en la tuya: el «+» para subir algo nuevo.
-  final VoidCallback? onAdd;
-  final bool isNew;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    final reel = this.reel;
-    final person = reel?.member.person;
-    final thumbs = reel?.thumbs ?? const [];
-    Widget face;
-    if (reel == null) {
-      face = Container(
-        color: Colors.white,
-        alignment: Alignment.center,
-        child: const Icon(PhosphorIconsRegular.plus, size: 24, color: Color(0xFF1C1C1A)),
-      );
-    } else if (person!.photoPath != null) {
-      face = Image.file(File(person.photoPath!), fit: BoxFit.cover);
-    } else if (thumbs.isNotEmpty) {
-      face = MediaThumb(thumbs.first);
-    } else {
-      face = DecoratedBox(
-        decoration: BoxDecoration(gradient: personGradient(person)),
-        child: Center(child: PersonAvatar(person, radius: 20)),
-      );
-    }
-    const amber = RoundHeaderButton.amber;
-    return Padding(
-      padding: const EdgeInsets.only(right: 2),
-      child: Semantics(
-        button: true,
-        label: isNew ? '$label, con algo nuevo' : label,
-        excludeSemantics: true,
-        child: GestureDetector(
-          onTap: onTap,
-          child: SizedBox(
-            width: 68,
-            child: Column(
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      width: 60,
-                      height: 78,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(30),
-                        border: reel == null
-                            ? null
-                            : Border.all(color: isNew ? amber : const Color(0xFFCFCFCA), width: isNew ? 2.5 : 2),
-                      ),
-                      child: ClipRRect(borderRadius: BorderRadius.circular(28), child: SizedBox.expand(child: face)),
-                    ),
-                    if (reel != null && onAdd != null)
-                      Positioned(
-                        right: 10,
-                        bottom: -4,
-                        child: GestureDetector(
-                          onTap: onAdd,
-                          child: Container(
-                            width: 20,
-                            height: 20,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF1C1C1A),
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 1.5),
-                            ),
-                            child: const Icon(PhosphorIconsRegular.plus, size: 12, color: Colors.white),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: p.onBackdrop,
-                    fontWeight: isNew ? FontWeight.w500 : FontWeight.w400,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+/// Miniatura de una historia: la última foto o vídeo; si solo hay texto, el
+/// degradado de la persona con el principio del texto.
+Widget storyThumb(MemberReel reel) {
+  if (reel.thumbs.isNotEmpty) return MediaThumb(reel.thumbs.first);
+  final person = reel.member.person;
+  final text = reel.posts.isEmpty ? '' : reel.posts.first.post.body;
+  return DecoratedBox(
+    decoration: BoxDecoration(gradient: personGradient(person)),
+    child: Padding(
+      padding: const EdgeInsets.all(8),
+      child: Center(
+        child: text.isEmpty
+            ? PersonAvatar(person, radius: 18)
+            : Text(text,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 10, height: 1.2, color: Colors.white, fontWeight: FontWeight.w600)),
       ),
-    );
-  }
+    ),
+  );
 }

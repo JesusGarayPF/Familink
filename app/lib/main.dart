@@ -6,6 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'data/providers.dart';
+import 'location/locator.dart';
+import 'sync/background.dart';
+import 'sync/keep_awake.dart';
 import 'sync/mobile_data.dart';
 import 'ui/home_shell.dart';
 import 'ui/onboarding_screen.dart';
@@ -40,6 +43,7 @@ class _FamiliaAppState extends ConsumerState<FamiliaApp> {
     // esperar mensajes al instante (ahorra batería y peticiones).
     _life = AppLifecycleListener(
       onResume: () {
+        _foreground(true);
         final sync = ref.read(syncServiceProvider);
         if (ref.read(isNodeProvider)) ref.read(nodeServerProvider).nudgeRelay();
         sync.watch(true);
@@ -47,9 +51,32 @@ class _FamiliaAppState extends ConsumerState<FamiliaApp> {
       },
       // En el PC se sigue esperando a los otros PC aunque esté minimizado.
       onPause: () {
+        _foreground(false);
         if (!ref.read(isNodeProvider)) ref.read(syncServiceProvider).watch(false);
       },
     );
+    _foreground(true);
+    scheduleBackgroundSync();
+  }
+
+  Timer? _beat;
+
+  /// Mientras la app está a la vista lo apunta cada minuto: así la
+  /// sincronización de fondo del móvil no se pisa con la de la app.
+  void _foreground(bool on) {
+    _beat?.cancel();
+    final store = ref.read(syncStoreProvider);
+    void mark() {
+      store.setSetting(foregroundSetting, DateTime.now().toIso8601String());
+      final s = ref.read(sessionProvider).value;
+      if (s != null) refreshLocation(ref.read(repoProvider), store, s.person.id);
+    }
+    if (on) {
+      mark();
+      _beat = Timer.periodic(const Duration(minutes: 1), (_) => mark());
+    } else {
+      store.setSetting(foregroundSetting, '');
+    }
   }
 
   StreamSubscription<Object?>? _network;
@@ -57,6 +84,7 @@ class _FamiliaAppState extends ConsumerState<FamiliaApp> {
   @override
   void dispose() {
     _network?.cancel();
+    _beat?.cancel();
     _life?.dispose();
     super.dispose();
   }
@@ -78,6 +106,7 @@ class _FamiliaAppState extends ConsumerState<FamiliaApp> {
     if (ref.read(isNodeProvider)) {
       try {
         await ref.read(nodeServerProvider).start();
+        if (await ref.read(syncStoreProvider).setting(awakeSetting) != 'no') keepSystemAwake(true);
       } catch (e) {
         debugPrint('No se pudo arrancar el servidor: $e');
       }

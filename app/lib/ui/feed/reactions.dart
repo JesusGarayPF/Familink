@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../icons.dart';
@@ -7,52 +9,132 @@ import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
 import '../design.dart';
+import 'sticker_editor.dart';
 
 /// La reacción principal de la familia (la primera de su lista).
 String mainReaction(WidgetRef ref) =>
     ref.watch(reactionKindsProvider).value?.firstOrNull?.emoji ?? defaultReaction;
 
-/// Elegir reacción: hoja con las de la familia, en grande.
-Future<void> pickReaction(BuildContext context, WidgetRef ref, PostView view) async {
+/// Dibuja una reacción: un emoji o una pegatina de la familia.
+class ReactionGlyph extends ConsumerWidget {
+  const ReactionGlyph(this.kind, {super.key, this.size = 24});
+  final String kind;
+  final double size;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (kind.startsWith(stickerPrefix)) {
+      final id = kind.substring(stickerPrefix.length);
+      final sticker = (ref.watch(stickersProvider).value ?? const <Sticker>[]).where((x) => x.id == id).firstOrNull;
+      return SizedBox(
+        width: size * 1.25,
+        height: size * 1.25,
+        child: sticker == null
+            ? Icon(Icons.sticky_note_2_outlined, size: size)
+            : Semantics(
+                label: 'Pegatina ${sticker.name}',
+                child: Image.file(File(sticker.photoPath), fit: BoxFit.contain, errorBuilder: (_, _, _) => Icon(Icons.sticky_note_2_outlined, size: size)),
+              ),
+      );
+    }
+    return Text(kind, style: TextStyle(fontSize: size, height: 1.1));
+  }
+}
+
+/// Hoja para elegir reacción: las de la familia (emojis) y sus pegatinas,
+/// con la opción de crear una nueva. Devuelve la elegida.
+Future<String?> chooseReaction(BuildContext context, WidgetRef ref, {String? current}) async {
   final kinds = ref.read(reactionKindsProvider).value ?? await ref.read(reactionKindsProvider.future) ?? const <ReactionKind>[];
-  if (!context.mounted) return;
-  final session = ref.read(sessionProvider).requireValue!;
-  final chosen = await showModalBottomSheet<String>(
+  if (!context.mounted) return null;
+  return showModalBottomSheet<String>(
     context: context,
-    showDragHandle: true,
-    builder: (sheet) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final k in kinds)
-              InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () => Navigator.pop(sheet, k.emoji),
-                child: Container(
-                  width: 96,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: BoxDecoration(
-                    color: view.myReaction == k.emoji ? Theme.of(sheet).colorScheme.primaryContainer : null,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(k.emoji, style: const TextStyle(fontSize: 36)),
-                      const SizedBox(height: 4),
-                      Text(k.label, textAlign: TextAlign.center, maxLines: 2),
-                    ],
-                  ),
+    isScrollControlled: true,
+    builder: (sheet) => Consumer(
+      builder: (sheet, ref, _) {
+        final stickers = ref.watch(stickersProvider).value ?? const <Sticker>[];
+        final scheme = Theme.of(sheet).colorScheme;
+        Widget option(String kind, Widget glyph, String label) => InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => Navigator.pop(sheet, kind),
+              child: Container(
+                width: 96,
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: current == kind ? scheme.primaryContainer : null,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  children: [
+                    SizedBox(height: 52, child: Center(child: glyph)),
+                    const SizedBox(height: 4),
+                    Text(label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  ],
                 ),
               ),
-          ],
-        ),
-      ),
+            );
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * 0.8),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final k in kinds) option(k.emoji, Text(k.emoji, style: const TextStyle(fontSize: 36)), k.label),
+                    ],
+                  ),
+                  const SectionTitle('Pegatinas de la familia'),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final st in stickers)
+                        option('$stickerPrefix${st.id}', ReactionGlyph('$stickerPrefix${st.id}', size: 40), st.name),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () async {
+                          final id = await Navigator.push<String>(
+                              sheet, MaterialPageRoute(builder: (_) => const StickerEditorScreen()));
+                          if (id != null && sheet.mounted) Navigator.pop(sheet, '$stickerPrefix$id');
+                        },
+                        child: Container(
+                          width: 96,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: scheme.outlineVariant),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: const Column(
+                            children: [
+                              SizedBox(height: 52, child: Icon(Icons.add_photo_alternate_outlined, size: 36)),
+                              SizedBox(height: 4),
+                              Text('Crear una pegatina', textAlign: TextAlign.center, maxLines: 2),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     ),
   );
+}
+
+/// Elegir reacción para una publicación.
+Future<void> pickReaction(BuildContext context, WidgetRef ref, PostView view) async {
+  final session = ref.read(sessionProvider).requireValue!;
+  final chosen = await chooseReaction(context, ref, current: view.myReaction);
   if (chosen != null) await ref.read(repoProvider).react(view.post.id, session.membership.id, chosen);
 }
 
@@ -62,7 +144,6 @@ Future<void> showReactors(BuildContext context, WidgetRef ref, String postId) as
   if (!context.mounted) return;
   await showModalBottomSheet<void>(
     context: context,
-    showDragHandle: true,
     builder: (sheet) => SafeArea(
       child: ListView(
         shrinkWrap: true,
@@ -71,7 +152,7 @@ Future<void> showReactors(BuildContext context, WidgetRef ref, String postId) as
             ListTile(
               leading: PersonAvatar(person),
               title: Text(displayName(person)),
-              trailing: Text(kind, style: const TextStyle(fontSize: 26)),
+              trailing: ReactionGlyph(kind, size: 26),
             ),
         ],
       ),
@@ -102,7 +183,7 @@ class ReactionButton extends ConsumerWidget {
             ScaleTransition(scale: CurvedAnimation(parent: a, curve: Curves.elasticOut), child: c),
         child: mine == null
             ? const Icon(PhosphorIconsRegular.smiley, key: ValueKey('none'))
-            : Text(mine, key: ValueKey(mine), style: const TextStyle(fontSize: 24, height: 1.1)),
+            : ReactionGlyph(mine, key: ValueKey(mine)),
       ),
       onTap: () => ref.read(repoProvider).react(view.post.id, session.membership.id, mine ?? main),
       onLongPress: () => pickReaction(context, ref, view),
@@ -199,9 +280,21 @@ class ReactionSummary extends ConsumerWidget {
           color: light ? Colors.white24 : Theme.of(context).colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(20),
         ),
-        child: Text(
-          sorted.map((e) => '${e.key} ${e.value}').join('   '),
-          style: TextStyle(fontSize: 15, color: light ? Colors.white : null, fontWeight: FontWeight.w600),
+        child: Wrap(
+          spacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            for (final e in sorted)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ReactionGlyph(e.key, size: 18),
+                  const SizedBox(width: 4),
+                  Text('${e.value}',
+                      style: TextStyle(fontSize: 15, color: light ? Colors.white : null, fontWeight: FontWeight.w600)),
+                ],
+              ),
+          ],
         ),
       ),
     );

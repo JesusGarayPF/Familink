@@ -8,6 +8,77 @@ Para empezar: abre el **Lanzador Familink**, marca «Recompilar» y pulsa
 «Las dos a la vez». Para tu móvil real hace falta un APK nuevo (te lo genero
 cuando quieras): los recordatorios y el chat instantáneo cambian también allí.
 
+## Versión 0.2.6 publicada (10 de diciembre): diseño completo, Inicio en filas, pegatinas, localizador y avisos en segundo plano
+
+(Las secciones de abajo con números 0.2.6 y 0.2.7 eran mi numeración interna; la versión publicada 0.2.6 lo lleva todo.)
+
+Avisos sin abrir la app
+- [ ] Móvil Android con Familink cerrado (sin quitarla de recientes a la fuerza): publica algo desde el PC. En unos 15–30 minutos tiene que llegar el aviso sin abrir la app. Android decide el momento exacto; con ahorro de batería extremo puede tardar más.
+- [ ] PC: Ajustes → «No dejar que el PC se suspenda» activado por defecto. Con la pantalla bloqueada sigue sincronizando; si lo apagas, Windows puede suspenderlo y entonces nadie recibe nada hasta que vuelva.
+
+Inicio en dos filas (lo de la reunión)
+- [ ] Debajo de las historias, la fila de planes; si hay más de uno, se desliza de lado como un carrusel.
+- [ ] Debajo, una fila con una sola tarjeta por tipo: Recuerdos, Pregunta(s) de la semana, Cumpleaños, «Te esperan». Si no caben, también se desliza.
+- [ ] Con varios recuerdos, la tarjeta va pasando sola las fotos (con puntitos). Al tocarla se abren a pantalla completa como historias: barras arriba, tocar a la derecha/izquierda para pasar, deslizar abajo para cerrar, mantener pulsado para parar.
+- [ ] Lo mismo con varias preguntas de la semana: tocar abre el visor y cada pregunta tiene su botón para responder.
+
+Preguntas de la semana 🤖
+- [ ] Pregunta de la semana → menú ⋮ → «Preguntas por semana»: elige 1, 2 o 3. Salen tantas como elijas, sin repetir.
+- [ ] Las preguntas propuestas por la familia salen antes que las genéricas (y se gastan).
+- [ ] «Sacar otra pregunta ahora» añade una más a la semana.
+
+Cápsulas del tiempo 🤖
+- [ ] Cuando se abre una cápsula, en el muro solo les sale a las personas a las que iba dirigida (quien la escribió no la ve en su muro si no se la mandó a sí mismo).
+
+Etiquetas («sale mi hermana») 🤖
+- [ ] Publica una foto etiquetando a alguien: ya NO sale como historia suya ni en su muro. A esa persona le llega el aviso «te ha etiquetado en una publicación».
+- [ ] Al abrirla, ve «X te ha etiquetado» y el botón «Añadir a mi muro»; al pulsarlo, sale en su muro y en sus historias. «Quitar de mi muro» lo deshace.
+
+Descargar
+- [ ] En una publicación con fotos: menú ⋮ → «Descargar la foto», o el botón de descarga arriba al abrirla. En el móvil va a la galería, álbum «Familink» (la primera vez pide permiso). En el PC va a Descargas\Familink.
+- [ ] Si el original todavía no ha llegado al móvil, avisa de que se ha guardado en tamaño reducido.
+
+Comentarios de voz y reacciones a comentarios 🤖
+- [ ] Al abrir una publicación, junto a «Enviar» está el micrófono: graba, «Enviar», y sale el comentario con su reproductor. En el otro dispositivo se oye también.
+- [ ] Cada comentario tiene una carita para reaccionar; salen las reacciones debajo con su número; tocar una la pone o la quita.
+
+Pegatinas de la familia 🤖
+- [ ] Mantén pulsado «Reaccionar» (o la carita de un comentario) → abajo «Crear una pegatina» → elige una foto (o hazla), escribe un texto si quieres, redonda o cuadrada → «Guardar y usar». Queda puesta como tu reacción.
+- [ ] La pegatina sale en el resumen de reacciones, en el visor de historias y en el otro dispositivo (al rato de sincronizar), y ya la puede usar cualquiera.
+
+¿Dónde estamos? (localizador) 🤖
+- [ ] Familia → «¿Dónde estamos?». En el móvil: «Compartir mi ubicación con la familia» → pide permiso → sales en el mapa dibujado y en la lista como «Tú».
+- [ ] Desde otro móvil que también comparta: sale su cara a la distancia que toca y «a 3,2 km de ti». «Ver en el mapa» abre la app de mapas del móvil en ese punto.
+- [ ] Apágalo: desapareces de la lista en todos los dispositivos.
+- [ ] En el PC solo se ve (no se puede compartir).
+
+### Lo de antes de esta versión (diseño de Figma completo)
+
+
+Inicio
+- [ ] Historias: la tuya sin nada es una tarjeta blanca con «+»; con algo, enseña la miniatura de lo último y un «+» pequeño abajo para subir más.
+- [ ] Sube una foto desde el móvil: mientras se sube, tu historia sale velada con un círculo y «Subiendo…». Con el PC apagado, al rato sale «Reintentar» en rojo; al tocarla lo vuelve a intentar. 🤖
+- [ ] Las historias de los demás que no has visto llevan anillo ámbar y nombre en negrita; al verlas, pasan a borde gris y nombre en gris (solo en ese dispositivo). 🤖
+- [ ] Campana: al pulsarla se oscurece un poco; con teclado (PC), al llegar con Tab sale un anillo oscuro.
+- [ ] Plan sin responder: Voy / Quizá / No voy en tres píldoras grises; al responder, la elegida en negro con ✓.
+- [ ] Cambia la fecha o el sitio de un plan: en Inicio y Calendario sale lo de antes tachado, la etiqueta «● NUEVA FECHA» con la nueva y el sitio nuevo en negrita (durante 2 semanas). 🤖
+- [ ] Cancela un plan escribiendo unas palabras: sale «CANCELADO», fecha y título tachados y un recuadro con tu nombre y tu nota, sin Voy / No voy. Al reactivarlo, desaparece la nota. 🤖
+- [ ] Si has dicho «Voy» a un plan de hoy, mañana o pasado, sale en pequeño («✓ Mañana · 21:00» y el título); el siguiente plan sale en grande.
+- [ ] Publicación con varias fotos: «1/3» abajo en el centro de la foto y los puntos debajo de la foto; debajo del nombre, «Hace 3 horas · Todos».
+- [ ] La barra de abajo ya no usa verde: la pantalla en la que estás se ve con el icono relleno y el nombre en negrita.
+
+Planes con la fecha por votar 🤖
+- [ ] Nuevo plan → «Aún no sé el día» → añade dos o tres fechas → «Proponer las fechas». En Inicio sale «● Fecha por decidir · 3 fechas posibles» y el botón «Votar fecha».
+- [ ] Vota varias fechas desde otro dispositivo: salen sus caras y «N han votado»; la más votada va marcada en ámbar.
+- [ ] Quien lo organiza toca «Elegir esta fecha»: se cierra la votación y el plan queda con esa fecha y con Voy / Quizá / No voy.
+
+Resto de pantallas
+- [ ] Todas las pantallas con las letras del diseño, botones en píldora negros (blancos en oscuro), campos de texto grises con borde oscuro al escribir, hojas y diálogos en el gris del fondo.
+- [ ] Calendario: el día elegido en un círculo negro, hoy con un aro; los planes del día con la tarjeta completa (se puede responder sin entrar); fechas en Geist Mono.
+- [ ] Familia: tu tarjeta en blanco (sin degradado morado); títulos de sección en Geist Mono gris.
+- [ ] Muro: los avisos de plan pasado, cumpleaños y cápsula abierta son tarjetas blancas con su etiqueta (PLAN, CUMPLEAÑOS, CÁPSULA).
+- [ ] Todo lo anterior también en tema Oscuro (Ajustes → Aspecto).
+
 ## Versión 0.2.7: Inicio con el diseño de Figma, y documentos y cámara en el chat (9 de diciembre, noche)
 
 Inicio sigue ahora el diseño de la hermana en Figma («Temas» y «Componentes»): letras Instrument Sans y Geist Mono, fondo con manchas de color, cristal, historias redondeadas, el próximo plan con Voy / Quizá / No voy, recuerdo y pregunta en dos columnas, publicaciones en una hoja y barra flotante con «Subir» en medio. 🤖 (capturas en los tres temas, con letra normal y grande)

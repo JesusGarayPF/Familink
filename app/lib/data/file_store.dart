@@ -96,6 +96,14 @@ class FileStore {
     return (hash, dest.path);
   }
 
+  /// Pegatina (PNG pequeño): va con las miniaturas, que bajan a todos.
+  Future<String> storeSticker(List<int> png) async {
+    final hash = sha256.convert(png).toString();
+    final dest = File(p.join((await _dir('miniaturas')).path, 'pegatina-$hash.png'));
+    if (!await dest.exists()) await dest.writeAsBytes(png, flush: true);
+    return dest.path;
+  }
+
   Future<List<int>> _thumbnail(Uint8List bytes) async {
     if (Platform.isAndroid || Platform.isIOS) {
       return FlutterImageCompress.compressWithList(bytes, minWidth: 480, minHeight: 480, quality: 80);

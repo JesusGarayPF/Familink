@@ -406,12 +406,14 @@ class SyncStore {
     // Las historias habladas pesan poco: se descargan en todos los dispositivos.
     final audios = await db.customSelect('SELECT audio_path FROM voice_stories WHERE deleted_at IS NULL '
         'UNION SELECT audio_path FROM chat_messages WHERE audio_path IS NOT NULL AND deleted_at IS NULL '
-        'UNION SELECT file_path FROM chat_messages WHERE file_path IS NOT NULL AND deleted_at IS NULL').get();
+        'UNION SELECT file_path FROM chat_messages WHERE file_path IS NOT NULL AND deleted_at IS NULL '
+        'UNION SELECT audio_path FROM comments WHERE audio_path IS NOT NULL AND deleted_at IS NULL').get();
     for (final a in audios) {
       out.add((kind: 'originales', name: p.basename(a.read<String>('audio_path'))));
     }
     final photos = await db.customSelect('SELECT photo_path FROM persons WHERE photo_path IS NOT NULL '
-        'UNION SELECT photo_path FROM chats WHERE photo_path IS NOT NULL').get();
+        'UNION SELECT photo_path FROM chats WHERE photo_path IS NOT NULL '
+        'UNION SELECT photo_path FROM stickers WHERE deleted_at IS NULL').get();
     for (final r in photos) {
       out.add((kind: 'miniaturas', name: p.basename(r.read<String>('photo_path'))));
     }
