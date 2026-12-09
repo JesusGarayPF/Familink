@@ -157,7 +157,7 @@ class SyncStore {
       }
       return pending.length;
     });
-    if (n > 0) _changed.add(null);
+    if (n > 0) _changedNow();
     return n;
   }
 
@@ -181,28 +181,52 @@ class SyncStore {
   // ------------------------------------------------- Intercambio
 
   /// Último número de cambio conocido de cada dispositivo.
-  Future<Map<String, int>> vector() async {
-    final rows = await db.customSelect('SELECT origin, MAX(seq) AS m FROM sync_changes GROUP BY origin').get();
-    return {for (final r in rows) r.read<String>('origin'): r.read<int>('m')};
+  // El vector se pide en cada sincronización y en cada petición en espera:
+  // se guarda en memoria y se vuelve a calcular solo cuando el registro
+  // cambia. [_vectorGen] evita guardar uno calculado antes de un cambio.
+  Map<String, int>? _vector;
+  int _vectorGen = 0;
+
+  void _changedNow() {
+    _vector = null;
+    _vectorGen++;
+    _changed.add(null);
   }
 
-  /// Cambios que el otro no tiene, según su vector.
+  Future<Map<String, int>> vector() async {
+    final cached = _vector;
+    if (cached != null) return Map.of(cached);
+    final gen = _vectorGen;
+    final rows = await db.customSelect('SELECT origin, MAX(seq) AS m FROM sync_changes GROUP BY origin').get();
+    final v = {for (final r in rows) r.read<String>('origin'): r.read<int>('m')};
+    if (gen == _vectorGen) _vector = v;
+    return Map.of(v);
+  }
+
+  /// Cambios que el otro no tiene, según su vector. Se busca por el índice
+  /// (origen, número): antes se leía el registro entero en cada petición, y
+  /// con una familia grande eso era lo que más tardaba.
   Future<List<Change>> changesSince(Map<String, int> have, {int limit = 2000}) async {
-    final rows = await db.customSelect('SELECT * FROM sync_changes ORDER BY origin, seq').get();
+    final mine = await vector();
     final out = <Change>[];
-    for (final r in rows) {
-      final origin = r.read<String>('origin');
-      final seq = r.read<int>('seq');
-      if (seq <= (have[origin] ?? 0)) continue;
-      final data = r.read<String?>('data');
-      out.add(Change(
-        origin: origin,
-        seq: seq,
-        hlc: r.read<String>('hlc'),
-        tbl: r.read<String>('tbl'),
-        pk: r.read<String>('pk'),
-        data: data == null ? null : (jsonDecode(data) as Map).cast<String, Object?>(),
-      ));
+    for (final origin in mine.keys.toList()..sort()) {
+      final from = have[origin] ?? 0;
+      if (mine[origin]! <= from) continue;
+      final rows = await db.customSelect(
+        'SELECT * FROM sync_changes WHERE origin = ? AND seq > ? ORDER BY seq LIMIT ?',
+        variables: [Variable.withString(origin), Variable.withInt(from), Variable.withInt(limit - out.length)],
+      ).get();
+      for (final r in rows) {
+        final data = r.read<String?>('data');
+        out.add(Change(
+          origin: origin,
+          seq: r.read<int>('seq'),
+          hlc: r.read<String>('hlc'),
+          tbl: r.read<String>('tbl'),
+          pk: r.read<String>('pk'),
+          data: data == null ? null : (jsonDecode(data) as Map).cast<String, Object?>(),
+        ));
+      }
       if (out.length >= limit) break;
     }
     return out;
@@ -254,7 +278,7 @@ class SyncStore {
     if (touched.isNotEmpty) {
       db.notifyUpdates({for (final t in touched) TableUpdate.onTable(t)});
     }
-    if (fresh > 0) _changed.add(null);
+    if (fresh > 0) _changedNow();
     return applied;
   }
 

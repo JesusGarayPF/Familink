@@ -103,12 +103,56 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
     switch (kind) {
       case 'parent':
         await repo.addRelationship(s, other, _center, 'parent');
+        await _offerSiblings(tree, other);
       case 'child':
         await repo.addRelationship(s, _center, other, 'parent');
       case 'sibling':
         await repo.addSibling(s, tree, _center, other);
       default:
         await repo.addRelationship(s, _center, other, 'partner');
+    }
+  }
+
+  /// Al añadir el padre o la madre de alguien que tiene hermanos apuntados,
+  /// se ofrece ponerlo también como padre o madre de ellos.
+  Future<void> _offerSiblings(TreeData tree, String parentId) async {
+    final already = {for (final c in tree.childrenOf(parentId)) c.id};
+    final siblings = [for (final p in tree.siblingsOf(_center)) if (!already.contains(p.id) && p.id != parentId) p];
+    if (siblings.isEmpty || !mounted) return;
+    final parent = tree.persons[parentId]?.name ?? 'Esta persona';
+    // Marcados los que aún tienen sitio para otro padre o madre; quien ya
+    // tiene dos (un medio hermano, por ejemplo) se deja sin marcar.
+    final chosen = {for (final p in siblings) if (tree.parentsOf(p.id).length < 2) p.id};
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text('¿$parent también es padre o madre de…?'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final p in siblings)
+                  CheckboxListTile(
+                    value: chosen.contains(p.id),
+                    title: Text(p.name),
+                    contentPadding: EdgeInsets.zero,
+                    onChanged: (v) => setState(() => v == true ? chosen.add(p.id) : chosen.remove(p.id)),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('No')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Sí, enlazar')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    final s = ref.read(sessionProvider).requireValue!;
+    for (final id in chosen) {
+      await ref.read(repoProvider).addRelationship(s, parentId, id, 'parent');
     }
   }
 

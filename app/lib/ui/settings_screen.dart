@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/providers.dart';
+import '../sync/mobile_data.dart';
 import '../update/update_check.dart';
 import '../version.dart';
 import 'common.dart';
@@ -102,6 +103,22 @@ class SettingsScreen extends ConsumerWidget {
               if (me != null) showInviteSheet(context, ref, me);
             },
           ),
+          // En el móvil: si las descargas grandes pueden gastar datos móviles.
+          if (!ref.watch(isNodeProvider))
+            StreamBuilder<String?>(
+              stream: ref.watch(repoProvider).watchSetting(mobileDataSetting),
+              builder: (context, snap) => SwitchListTile(
+                secondary: const Icon(Icons.signal_cellular_alt),
+                title: const Text('Bajar fotos con datos móviles'),
+                subtitle: const Text('Si está apagado, cuando falten muchas fotos se espera al wifi '
+                    '(o te pregunta). Las pocas fotos nuevas de cada día bajan siempre.'),
+                value: snap.data == 'si',
+                onChanged: (on) async {
+                  await ref.read(syncStoreProvider).setSetting(mobileDataSetting, on ? 'si' : 'no');
+                  if (on) ref.read(syncServiceProvider).syncFiles();
+                },
+              ),
+            ),
           tile(Icons.shield_outlined, 'Copias de seguridad', const Text('Exportar la familia y comprobar los archivos'),
               const BackupScreen()),
           const SectionTitle('Familink'),

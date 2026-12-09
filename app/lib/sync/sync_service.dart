@@ -1,8 +1,11 @@
 // Sincroniza este dispositivo con los nodos de la familia.
 //
-// Con cada nodo: 1) recibe lo que le falta, 2) envía lo que le falta al
-// nodo, 3) intercambia archivos. Los móviles descargan todas las
-// miniaturas y suben sus originales; los nodos guardan todos los originales.
+// Dos trabajos separados, para que uno no frene al otro:
+//  - Los datos (mensajes, publicaciones, «me gusta»…): con cada nodo se
+//    recibe lo que falta y se envía lo propio. Es rápido y va primero.
+//  - Los archivos (fotos y audios), en segundo plano: los móviles descargan
+//    las miniaturas y suben sus originales; los nodos guardan todos los
+//    originales. Así un mensaje nuevo no espera a que bajen 300 fotos.
 import 'dart:async';
 import 'dart:convert';
 
@@ -34,8 +37,8 @@ class SyncStatus {
   /// Direcciones de servidores que conoce este dispositivo.
   final int peers;
 
-  /// Qué está haciendo ahora mismo («Bajando fotos: 12 de 340»), mientras
-  /// sincroniza.
+  /// Qué está haciendo ahora mismo («Recibiendo los datos (1200)…»),
+  /// mientras sincroniza.
   final String? step;
 
   SyncStatus copyWith({String? step}) => SyncStatus(
@@ -48,8 +51,26 @@ class SyncStatus {
       checked: checked);
 }
 
+/// Cómo va la descarga de fotos en segundo plano.
+class FilesStatus {
+  const FilesStatus({this.pending = 0, this.done = 0, this.waitingForWifi = false});
+
+  /// Fotos (y audios) que faltan por traer a este dispositivo.
+  final int pending;
+
+  /// Las que ya han llegado en esta tanda.
+  final int done;
+
+  /// Hay muchas por bajar y el móvil está con datos móviles: se espera al
+  /// wifi o a que la persona diga que sí.
+  final bool waitingForWifi;
+
+  bool get downloading => pending > 0 && !waitingForWifi;
+}
+
 class SyncService {
-  SyncService(this.store, this.files, {required this.isNode});
+  SyncService(this.store, this.files, {required this.isNode, http.Client? client})
+      : _http = client ?? http.Client();
 
   final SyncStore store;
   final FileStore files;
@@ -57,18 +78,29 @@ class SyncService {
   /// Este dispositivo guarda todos los originales (versión de escritorio).
   final bool isNode;
 
+  /// Un solo cliente para todo: reutiliza las conexiones (sobre todo la del
+  /// relevo, con su cifrado), en vez de abrir una nueva en cada petición.
+  final http.Client _http;
+
   final status = ValueNotifier(const SyncStatus());
+  final filesStatus = ValueNotifier(const FilesStatus());
 
   /// Se llama tras recibir datos (p. ej. para completar una unión).
   Future<void> Function()? afterSync;
 
-  /// Se llama en cuanto llegan datos nuevos, antes de bajar las fotos: así
-  /// quien se une entra enseguida y las miniaturas siguen llegando después.
+  /// Se llama en cuanto llega una tanda de datos, sin esperar al resto ni a
+  /// las fotos: así quien se une entra enseguida y lo demás sigue llegando.
   Future<void> Function()? afterReceive;
+
+  /// ¿Se pueden descargar ya [count] archivos? En el móvil con datos
+  /// móviles, las descargas grandes esperan a que la persona diga que sí.
+  /// Sin definir, siempre se puede.
+  Future<bool> Function(int count)? mayDownload;
 
   void _step(String text) {
     if (status.value.running) status.value = status.value.copyWith(step: text);
   }
+
   Timer? _timer;
   bool _busy = false;
   bool _again = false;
@@ -81,9 +113,30 @@ class SyncService {
   bool _watching = false;
   int _watchGen = 0;
 
+  /// Por cada servidor (sus direcciones juntas), la que funcionó la última
+  /// vez: se prueba primero. Si fue la del relevo, la de casa solo se vuelve
+  /// a probar de vez en cuando (probarla cuesta hasta 3 s fuera de casa).
+  final _preferred = <String, String>{};
+  DateTime _homeTried = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Lo que tenía cada servidor la última vez: así lo propio se envía en la
+  /// misma petición en la que se recibe (una ida y vuelta en vez de dos).
+  final _theirs = <String, Map<String, int>>{};
+
+  /// Una dirección buena de cada servidor que ha respondido, por su id.
+  final _reachableNodes = <String, String>{};
+
   /// Lista de archivos que ya se comprobó con cada servidor: si no cambia,
   /// no hace falta volver a mandarla.
   final _filesSent = <String, int>{};
+
+  bool _replayed = false;
+
+  /// Archivos que ya se sabe que están aquí (para no mirar el disco cada vez).
+  final _present = <String>{};
+
+  /// Último cambio propio cuyos archivos ya se ofrecieron a los servidores.
+  int? _uploadedUpTo;
 
   Future<({String familyId, FamilyCipher cipher})?> _family() async {
     final key = await store.setting('familyKey');
@@ -114,11 +167,24 @@ class SyncService {
     return groups;
   }
 
+  /// Orden en que probar las direcciones de un servidor: primero la que
+  /// funcionó la última vez. Si fue la del relevo, las de casa se saltan
+  /// salvo cada minuto (por si se ha vuelto a casa).
+  List<String> _order(List<String> group) {
+    final pref = _preferred[group.join(' ')];
+    if (pref == null || !group.contains(pref)) return group;
+    final viaRelay = relayBaseOf(pref) != null;
+    if (viaRelay && DateTime.now().difference(_homeTried) < const Duration(minutes: 1)) {
+      return [pref, ...group.where((u) => u != pref && relayBaseOf(u) != null)];
+    }
+    return [if (!viaRelay) pref, ...group.where((u) => u != pref), if (viaRelay) pref];
+  }
+
   /// Comprobación rápida antes de probar una dirección de casa: fuera de
   /// casa no responde, y así no se esperan 30 s antes de pasar al relevo.
   Future<bool> _answers(String url) async {
     try {
-      final r = await http.get(Uri.parse('$url/hola')).timeout(const Duration(seconds: 3));
+      final r = await _http.get(Uri.parse('$url/hola')).timeout(const Duration(seconds: 3));
       return r.statusCode == 200;
     } catch (_) {
       return false;
@@ -133,12 +199,12 @@ class SyncService {
     _local?.cancel();
     _local = store.db.tableUpdates().listen((_) {
       _localDebounce?.cancel();
-      _localDebounce = Timer(const Duration(milliseconds: 250), () async {
+      _localDebounce = Timer(const Duration(milliseconds: 150), () async {
         if (await store.flush() > 0) kick();
       });
     });
     syncNow();
-    if (!isNode) watch(true);
+    watch(true);
   }
 
   void stop() {
@@ -157,20 +223,40 @@ class SyncService {
     }
   }
 
+  // ------------------------------------------------- Peticiones en espera
+
   /// Con la app a la vista, el móvil deja una petición en espera en el PC
   /// de la familia, que contesta en cuanto hay algo nuevo: así los mensajes
   /// llegan al instante. En segundo plano se deja de esperar.
+  ///
+  /// Los PC esperan así a cada uno de los otros PC (siempre, no solo a la
+  /// vista): lo que llega a uno pasa al otro al momento.
   void watch(bool on) {
-    if (on == _watching || isNode) return;
+    if (on == _watching) return;
     _watching = on;
     _watchGen++;
-    if (on) _watchLoop(_watchGen);
+    if (!on) return;
+    if (isNode) {
+      _nodeWatchers.clear();
+      _startNodeWatchers();
+    } else {
+      _watchLoop(_watchGen, () => _lastGood);
+    }
   }
 
-  Future<void> _watchLoop(int gen) async {
+  final _nodeWatchers = <String>{};
+
+  void _startNodeWatchers() {
+    if (!isNode || !_watching) return;
+    for (final id in _reachableNodes.keys) {
+      if (_nodeWatchers.add(id)) _watchLoop(_watchGen, () => _reachableNodes[id]);
+    }
+  }
+
+  Future<void> _watchLoop(int gen, String? Function() target) async {
     var fails = 0;
     while (_watching && gen == _watchGen) {
-      final url = _lastGood;
+      final url = target();
       final fam = await _family();
       if (url == null || fam == null) {
         await Future.delayed(const Duration(seconds: 3));
@@ -185,7 +271,7 @@ class SyncService {
           kick();
           // Se espera a tenerlo antes de volver a preguntar.
           while ((_busy || _again) && gen == _watchGen) {
-            await Future.delayed(const Duration(milliseconds: 200));
+            await Future.delayed(const Duration(milliseconds: 100));
           }
         }
       } catch (e) {
@@ -197,6 +283,8 @@ class SyncService {
       }
     }
   }
+
+  // ------------------------------------------------- Datos
 
   Future<void> syncNow() async {
     if (_busy) {
@@ -215,19 +303,29 @@ class SyncService {
       final fam = await _family();
       if (fam != null) {
         await store.flush();
-        await store.replayUnapplied();
+        // Recorre todo el registro: basta una vez por arranque (sirve tras
+        // actualizar la app), no en cada mensaje.
+        if (!_replayed) {
+          await store.replayUnapplied();
+          _replayed = true;
+        }
         // Un mismo nodo puede tener varias direcciones: basta con una.
         final seen = <String>{};
         String? good;
+        var probedHome = false;
         for (final group in groups) {
-          for (final url in group) {
+          for (final url in _order(group)) {
             try {
-              _step(relayBaseOf(url) != null
-                  ? 'Conectando por internet con el PC de la familia…'
-                  : 'Conectando con el PC de la familia…');
-              if (url != group.last && !await _answers(url)) throw Exception('No se puede conectar');
+              final home = relayBaseOf(url) == null;
+              _step(home ? 'Conectando con el PC de la familia…' : 'Conectando por internet con el PC de la familia…');
+              if (home && url != group.last) {
+                probedHome = true;
+                if (!await _answers(url)) throw Exception('No se puede conectar');
+              }
               final node = await _syncWith(url, fam.familyId, fam.cipher);
               good ??= url;
+              _preferred[group.join(' ')] = url;
+              _reachableNodes[node] = url;
               await store.markPeer(url);
               if (seen.add(node)) reachable++;
               break;
@@ -236,6 +334,7 @@ class SyncService {
             }
           }
         }
+        if (probedHome) _homeTried = DateTime.now();
         if (good != null) _lastGood = good;
         if (list.isNotEmpty && reachable == 0) error = 'Ningún servidor responde ahora mismo';
         if (reachable > 0) await afterSync?.call();
@@ -254,7 +353,11 @@ class SyncService {
       if (_again) {
         _again = false;
         scheduleMicrotask(syncNow);
+      } else if (reachable > 0) {
+        // Las fotos, aparte: no frenan los mensajes.
+        syncFiles();
       }
+      _startNodeWatchers();
     }
   }
 
@@ -273,7 +376,7 @@ class SyncService {
   Future<Map<String, dynamic>> _post(String url, String familyId, FamilyCipher cipher, String path,
       Map<String, Object?> body, {Duration timeout = const Duration(seconds: 30)}) async {
     final sealed = await cipher.seal(utf8.encode(jsonEncode(body)));
-    final res = await http
+    final res = await _http
         .post(_uri(url, familyId, path), body: sealed, headers: {'content-type': 'application/octet-stream'})
         .timeout(timeout);
     if (res.statusCode != 200) throw Exception('HTTP ${res.statusCode}');
@@ -283,56 +386,161 @@ class SyncService {
   /// Devuelve el id del nodo con el que ha sincronizado.
   Future<String> _syncWith(String url, String familyId, FamilyCipher cipher) async {
     final me = await store.deviceId();
-    // 1. Recibir lo que nos falta (por tandas).
+    // 1. Recibir lo que nos falta (por tandas). Si ya se sabe qué tenía el
+    //    servidor, lo propio nuevo va en la misma petición.
     Map<String, dynamic> res;
+    final known = _theirs[url];
+    var push = known == null ? const <Change>[] : await store.changesSince(known, limit: 1000);
     var theirs = <String, int>{};
     var received = 0;
-    do {
-      res = await _post(url, familyId, cipher, 'sync', {'device': me, 'have': await store.vector(), 'push': []});
-      final changes = res['changes'] as List;
-      if (changes.isNotEmpty) {
-        received += changes.length;
-        _step('Recibiendo los datos de la familia ($received)…');
-      }
-      await store.apply([for (final c in changes) Change.fromJson((c as Map).cast())]);
-      theirs = (res['have'] as Map).cast<String, int>();
-    } while (res['more'] == true);
-    if (received > 0) await afterReceive?.call();
-    // 2. Enviar lo que le falta.
-    var push = await store.changesSince(theirs, limit: 1000);
-    while (push.isNotEmpty) {
-      res = await _post(url, familyId, cipher, 'sync',
-          {'device': me, 'have': await store.vector(), 'push': [for (final c in push) c.toJson()]});
-      theirs = (res['have'] as Map).cast<String, int>();
+    try {
+      do {
+        res = await _post(url, familyId, cipher, 'sync',
+            {'device': me, 'have': await store.vector(), 'push': [for (final c in push) c.toJson()]});
+        push = const [];
+        final changes = res['changes'] as List;
+        if (changes.isNotEmpty) {
+          received += changes.length;
+          _step('Recibiendo los datos de la familia ($received)…');
+        }
+        await store.apply([for (final c in changes) Change.fromJson((c as Map).cast())]);
+        theirs = (res['have'] as Map).cast<String, int>();
+        // Cada tanda cuenta: quien se une entra en cuanto llega su ficha.
+        if (changes.isNotEmpty) await afterReceive?.call();
+      } while (res['more'] == true);
+      // 2. Enviar lo que aún le falta.
       push = await store.changesSince(theirs, limit: 1000);
+      while (push.isNotEmpty) {
+        res = await _post(url, familyId, cipher, 'sync',
+            {'device': me, 'have': await store.vector(), 'push': [for (final c in push) c.toJson()]});
+        theirs = (res['have'] as Map).cast<String, int>();
+        push = await store.changesSince(theirs, limit: 1000);
+      }
+    } catch (_) {
+      _theirs.remove(url);
+      rethrow;
     }
-    // 3. Archivos.
-    await _syncFiles(url, familyId, cipher);
+    _theirs[url] = theirs;
     return res['node'] as String? ?? url;
   }
 
-  Future<void> _syncFiles(String url, String familyId, FamilyCipher cipher) async {
-    // Descargar lo que falta aquí: miniaturas siempre; originales solo si
-    // este dispositivo es un nodo.
+  // ------------------------------------------------- Archivos
+
+  Future<void>? _filesRun;
+  bool _filesAgain = false;
+  Timer? _filesRetry;
+  int _filesFails = 0;
+
+  /// Las descargas grandes con datos móviles: ya se dijo que sí.
+  bool mobileDataAllowed = false;
+
+  /// Trae y lleva fotos en segundo plano. Se puede llamar cuantas veces haga
+  /// falta: si ya está en marcha, vuelve a mirar al acabar. El Future acaba
+  /// cuando ya no queda nada por hacer (lo usan las pruebas).
+  Future<void> syncFiles() {
+    final running = _filesRun;
+    if (running != null) {
+      _filesAgain = true;
+      return running;
+    }
+    final run = _filesLoop().whenComplete(() => _filesRun = null);
+    _filesRun = run;
+    return run;
+  }
+
+  Future<void> _filesLoop() async {
+    do {
+      _filesAgain = false;
+      try {
+        await _filesPass();
+      } catch (e) {
+        debugPrint('Fotos: $e');
+      }
+    } while (_filesAgain);
+  }
+
+  Future<void> _filesPass() async {
+    final fam = await _family();
+    final urls = _reachableNodes.values.toSet().toList();
+    if (fam == null || urls.isEmpty) return;
+
+    // 1. Subir lo propio primero (una foto recién mandada al chat no espera
+    //    a las descargas). Solo si hay cambios propios desde la última vez.
+    final mine = (await store.vector())[await store.deviceId()];
+    if (mine != _uploadedUpTo) {
+      var ok = true;
+      for (final url in urls) {
+        try {
+          await _upload(url, fam.familyId, fam.cipher);
+        } catch (_) {
+          ok = false;
+        }
+      }
+      if (ok) _uploadedUpTo = mine;
+    }
+
+    // 2. Bajar lo que falta: miniaturas siempre; originales solo en los nodos.
     final missing = <({String kind, String name})>[];
     for (final f in await store.referencedFiles(originals: isNode)) {
-      if (!await (await files.local(f.kind, f.name)).exists()) missing.add(f);
+      final key = '${f.kind}/${f.name}';
+      if (_present.contains(key)) continue;
+      if (await (await files.local(f.kind, f.name)).exists()) {
+        _present.add(key);
+      } else {
+        missing.add(f);
+      }
+    }
+    if (missing.isEmpty) {
+      filesStatus.value = const FilesStatus();
+      _filesFails = 0;
+      return;
+    }
+    if (mayDownload != null && !mobileDataAllowed && !await mayDownload!(missing.length)) {
+      filesStatus.value = FilesStatus(pending: missing.length, waitingForWifi: true);
+      return;
     }
     // Varias a la vez (por el relevo, de una en una, iba muy lento). Si una
-    // falla se sigue con las demás; la siguiente vuelta lo vuelve a intentar.
-    // Si fallan muchas seguidas (se ha ido la conexión), se para.
-    var done = 0, failsInARow = 0;
+    // falla se sigue con las demás; si fallan muchas seguidas (se ha ido la
+    // conexión), se para y se vuelve a probar más tarde.
+    var done = 0, failed = 0, failsInARow = 0;
+    filesStatus.value = FilesStatus(pending: missing.length);
     for (var i = 0; i < missing.length && failsInARow < 8; i += 4) {
-      _step('Bajando fotos: $done de ${missing.length}');
-      final batch = missing.skip(i).take(4);
+      // Si llega algo nuevo (un mensaje con foto), se atiende antes.
+      if (_filesAgain && i > 0) break;
+      final batch = missing.skip(i).take(4).toList();
       final ok = await Future.wait([
-        for (final f in batch)
-          _download(url, familyId, cipher, f.kind, f.name).catchError((Object _) => false),
+        for (final f in batch) _downloadAny(urls, fam.familyId, fam.cipher, f.kind, f.name),
       ]);
-      done += ok.length;
-      failsInARow = ok.every((r) => !r) ? failsInARow + ok.length : 0;
+      for (var j = 0; j < batch.length; j++) {
+        if (ok[j]) _present.add('${batch[j].kind}/${batch[j].name}');
+      }
+      final got = ok.where((r) => r).length;
+      done += got;
+      failed += batch.length - got;
+      failsInARow = got == 0 ? failsInARow + batch.length : 0;
+      filesStatus.value = FilesStatus(pending: missing.length - done, done: done);
     }
-    // Subir lo que el otro no tiene.
+    // Una foto recién llegada puede no estar aún en el servidor (quien la
+    // mandó la está subiendo): se vuelve a probar en un rato.
+    if (failed > 0 && !_filesAgain) {
+      _filesFails++;
+      _filesRetry?.cancel();
+      _filesRetry = Timer(Duration(seconds: (_filesFails * 10).clamp(10, 120)), syncFiles);
+    } else if (failed == 0) {
+      _filesFails = 0;
+    }
+  }
+
+  Future<bool> _downloadAny(List<String> urls, String familyId, FamilyCipher cipher, String kind, String name) async {
+    for (final url in urls) {
+      try {
+        if (await _download(url, familyId, cipher, kind, name)) return true;
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  Future<void> _upload(String url, String familyId, FamilyCipher cipher) async {
     final mine = <Map<String, String>>[];
     for (final f in await store.referencedFiles(originals: true)) {
       if (await (await files.local(f.kind, f.name)).exists()) mine.add({'kind': f.kind, 'name': f.name});
@@ -344,7 +552,7 @@ class SyncService {
     for (final f in (res['missing'] as List).cast<Map>()) {
       final kind = f['kind'] as String, name = f['name'] as String;
       final bytes = await (await files.local(kind, name)).readAsBytes();
-      final r = await http
+      final r = await _http
           .put(_uri(url, familyId, 'files/$kind/$name'), body: await cipher.seal(bytes))
           .timeout(const Duration(minutes: 3));
       if (r.statusCode != 200) throw Exception('HTTP ${r.statusCode} al subir $name');
@@ -353,7 +561,7 @@ class SyncService {
   }
 
   Future<bool> _download(String url, String familyId, FamilyCipher cipher, String kind, String name) async {
-    final r = await http.get(_uri(url, familyId, 'files/$kind/$name')).timeout(const Duration(minutes: 3));
+    final r = await _http.get(_uri(url, familyId, 'files/$kind/$name')).timeout(const Duration(minutes: 3));
     if (r.statusCode != 200) return false;
     return files.saveIncoming(kind, name, await cipher.open(r.bodyBytes));
   }
@@ -363,9 +571,9 @@ class SyncService {
     final fam = await _family();
     if (fam == null) return false;
     for (final group in await peerGroups()) {
-      for (final url in group) {
+      for (final url in _order(group)) {
         try {
-          if (url != group.last && !await _answers(url)) continue;
+          if (relayBaseOf(url) == null && url != group.last && !await _answers(url)) continue;
           if (await _download(url, fam.familyId, fam.cipher, kind, name)) return true;
           break;
         } catch (_) {}
@@ -373,6 +581,8 @@ class SyncService {
     }
     return false;
   }
+
+  // ------------------------------------------------- Como servidor
 
   /// Para el servidor: responde a una petición de sincronización.
   Future<Map<String, Object?>> answerSync(Map<String, dynamic> req) async {
@@ -421,6 +631,9 @@ class SyncService {
 
   Future<void> dispose() async {
     stop();
+    _filesRetry?.cancel();
+    _http.close();
     status.dispose();
+    filesStatus.dispose();
   }
 }

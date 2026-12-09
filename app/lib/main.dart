@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'data/providers.dart';
+import 'sync/mobile_data.dart';
 import 'ui/home_shell.dart';
 import 'ui/onboarding_screen.dart';
 import 'ui/sync/join_screens.dart';
@@ -40,12 +43,18 @@ class _FamiliaAppState extends ConsumerState<FamiliaApp> {
         sync.watch(true);
         sync.kick();
       },
-      onPause: () => ref.read(syncServiceProvider).watch(false),
+      // En el PC se sigue esperando a los otros PC aunque esté minimizado.
+      onPause: () {
+        if (!ref.read(isNodeProvider)) ref.read(syncServiceProvider).watch(false);
+      },
     );
   }
 
+  StreamSubscription<Object?>? _network;
+
   @override
   void dispose() {
+    _network?.cancel();
     _life?.dispose();
     super.dispose();
   }
@@ -71,6 +80,7 @@ class _FamiliaAppState extends ConsumerState<FamiliaApp> {
         debugPrint('No se pudo arrancar el servidor: $e');
       }
     }
+    _network = watchMobileData(sync, ref.read(syncStoreProvider));
     sync.start();
   }
 

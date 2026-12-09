@@ -8,6 +8,28 @@ Para empezar: abre el **Lanzador Familink**, marca «Recompilar» y pulsa
 «Las dos a la vez». Para tu móvil real hace falta un APK nuevo (te lo genero
 cuando quieras): los recordatorios y el chat instantáneo cambian también allí.
 
+## Versión 0.2.2: sincronización más rápida y fotos en segundo plano (9 de diciembre, siesta)
+
+No cambia la base de datos. Hay que instalarla **en el PC y en los móviles** (el PC con el instalador nuevo). Sube a GitHub una publicación «Familink 0.2.2» con `familink.apk` y `familink-instalador.exe`. 🤖 Una prueba nueva une de verdad un móvil a un PC (con su servidor) y comprueba todo lo marcado.
+
+**Entrar antes**
+- [ ] Al unirse un móvil nuevo, entra en cuanto llega su ficha, sin esperar al resto. En Inicio sale «Trayendo las cosas de la familia… Puedes ir usando la app» y después «Trayendo fotos de la familia: N de M», con una barra. 🤖
+- [ ] Las fotos van apareciendo solas mientras usas la app.
+
+**Datos móviles** (prueba en el móvil, con el wifi apagado)
+- [ ] Si faltan muchas fotos (más de 30) y estás con datos móviles, Inicio pregunta «Faltan N fotos de la familia… Son unos X MB» con **Bajarlas ahora** y **Esperar al wifi**. Las pocas fotos nuevas de cada día bajan siempre. 🤖
+- [ ] Al encender el wifi, siguen bajando solas.
+- [ ] Ajustes → **Bajar fotos con datos móviles**: encendido, ya no pregunta. (En el PC no sale.)
+
+**Más rápido**
+- [ ] **Chat:** un mensaje llega al otro móvil en uno o dos segundos, también mientras se están bajando fotos (antes esperaba a que terminaran). 🤖
+- [ ] **Fuera de casa** (móvil con datos): cada mensaje ya no pierde 3 segundos probando antes la dirección de casa del PC.
+- [ ] **Entre dos PC** (cuando tu hermana tenga el suyo): lo que llega a uno pasa al otro al momento, no cada 20 segundos.
+- [ ] Con una familia grande, la sincronización ya no lee el registro entero de cambios cada vez (era lo que más tardaba). 🤖
+
+**Árbol**
+- [ ] Añade padre o madre a alguien que tiene hermanos apuntados: pregunta «¿X también es padre o madre de…?» con los hermanos marcados (los que ya tienen dos padres, sin marcar). «Sí, enlazar» los pone como hijos.
+
 ## Versión 0.2.1: invitar con un enlace e instalador de PC (9 de diciembre)
 
 No cambia la base de datos. Antes: publica el relevo (doble clic en `relevo\publicar.cmd`) y sube a una publicación de GitHub llamada «Familink 0.2.1» **los dos archivos** de `Para subir`: `familink.apk` y `familink-instalador.exe`. 🤖 Las pruebas cubren que el móvil busca el APK y el PC el instalador.

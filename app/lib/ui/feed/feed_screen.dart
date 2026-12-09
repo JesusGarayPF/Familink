@@ -7,6 +7,7 @@ import '../chat/chats_screen.dart';
 import '../common.dart';
 import '../inbox/inbox_screen.dart';
 import '../settings_screen.dart';
+import 'download_banner.dart';
 import 'event_cards.dart';
 import 'highlights.dart';
 import '../question/question_screen.dart';
@@ -35,6 +36,7 @@ class FeedScreen extends ConsumerWidget {
             actions: const [ChatButton(), InboxButton(), SizedBox(width: 8)],
           ),
           const SliverToBoxAdapter(child: UpdateBanner()),
+          const SliverToBoxAdapter(child: DownloadBanner()),
           const SliverToBoxAdapter(child: MemberCarousel()),
           const SliverToBoxAdapter(child: QuestionCard()),
           ...home.when(
