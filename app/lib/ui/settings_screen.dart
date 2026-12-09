@@ -10,6 +10,7 @@ import 'family/reaction_kinds_screen.dart';
 import 'notify_settings_screen.dart';
 import 'sync/backup_screen.dart';
 import 'sync/devices_screen.dart';
+import 'sync/invite_sheet.dart';
 
 /// Tamaños de letra que se pueden elegir (se suman al del móvil).
 const textSizes = [(1.0, 'Normal'), (1.15, 'Grande'), (1.3, 'Muy grande')];
@@ -89,6 +90,18 @@ class SettingsScreen extends ConsumerWidget {
             ),
             const DevicesScreen(),
           ),
+          // Para entrar como tú en el ordenador o en otro móvil, sin pedir
+          // otra invitación a nadie.
+          ListTile(
+            leading: const Icon(Icons.add_to_queue),
+            title: const Text('Usar Familink en otro dispositivo'),
+            subtitle: const Text('En el ordenador, una tablet u otro móvil, entrando como tú'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              final me = ref.read(sessionProvider).value?.person;
+              if (me != null) showInviteSheet(context, ref, me);
+            },
+          ),
           tile(Icons.shield_outlined, 'Copias de seguridad', const Text('Exportar la familia y comprobar los archivos'),
               const BackupScreen()),
           const SectionTitle('Familink'),
@@ -108,7 +121,7 @@ class SettingsScreen extends ConsumerWidget {
 
   Future<void> _check(BuildContext context, WidgetRef ref) async {
     showMessage(context, 'Mirando si hay una versión nueva…');
-    final update = await checkForUpdate(ref.read(syncStoreProvider), force: true);
+    final update = await checkForUpdate(ref.read(syncStoreProvider), force: true, fileType: updateFileType ?? '.apk');
     ref.invalidate(updateProvider);
     if (!context.mounted) return;
     if (update == null) {

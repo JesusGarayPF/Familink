@@ -3,7 +3,8 @@
 // familia: es la misma consulta que haría cualquiera desde el navegador.
 //
 // La versión sale del nombre de la publicación («Familink 0.2.0»): al subir
-// un APK nuevo hay que poner su versión en el nombre.
+// un APK nuevo hay que poner su versión en el nombre. Cada publicación lleva
+// el APK (móvil) y el instalador .exe (PC); cada dispositivo busca el suyo.
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -20,7 +21,7 @@ class AppUpdate {
   const AppUpdate(this.version, this.url);
   final String version;
 
-  /// Enlace directo al APK (o a la página de publicaciones).
+  /// Enlace directo al APK o al instalador (o a la página de publicaciones).
   final String url;
 }
 
@@ -41,7 +42,8 @@ bool isNewer(List<int> a, List<int> b) {
 
 /// La versión publicada más nueva, si es más nueva que esta. [force] mira
 /// aunque ya se haya mirado hoy.
-Future<AppUpdate?> checkForUpdate(SyncStore store, {bool force = false, http.Client? client}) async {
+Future<AppUpdate?> checkForUpdate(SyncStore store,
+    {bool force = false, http.Client? client, String fileType = '.apk'}) async {
   final now = DateTime.now();
   final last = DateTime.tryParse(await store.setting('version_mirada') ?? '');
   final cached = await store.setting('version_nueva');
@@ -59,7 +61,7 @@ Future<AppUpdate?> checkForUpdate(SyncStore store, {bool force = false, http.Cli
       final v = parseVersion('${r['name'] ?? ''}') ?? parseVersion('${r['tag_name'] ?? ''}');
       if (v == null) continue;
       final assets = (r['assets'] as List? ?? const []).cast<Map<String, dynamic>>();
-      final apk = assets.where((a) => '${a['name']}'.toLowerCase().endsWith('.apk')).firstOrNull;
+      final apk = assets.where((a) => '${a['name']}'.toLowerCase().endsWith(fileType)).firstOrNull;
       if (apk == null) continue;
       if (found == null || isNewer(v, parseVersion(found.version)!)) {
         found = AppUpdate(v.join('.'), '${apk['browser_download_url'] ?? releasesPage}');

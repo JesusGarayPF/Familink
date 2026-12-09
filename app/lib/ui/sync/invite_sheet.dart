@@ -10,7 +10,10 @@ import '../../sync/invite.dart';
 import '../../sync/sync_store.dart';
 import '../common.dart';
 
-/// Muestra el código (y su QR) para que [person] entre desde otro dispositivo.
+/// Invitación personal: un enlace (y su QR) que lleva a la página de
+/// Familink con la descarga para móvil y PC y la invitación lista para
+/// copiar. Con [person] = yo, sirve para usar Familink en otro dispositivo
+/// mío (el ordenador, una tablet…) sin pedir nada a nadie.
 Future<void> showInviteSheet(BuildContext context, WidgetRef ref, Person person) async {
   final session = ref.read(sessionProvider).requireValue!;
   final urls = {
@@ -19,11 +22,12 @@ Future<void> showInviteSheet(BuildContext context, WidgetRef ref, Person person)
   }.toList();
   final isMe = person.id == session.person.id;
   final code = await ref.read(repoProvider).inviteCode(session, person.id, urls, hello: isMe ? null : displayName(person));
-  // Con relevo, el QR abre una página de descarga si el móvil no tiene la app.
+  // Con relevo, el enlace abre la página de descarga con la invitación.
   final relay = await ref.read(syncStoreProvider).relayUrl() ??
       urls.map(relayBaseOf).firstWhere((b) => b != null, orElse: () => null);
-  final qr = Invite.qrFor(code, relay);
+  final link = Invite.qrFor(code, relay);
   if (!context.mounted) return;
+  final name = displayName(person);
 
   await showModalBottomSheet<void>(
     context: context,
@@ -36,24 +40,23 @@ Future<void> showInviteSheet(BuildContext context, WidgetRef ref, Person person)
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              isMe ? 'Conectar otro dispositivo tuyo' : 'Invitar a ${displayName(person)}',
+              isMe ? 'Usar Familink en otro dispositivo tuyo' : 'Invitar a $name',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 8),
             Text(
               isMe
-                  ? 'En el otro dispositivo, abre la app y pulsa «Tengo un código de invitación». '
-                      'Escanea este QR o pega el código.'
-                  : 'En su móvil, que abra la app y pulse «Tengo un código de invitación». '
-                      'Entrará directamente con su ficha.'
-                      '${relay != null ? ' Si aún no tiene la app, que escanee el QR con la cámara: le llevará a la descarga.' : ''}',
+                  ? 'Abre este enlace en el ordenador o en el otro móvil (mándatelo por WhatsApp o por correo, '
+                      'o escanea el QR). Ahí se descarga Familink y entras como tú, sin pedir otra invitación.'
+                  : 'Mándale este enlace. Al abrirlo, descarga Familink (para móvil o para ordenador) '
+                      'y entra directamente con su ficha. También puede escanear el QR con la cámara.',
             ),
             const SizedBox(height: 16),
             Center(
               child: Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-                child: QrImageView(data: qr, size: 220),
+                child: QrImageView(data: link, size: 220),
               ),
             ),
             const SizedBox(height: 16),
@@ -63,24 +66,41 @@ Future<void> showInviteSheet(BuildContext context, WidgetRef ref, Person person)
                 child: const Padding(
                   padding: EdgeInsets.all(12),
                   child: Text(
-                    'Todavía no hay ningún servidor de la familia. El otro dispositivo esperará '
-                    'hasta que le envíes los datos desde «Dispositivos y servidores».',
+                    'Este dispositivo no conoce ningún servidor de la familia: con esta invitación, el otro '
+                    'dispositivo no podrá recibir los datos. Hazla desde el PC de la familia.',
                   ),
                 ),
               ),
-            SelectableText(code, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
-            const SizedBox(height: 12),
-            FilledButton.icon(
+            Builder(
+              builder: (context) => FilledButton.icon(
+                icon: const Icon(Icons.share_outlined),
+                label: Text(isMe ? 'Enviármelo' : 'Enviar por WhatsApp u otra app'),
+                onPressed: () {
+                  final box = context.findRenderObject() as RenderBox?;
+                  SharePlus.instance.share(ShareParams(
+                    text: isMe
+                        ? 'Mi acceso a Familink (${session.family.name}). Ábrelo en el otro dispositivo: $link'
+                        : '¡Hola, $name! Te invito a ${session.family.name} en Familink, la app de nuestra familia. '
+                            'Abre este enlace para instalarla y entrar: $link',
+                    sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+                  ));
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
               icon: const Icon(Icons.copy),
-              label: const Text('Copiar código'),
+              label: const Text('Copiar el enlace'),
               onPressed: () {
-                Clipboard.setData(ClipboardData(text: code));
-                showMessage(context, 'Código copiado');
+                Clipboard.setData(ClipboardData(text: link));
+                showMessage(context, 'Enlace copiado');
               },
             ),
             const SizedBox(height: 12),
             Text(
-              'Este código es como una llave de la familia: compártelo solo con esa persona.',
+              isMe
+                  ? 'Este enlace es tu llave: quien lo abra entra como tú. No se lo pases a nadie.'
+                  : 'Este enlace es como una llave de la familia: mándaselo solo a $name.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],

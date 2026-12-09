@@ -86,12 +86,25 @@ Para volver a publicarlo tras un cambio: doble clic en `relevo\publicar.cmd`.
 Se puede cambiar a mano en el PC: Familia → Dispositivos y servidores →
 Conexión desde fuera de casa → lápiz.
 
-El APK para la página de descarga se sube a las Releases de
-https://github.com/JesusGarayPF/Familink con el nombre `familink.apk`; la
-página enlaza siempre a la última (`APK_URL` en `relevo/wrangler.toml`).
-Tras cambiar `APK_URL` hay que volver a publicar el relevo.
+El APK y el instalador de PC para la página de descarga se suben a las
+Releases de https://github.com/JesusGarayPF/Familink con los nombres
+`familink.apk` y `familink-instalador.exe`, en una publicación llamada
+«Familink X.Y.Z» (la app saca de ahí la versión). `/descargar/movil` y
+`/descargar/pc` del relevo llevan al archivo de la publicación más nueva que
+lo tenga (`GITHUB_REPO` en `relevo/wrangler.toml`).
 
 Pruebas del relevo: `node --test prueba/protocolo.test.mjs` en `relevo/`.
+
+## Instalador de PC
+
+`instalador\crear-instalador.cmd` compila la versión de escritorio
+(`--release`) y crea `Para subiramilink-instalador.exe` con IExpress (viene
+con Windows). El .exe se descomprime y ejecuta `instalador\instalar.ps1`:
+copia la app a `%LOCALAPPDATA%\Programs\Familink` (sin administrador), lleva
+las DLL de Visual C++ junto a la app, crea accesos directos, la registra en
+Aplicaciones (con `desinstalar.ps1`) y la abre. Los datos están en Documentos,
+así que instalar encima o desinstalar no los toca. No está firmado: Windows
+avisa la primera vez («Más información» → «Ejecutar de todas formas»).
 
 ## Versión para descargar (APK firmado)
 

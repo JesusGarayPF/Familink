@@ -100,7 +100,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             const SizedBox(height: 12),
             OutlinedButton.icon(
               icon: const Icon(Icons.qr_code),
-              label: const Text('Tengo un código de invitación'),
+              label: const Text('Tengo una invitación'),
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const JoinScreen())),
             ),
             const SizedBox(height: 8),

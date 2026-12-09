@@ -14,12 +14,38 @@ import 'family_cipher.dart';
 import 'sync_store.dart';
 
 class SyncStatus {
-  const SyncStatus({this.running = false, this.lastOk, this.lastError, this.reachable = 0, this.peers = 0});
+  const SyncStatus({
+    this.running = false,
+    this.lastOk,
+    this.lastError,
+    this.reachable = 0,
+    this.peers = 0,
+    this.step,
+    this.checked = false,
+  });
   final bool running;
+
+  /// Ya se ha intentado sincronizar al menos una vez.
+  final bool checked;
   final DateTime? lastOk;
   final String? lastError;
   final int reachable;
+
+  /// Direcciones de servidores que conoce este dispositivo.
   final int peers;
+
+  /// Qué está haciendo ahora mismo («Bajando fotos: 12 de 340»), mientras
+  /// sincroniza.
+  final String? step;
+
+  SyncStatus copyWith({String? step}) => SyncStatus(
+      running: running,
+      lastOk: lastOk,
+      lastError: lastError,
+      reachable: reachable,
+      peers: peers,
+      step: step,
+      checked: checked);
 }
 
 class SyncService {
@@ -35,6 +61,14 @@ class SyncService {
 
   /// Se llama tras recibir datos (p. ej. para completar una unión).
   Future<void> Function()? afterSync;
+
+  /// Se llama en cuanto llegan datos nuevos, antes de bajar las fotos: así
+  /// quien se une entra enseguida y las miniaturas siguen llegando después.
+  Future<void> Function()? afterReceive;
+
+  void _step(String text) {
+    if (status.value.running) status.value = status.value.copyWith(step: text);
+  }
   Timer? _timer;
   bool _busy = false;
   bool _again = false;
@@ -171,12 +205,12 @@ class SyncService {
     }
     _busy = true;
     _again = false;
-    status.value = SyncStatus(
-        running: true, lastOk: status.value.lastOk, reachable: status.value.reachable, peers: status.value.peers);
     String? error;
     var reachable = 0;
     final groups = await peerGroups();
     final list = [for (final g in groups) ...g];
+    status.value = SyncStatus(
+        running: true, lastOk: status.value.lastOk, reachable: status.value.reachable, peers: list.length);
     try {
       final fam = await _family();
       if (fam != null) {
@@ -188,6 +222,9 @@ class SyncService {
         for (final group in groups) {
           for (final url in group) {
             try {
+              _step(relayBaseOf(url) != null
+                  ? 'Conectando por internet con el PC de la familia…'
+                  : 'Conectando con el PC de la familia…');
               if (url != group.last && !await _answers(url)) throw Exception('No se puede conectar');
               final node = await _syncWith(url, fam.familyId, fam.cipher);
               good ??= url;
@@ -212,6 +249,7 @@ class SyncService {
         lastError: error,
         reachable: reachable,
         peers: list.length,
+        checked: true,
       );
       if (_again) {
         _again = false;
@@ -248,11 +286,18 @@ class SyncService {
     // 1. Recibir lo que nos falta (por tandas).
     Map<String, dynamic> res;
     var theirs = <String, int>{};
+    var received = 0;
     do {
       res = await _post(url, familyId, cipher, 'sync', {'device': me, 'have': await store.vector(), 'push': []});
-      await store.apply([for (final c in res['changes'] as List) Change.fromJson((c as Map).cast())]);
+      final changes = res['changes'] as List;
+      if (changes.isNotEmpty) {
+        received += changes.length;
+        _step('Recibiendo los datos de la familia ($received)…');
+      }
+      await store.apply([for (final c in changes) Change.fromJson((c as Map).cast())]);
       theirs = (res['have'] as Map).cast<String, int>();
     } while (res['more'] == true);
+    if (received > 0) await afterReceive?.call();
     // 2. Enviar lo que le falta.
     var push = await store.changesSince(theirs, limit: 1000);
     while (push.isNotEmpty) {
@@ -269,10 +314,23 @@ class SyncService {
   Future<void> _syncFiles(String url, String familyId, FamilyCipher cipher) async {
     // Descargar lo que falta aquí: miniaturas siempre; originales solo si
     // este dispositivo es un nodo.
+    final missing = <({String kind, String name})>[];
     for (final f in await store.referencedFiles(originals: isNode)) {
-      final local = await files.local(f.kind, f.name);
-      if (await local.exists()) continue;
-      await _download(url, familyId, cipher, f.kind, f.name);
+      if (!await (await files.local(f.kind, f.name)).exists()) missing.add(f);
+    }
+    // Varias a la vez (por el relevo, de una en una, iba muy lento). Si una
+    // falla se sigue con las demás; la siguiente vuelta lo vuelve a intentar.
+    // Si fallan muchas seguidas (se ha ido la conexión), se para.
+    var done = 0, failsInARow = 0;
+    for (var i = 0; i < missing.length && failsInARow < 8; i += 4) {
+      _step('Bajando fotos: $done de ${missing.length}');
+      final batch = missing.skip(i).take(4);
+      final ok = await Future.wait([
+        for (final f in batch)
+          _download(url, familyId, cipher, f.kind, f.name).catchError((Object _) => false),
+      ]);
+      done += ok.length;
+      failsInARow = ok.every((r) => !r) ? failsInARow + ok.length : 0;
     }
     // Subir lo que el otro no tiene.
     final mine = <Map<String, String>>[];

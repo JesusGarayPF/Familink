@@ -282,8 +282,8 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
           const SectionTitle('Otros dispositivos'),
           ListTile(
             leading: const Icon(Icons.devices_other),
-            title: const Text('Conectar otro dispositivo mío'),
-            subtitle: const Text('Un móvil, una tablet o el PC que hará de servidor'),
+            title: const Text('Usar Familink en otro dispositivo'),
+            subtitle: const Text('Un móvil, una tablet o un PC (que también hará de servidor), entrando como tú'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => showInviteSheet(context, ref, session.person),
           ),

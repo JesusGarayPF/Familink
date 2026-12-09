@@ -9,6 +9,7 @@ import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../../sync/invite.dart';
 import '../../sync/node_server.dart';
+import '../../sync/sync_service.dart';
 import '../common.dart';
 
 /// Pegar un código de invitación.
@@ -23,10 +24,45 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
   final _code = TextEditingController();
   String? _error;
 
+  /// Invitación encontrada ya copiada (desde la página de descarga).
+  Invite? _found;
+
+  // Al volver del navegador tras copiarla, se mira otra vez.
+  late final _life = AppLifecycleListener(onResume: () {
+    if (_found == null) _lookInClipboard();
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    _life;
+    _lookInClipboard();
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _lookInClipboard() async {
+    try {
+      final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+      final invite = text == null ? null : Invite.tryParse(text);
+      if (invite != null && mounted) {
+        setState(() {
+          _found = invite;
+          _code.text = text!.trim();
+        });
+      }
+    } catch (_) {}
+  }
+
   Future<void> _join() async {
     final invite = Invite.tryParse(_code.text);
     if (invite == null) {
-      setState(() => _error = 'Ese código no es válido. Cópialo entero, empieza por FAMILIA1-');
+      setState(() => _error = 'Esa invitación no es válida. Copia el enlace entero que te mandaron.');
       return;
     }
     if (invite.expired) {
@@ -47,11 +83,36 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          const Text(
-            'Pide a alguien de tu familia que te enseñe su código de invitación '
-            '(Familia → Invitar a alguien). Escanea el QR con la cámara o pega el código.',
-          ),
-          const SizedBox(height: 16),
+          if (_found != null) ...[
+            Card(
+              color: Theme.of(context).colorScheme.primaryContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      _found!.hello != null
+                          ? '¡Hola, ${_found!.hello}! Ya tenemos tu invitación a ${_found!.familyName}.'
+                          : 'Ya tenemos tu invitación a ${_found!.familyName}.',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton(onPressed: _join, child: const Text('Entrar')),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+            const Text('¿No es esa? Usa otra:'),
+            const SizedBox(height: 8),
+          ] else ...[
+            const Text(
+              'Abre el enlace de invitación que te mandaron y pulsa «Copiar mi invitación»; al volver aquí '
+              'aparecerá sola. También puedes escanear su QR o pegar el enlace abajo.',
+            ),
+            const SizedBox(height: 16),
+          ],
           if (Platform.isAndroid || Platform.isIOS) ...[
             FilledButton.icon(
               icon: const Icon(Icons.qr_code_scanner),
@@ -65,14 +126,14 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
               },
             ),
             const SizedBox(height: 24),
-            const Text('O pega el código:'),
+            const Text('O pega el enlace:'),
             const SizedBox(height: 8),
           ],
           TextField(
             controller: _code,
             minLines: 3,
             maxLines: 6,
-            decoration: InputDecoration(labelText: 'Código de invitación', errorText: _error),
+            decoration: InputDecoration(labelText: 'Enlace o código de invitación', errorText: _error),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
@@ -183,14 +244,40 @@ class JoinWaitingScreen extends ConsumerWidget {
               Text('¡Hola, $hello!', style: t.headlineMedium, textAlign: TextAlign.center),
             Text('Uniéndote a $familyName', style: t.headlineSmall, textAlign: TextAlign.center),
             const SizedBox(height: 8),
+            // Lo que está pasando de verdad: conectando, recibiendo (con
+            // cuánto), el error concreto o que la invitación no lleva servidor.
             ValueListenableBuilder(
               valueListenable: sync.status,
-              builder: (_, s, __) => Text(
-                s.peers == 0
-                    ? 'Esperando a que te envíen los datos de la familia.'
-                    : (s.lastError ?? 'Recibiendo los datos de la familia…'),
-                textAlign: TextAlign.center,
-              ),
+              builder: (_, s, _) {
+                final (text, problem) = switch (s) {
+                  SyncStatus(running: true, :final step) => (step ?? 'Conectando con la familia…', false),
+                  SyncStatus(checked: false) => ('Conectando con la familia…', false),
+                  SyncStatus(peers: 0) when !isNode => (
+                      'Esta invitación no lleva la dirección del PC de la familia, así que no hay a quién '
+                          'pedir los datos. Pide una invitación nueva hecha desde el PC de la familia '
+                          '(Familia → Invitar a alguien) y pulsa «Cancelar» para usarla.',
+                      true
+                    ),
+                  SyncStatus(peers: 0) => ('Esperando a que te envíen los datos de la familia.', false),
+                  SyncStatus(lastError: final e?) => (
+                      '$e. Se vuelve a intentar solo cada poco; deja la app abierta. '
+                          'Si dura mucho, comprueba que el PC de la familia está encendido con Familink abierto.',
+                      true
+                    ),
+                  _ => ('Recibiendo los datos de la familia…', false),
+                };
+                return Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: problem ? t.bodyLarge?.copyWith(color: Theme.of(context).colorScheme.error) : t.bodyLarge,
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'La primera vez puede tardar unos minutos. Deja la app abierta y el móvil desbloqueado.',
+              textAlign: TextAlign.center,
+              style: t.bodyMedium,
             ),
             if (isNode) ...[
               const SizedBox(height: 32),

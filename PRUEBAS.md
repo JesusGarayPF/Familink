@@ -8,6 +8,31 @@ Para empezar: abre el **Lanzador Familink**, marca «Recompilar» y pulsa
 «Las dos a la vez». Para tu móvil real hace falta un APK nuevo (te lo genero
 cuando quieras): los recordatorios y el chat instantáneo cambian también allí.
 
+## Versión 0.2.1: invitar con un enlace e instalador de PC (9 de diciembre)
+
+No cambia la base de datos. Antes: publica el relevo (doble clic en `relevo\publicar.cmd`) y sube a una publicación de GitHub llamada «Familink 0.2.1» **los dos archivos** de `Para subir`: `familink.apk` y `familink-instalador.exe`. 🤖 Las pruebas cubren que el móvil busca el APK y el PC el instalador.
+
+**Invitar (lo que pasó al invitar desde fuera)**
+- [ ] Familia → Invitar a alguien → una persona: ahora sale **un enlace** (y su QR), no un código. «Enviar por WhatsApp» manda «¡Hola, X! Te invito…» con el enlace.
+- [ ] Si el dispositivo desde el que invitas no conoce ningún servidor de la familia, sale un aviso rojo: haz la invitación desde el PC.
+- [ ] **Abrir el enlace en un móvil:** la página dice «¡Hola, X!», ofrece **Descargar para el móvil** (y, con «¿Lo quieres para el otro tipo de dispositivo?», la del ordenador). **En el ordenador** ofrece primero la del ordenador.
+- [ ] Pulsa «Copiar mi invitación», abre Familink → **«Tengo una invitación»**: sale sola, «¡Hola, X! Ya tenemos tu invitación…», con el botón **Entrar**. (Si copias la invitación con la pantalla abierta, aparece al volver a la app.)
+- [ ] **Pantalla de espera:** ya no dice «Esperando…» mientras trabaja. Va diciendo «Conectando con el PC de la familia…» (o «por internet»), «Recibiendo los datos de la familia (N)…» y «Bajando fotos: N de M». Si falla, dice por qué en rojo («El PC de la familia está apagado», «No se puede conectar»…).
+- [ ] **Se entra en cuanto llegan los datos**, sin esperar a las fotos: las miniaturas siguen llegando después (se ven aparecer en Inicio). Las fotos se bajan de 4 en 4 (antes de una en una, muy lento por el relevo).
+- [ ] Con una invitación sin servidores (hecha en un móvil que no conocía el PC), la espera lo explica en rojo en vez de esperar para siempre.
+
+**Usar Familink en otro dispositivo tuyo (sin pedir otra invitación)**
+- [ ] Ajustes → **Usar Familink en otro dispositivo**: sale tu enlace personal («Este enlace es tu llave…»). «Enviármelo» para mandártelo a ti mismo.
+- [ ] Abre ese enlace en el ordenador: la página dice «Entra en Familink en este dispositivo» y ofrece el instalador del ordenador.
+
+**Instalador de PC (`familink-instalador.exe`)**
+- [ ] Ábrelo en un PC (mejor uno que no sea el tuyo, o una cuenta de Windows distinta). Windows avisará de que «protegió el equipo»: «Más información» → «Ejecutar de todas formas». No pide permisos de administrador.
+- [ ] Se abre Familink sola y aparecen los accesos **Familink** en el escritorio y en el menú Inicio. Si Windows pregunta por el cortafuegos, «Permitir».
+- [ ] Entra con un enlace de invitación (o el tuyo): ese PC pasa a ser otro servidor de la familia y se baja también los originales (tarda).
+- [ ] En **Configuración → Aplicaciones** aparece «Familink» con su versión; «Desinstalar» quita la app y los accesos, pero los datos de la familia (en Documentos) se quedan.
+- [ ] Instalar otra vez encima (una versión nueva) cierra la app si estaba abierta y la vuelve a abrir, con todo igual.
+- [ ] En el PC también sale el aviso «Hay una versión nueva» cuando se publique una (busca el instalador `.exe` de la publicación).
+
 ## Versión 0.2.0: Inicio nuevo, fechas, planes, ajustes e invitaciones (8 de diciembre, noche)
 
 Cambia la base de datos (versión 12). Para el móvil, instala el APK nuevo encima (no se pierde nada). 🤖 Las pruebas automáticas cubren la lógica de cada punto marcado y dibujan Inicio (Destacados y la fila de botones), Ajustes y el resto con letra normal y al máximo.

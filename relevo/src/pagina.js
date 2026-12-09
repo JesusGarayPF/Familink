@@ -1,12 +1,22 @@
-// Página a la que lleva el QR de invitación cuando se escanea con la
-// cámara del móvil (sin la app). El código de invitación va detrás de «#»,
-// así que nunca llega al relevo: solo lo lee esta página, en el móvil.
+// Página a la que lleva el enlace (o el QR) de invitación: descarga de la
+// app para móvil y para PC, y la invitación lista para copiar. El código va
+// detrás de «#», así que nunca llega al relevo: solo lo lee esta página.
 
-export function paginaUnirse(apkUrl) {
-  const descarga = apkUrl
-    ? `<a class="boton" href="${escapar(apkUrl)}">⬇️ Descargar Familink</a>
-       <p class="nota">Si el móvil pregunta si permites instalar aplicaciones de este origen, di que sí.
-       Es la app de tu familia.</p>`
+export function paginaUnirse(hayDescarga) {
+  const descarga = hayDescarga
+    ? `<div id="movil">
+         <a class="boton" href="/descargar/movil">📱 Descargar para el móvil (Android)</a>
+         <p class="nota">Si el móvil pregunta si permites instalar aplicaciones de este origen, di que sí.
+         Es la app de tu familia.</p>
+       </div>
+       <div id="pc">
+         <a class="boton" href="/descargar/pc">💻 Descargar para el ordenador (Windows)</a>
+         <p class="nota">Abre el archivo descargado. Si Windows avisa de que «protegió el equipo», pulsa
+         «Más información» y luego «Ejecutar de todas formas». Si pregunta por el cortafuegos, pulsa «Permitir».
+         El ordenador también guardará una copia de las fotos de la familia.</p>
+       </div>
+       <p class="nota" id="iphone" style="display:none">En iPhone todavía no está: usa un móvil Android o el ordenador.</p>
+       <p class="nota"><a href="#" id="otro">¿Lo quieres para el otro tipo de dispositivo?</a></p>`
     : `<p class="nota">Pide a quien te ha invitado que te pase la app.</p>`;
   return `<!DOCTYPE html>
 <html lang="es">
@@ -37,6 +47,8 @@ export function paginaUnirse(apkUrl) {
   .nota { font-size: 17px; opacity: .8; margin: 12px 0 0; }
   .ok { color: #15803d; font-weight: 700; min-height: 1.5em; text-align: center; }
   .aviso { font-size: 16px; opacity: .7; text-align: center; margin-top: 28px; }
+  #pc, #movil { margin-bottom: 16px; }
+  .nota a { color: var(--acento); }
 </style>
 </head>
 <body>
@@ -68,8 +80,8 @@ export function paginaUnirse(apkUrl) {
 
   <section class="paso" id="paso3">
     <h2><span class="num">3</span> Entra</h2>
-    <p>Abre <b>Familink</b>, pulsa <b>«Tengo un código de invitación»</b> y luego <b>«Pegar»</b>.
-    También puedes volver a escanear este mismo QR desde la app.</p>
+    <p>Abre <b>Familink</b> y pulsa <b>«Tengo una invitación»</b>: la encontrará sola y solo tendrás que
+    pulsar <b>«Entrar»</b>. La primera vez tarda unos minutos en traer las cosas de la familia.</p>
   </section>
 
   <p class="aviso">Tu invitación es como una llave de la familia: no la compartas con nadie más.</p>
@@ -77,7 +89,15 @@ export function paginaUnirse(apkUrl) {
 <script>
   const codigo = decodeURIComponent(location.hash.slice(1));
   const valido = codigo.startsWith('FAMILIA1-');
-  const ocultar = (id) => { document.getElementById(id).style.display = 'none'; };
+  const ocultar = (id) => { const e = document.getElementById(id); if (e) e.style.display = 'none'; };
+  const mostrar = (id) => { const e = document.getElementById(id); if (e) e.style.display = ''; };
+  // Primero la descarga de este dispositivo; la otra, a un toque.
+  const ua = navigator.userAgent;
+  const esMovil = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+  if (/iPhone|iPad|iPod/i.test(ua)) mostrar('iphone');
+  ocultar(esMovil ? 'pc' : 'movil');
+  const otro = document.getElementById('otro');
+  if (otro) otro.onclick = (ev) => { ev.preventDefault(); mostrar('pc'); mostrar('movil'); otro.style.display = 'none'; };
   if (!valido) {
     // Enlace compartido desde la app (una foto, un plan): sin invitación.
     ocultar('paso2'); ocultar('paso3');
@@ -90,6 +110,8 @@ export function paginaUnirse(apkUrl) {
     if (json.n) document.getElementById('familia').textContent = json.n;
     // Invitación a una persona: «¡Hola, Rosa!».
     if (json.h) document.getElementById('titulo').textContent = '¡Hola, ' + json.h + '! Te han invitado a Familink';
+    // Invitación a uno mismo, para otro dispositivo.
+    else if (json.p && !json.x) document.getElementById('titulo').textContent = 'Entra en Familink en este dispositivo';
     // Enlace general caducado (valen 7 días).
     if (json.x && Date.now() > json.x) {
       ocultar('paso2'); ocultar('paso3');

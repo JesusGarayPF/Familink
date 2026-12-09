@@ -1,6 +1,13 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:red_familiar/data/database.dart';
+import 'package:red_familiar/data/file_store.dart';
+import 'package:red_familiar/sync/sync_store.dart';
 import 'package:red_familiar/update/update_check.dart';
 import 'package:red_familiar/version.dart';
 
@@ -19,5 +26,35 @@ void main() {
     expect(isNewer([0, 10, 0], [0, 9, 9]), isTrue);
     expect(isNewer([0, 2, 0], [0, 2, 0]), isFalse);
     expect(isNewer([0, 1, 0], [0, 2, 0]), isFalse);
+  });
+
+  test('cada dispositivo busca su archivo: el APK en el móvil y el instalador en el PC', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final store = SyncStore(db, FileStore(Directory.systemTemp.createTempSync('familia').path));
+    final client = MockClient((_) async => http.Response(
+        jsonEncode([
+          {
+            'name': 'Familink 9.0.0',
+            'assets': [
+              {'name': 'familink.apk', 'browser_download_url': 'https://x/familink.apk'},
+              {'name': 'familink-instalador.exe', 'browser_download_url': 'https://x/familink-instalador.exe'},
+            ],
+          },
+          // Una versión sin instalador de PC: el PC no la tiene en cuenta.
+          {
+            'name': 'Familink 9.1.0',
+            'assets': [
+              {'name': 'familink.apk', 'browser_download_url': 'https://x/nueva.apk'},
+            ],
+          },
+        ]),
+        200));
+    final movil = await checkForUpdate(store, force: true, client: client);
+    expect(movil?.version, '9.1.0');
+    expect(movil?.url, 'https://x/nueva.apk');
+    final pc = await checkForUpdate(store, force: true, client: client, fileType: '.exe');
+    expect(pc?.version, '9.0.0');
+    expect(pc?.url, 'https://x/familink-instalador.exe');
+    await db.close();
   });
 }

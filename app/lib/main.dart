@@ -55,6 +55,10 @@ class _FamiliaAppState extends ConsumerState<FamiliaApp> {
   Future<void> _startSync() async {
     final repo = ref.read(repoProvider);
     final sync = ref.read(syncServiceProvider);
+    // Quien se une entra en cuanto llegan los datos, sin esperar a las fotos.
+    sync.afterReceive = () async {
+      await repo.finishJoinIfReady();
+    };
     sync.afterSync = () async {
       await repo.finishJoinIfReady();
       final s = ref.read(sessionProvider).value;

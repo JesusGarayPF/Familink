@@ -26,7 +26,7 @@ export default {
     const url = new URL(req.url);
     const partes = url.pathname.split('/').filter(Boolean);
     if (partes.length === 0 || partes[0] === 'unirse') {
-      return new Response(paginaUnirse(env.GITHUB_REPO ? '/descargar' : ''), {
+      return new Response(paginaUnirse(Boolean(env.GITHUB_REPO)), {
         headers: {
           'content-type': 'text/html; charset=utf-8',
           // La página no carga nada de fuera ni envía el código a ningún sitio.
@@ -36,7 +36,10 @@ export default {
       });
     }
     if (partes[0] === 'hola') return new Response('familia-relevo');
-    if (partes[0] === 'descargar' && env.GITHUB_REPO) return descargar(env.GITHUB_REPO);
+    // /descargar (o /descargar/movil): el APK. /descargar/pc: el instalador de Windows.
+    if (partes[0] === 'descargar' && env.GITHUB_REPO) {
+      return descargar(env.GITHUB_REPO, partes[1] === 'pc' ? '.exe' : '.apk');
+    }
     if (partes[0] === 'n' && partes.length >= 3 && ID_VALIDO.test(partes[1])) {
       return env.NODOS.get(env.NODOS.idFromName(partes[1])).fetch(req);
     }
@@ -144,9 +147,10 @@ export class Nodo extends DurableObject {
   }
 }
 
-// Lleva al APK de la versión más reciente publicada en GitHub, aunque esté
-// marcada como «pre-release» (el enlace «latest» de GitHub se las salta).
-async function descargar(repo) {
+// Lleva al APK (o al instalador de PC) de la versión más reciente publicada
+// en GitHub, aunque esté marcada como «pre-release» (el enlace «latest» de
+// GitHub se las salta).
+async function descargar(repo, tipo) {
   try {
     const r = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=10`, {
       headers: { 'user-agent': 'familink-relevo', accept: 'application/vnd.github+json' },
@@ -155,8 +159,8 @@ async function descargar(repo) {
     if (r.ok) {
       for (const rel of await r.json()) {
         if (rel.draft) continue;
-        const apk = (rel.assets || []).find((a) => a.name.toLowerCase().endsWith('.apk'));
-        if (apk) return Response.redirect(apk.browser_download_url, 302);
+        const archivo = (rel.assets || []).find((a) => a.name.toLowerCase().endsWith(tipo));
+        if (archivo) return Response.redirect(archivo.browser_download_url, 302);
       }
     }
   } catch (_) {}

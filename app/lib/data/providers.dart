@@ -43,11 +43,16 @@ final nodeServerProvider = Provider<NodeServer>((ref) {
 /// Tamaño de letra elegido en Ajustes (1 = normal). Se suma al del sistema.
 final textSizeProvider = StreamProvider<double>((ref) => ref.watch(repoProvider).watchTextSize());
 
-/// Versión nueva de la app para descargar, si la hay. Solo en Android: el APK
-/// se publica en GitHub. (En las pruebas se sustituye para no salir a internet.)
+/// Qué archivo de cada publicación sirve en este dispositivo: el APK en
+/// Android y el instalador en Windows. Null donde no se publica nada.
+String? get updateFileType => Platform.isAndroid ? '.apk' : (Platform.isWindows ? '.exe' : null);
+
+/// Versión nueva de la app para descargar, si la hay (se publica en GitHub).
+/// (En las pruebas se sustituye para no salir a internet.)
 final updateProvider = FutureProvider<AppUpdate?>((ref) async {
-  if (!Platform.isAndroid) return null;
-  return checkForUpdate(ref.watch(syncStoreProvider));
+  final type = updateFileType;
+  if (type == null) return null;
+  return checkForUpdate(ref.watch(syncStoreProvider), fileType: type);
 });
 
 /// La versión nueva que se ha dejado para luego (no se vuelve a avisar en Inicio).
