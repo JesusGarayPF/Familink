@@ -2208,6 +2208,24 @@ class AppRepository {
     await markChatRead(chatId);
   }
 
+  /// Documento (PDF, Word, hoja de cálculo…). El texto «📎 nombre» es para
+  /// las versiones antiguas de la app y los avisos.
+  Future<void> sendDocument(Session s, String chatId,
+      {required String sourcePath, required String name, String? replyToId}) async {
+    final path = await files.storeDocument(sourcePath);
+    await db.into(db.chatMessages).insert(ChatMessagesCompanion.insert(
+          id: newId(),
+          chatId: chatId,
+          authorMembershipId: s.membership.id,
+          body: '📎 $name',
+          filePath: Value(path),
+          fileName: Value(name),
+          replyToId: Value(replyToId),
+          createdAt: DateTime.now(),
+        ));
+    await markChatRead(chatId);
+  }
+
   Future<void> deleteMessage(String id) => (db.update(db.chatMessages)..where((t) => t.id.equals(id)))
       .write(ChatMessagesCompanion(deletedAt: Value(DateTime.now())));
 
@@ -2514,6 +2532,7 @@ class ChatLine {
   final List<({String kind, Person who, bool mine})> reactions;
 
   bool get isVoice => message.audioPath != null;
+  bool get isDocument => message.filePath != null;
 }
 
 class ChatSummary {

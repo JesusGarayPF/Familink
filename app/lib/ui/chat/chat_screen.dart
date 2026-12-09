@@ -1,5 +1,10 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path/path.dart' as p;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -74,13 +79,80 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Future<void> _react(ChatLine line, String kind) =>
       ref.read(repoProvider).reactToMessage(ref.read(sessionProvider).requireValue!, line.message.id, kind);
 
-  Future<void> _pickPhoto() async {
-    final x = await ImagePicker().pickImage(source: ImageSource.gallery, requestFullMetadata: true);
+  /// Límite de un documento: el archivo viaja a todos los móviles de la familia.
+  static const maxDocumentBytes = 25 * 1024 * 1024;
+
+  /// Clip del chat: hacer una foto, elegir una de la galería o mandar un
+  /// documento (PDF, Word, hojas de cálculo…).
+  Future<void> _attach() async {
+    final picker = ImagePicker();
+    final camera = picker.supportsImageSource(ImageSource.camera);
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (camera)
+              ListTile(
+                  leading: const Icon(Icons.photo_camera_outlined),
+                  title: const Text('Hacer una foto'),
+                  onTap: () => Navigator.pop(sheet, 'camera')),
+            ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Elegir una foto'),
+                onTap: () => Navigator.pop(sheet, 'gallery')),
+            ListTile(
+                leading: const Icon(Icons.description_outlined),
+                title: const Text('Mandar un documento'),
+                subtitle: const Text('PDF, Word, hojas de cálculo…'),
+                onTap: () => Navigator.pop(sheet, 'document')),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'document') return _pickDocument();
+    final x = await picker.pickImage(
+        source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery, requestFullMetadata: true);
     if (x != null) await _send(photo: x);
   }
 
+  Future<void> _pickDocument() async {
+    final picked = await FilePicker.pickFile(dialogTitle: 'Elige el documento');
+    if (picked == null || !mounted) return;
+    final size = await picked.length() ?? 0;
+    if (!mounted) return;
+    if (size > maxDocumentBytes) {
+      showMessage(context, 'Ese documento pesa demasiado (más de 25 MB). Prueba con uno más pequeño.');
+      return;
+    }
+    setState(() => _sending = true);
+    try {
+      // En Android puede no tener ruta: se copia a una temporal.
+      var path = picked.path;
+      if (path == null) {
+        final tmp = File(p.join(Directory.systemTemp.path, picked.name));
+        await tmp.writeAsBytes(await picked.readAsBytes(), flush: true);
+        path = tmp.path;
+      }
+      final s = ref.read(sessionProvider).requireValue!;
+      await ref.read(repoProvider).sendDocument(s, widget.chatId,
+          sourcePath: path, name: picked.name, replyToId: _replyTo?.message.id);
+      if (mounted) setState(() => _replyTo = null);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
   Future<void> _options(ChatLine line, bool mine) async {
-    final kinds = (ref.read(reactionKindsProvider).value ?? const []).map((k) => k.emoji).take(6).toList();
+    // Las reacciones de la familia las tiene cargadas esta pantalla (ver
+    // build). Antes se leían sin más y, si ninguna otra pantalla las había
+    // cargado, el menú salía sin la fila de reacciones.
+    final loaded = ref.read(reactionKindsProvider).value ?? await ref.read(reactionKindsProvider.future);
+    if (!mounted) return;
+    final kinds = (loaded ?? const []).map((k) => k.emoji).take(6).toList();
     final myKind = line.reactions.where((r) => r.mine).firstOrNull?.kind;
     final action = await showModalBottomSheet<String>(
       context: context,
@@ -240,6 +312,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider).requireValue!;
     final scheme = Theme.of(context).colorScheme;
+    // Para que estén listas al mantener pulsado un mensaje.
+    ref.watch(reactionKindsProvider);
     // Lo que llega mientras la conversación está abierta ya está leído.
     ref.listen(chatProvider(widget.chatId), (_, next) {
       if (next.hasValue) ref.read(repoProvider).markChatRead(widget.chatId);
@@ -346,7 +420,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    IconButton(tooltip: 'Enviar una foto', icon: const Icon(Icons.photo_outlined), onPressed: _sending ? null : _pickPhoto),
+                    IconButton(
+                        tooltip: 'Adjuntar foto o documento',
+                        icon: const Icon(Icons.attach_file),
+                        onPressed: _sending ? null : _attach),
                     Expanded(
                       child: TextField(
                         controller: _text,
@@ -485,6 +562,8 @@ class _Bubble extends StatelessWidget {
                   width: maxW - 24,
                   child: AudioPlayerBar(path: m.audioPath!, seconds: m.audioSeconds ?? 0, light: false),
                 )
+              else if (line.isDocument)
+                DocumentChip(path: m.filePath!, name: m.fileName ?? 'Documento', color: fg)
               else if (m.body.isNotEmpty)
                 Text(m.body, style: TextStyle(color: fg, fontSize: 17)),
             ],
@@ -538,6 +617,82 @@ class _Bubble extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Documento adjunto en una burbuja: icono, nombre y, al tocarlo, se abre
+/// con la app del móvil o del PC que corresponda. Si aún no ha llegado
+/// (se descarga con la sincronización), lo dice.
+class DocumentChip extends StatelessWidget {
+  const DocumentChip({super.key, required this.path, required this.name, required this.color});
+  final String path;
+  final String name;
+  final Color color;
+
+  IconData get _icon => switch (p.extension(name).toLowerCase()) {
+        '.pdf' => Icons.picture_as_pdf_outlined,
+        '.xls' || '.xlsx' || '.csv' || '.ods' => Icons.table_chart_outlined,
+        '.jpg' || '.jpeg' || '.png' || '.heic' => Icons.image_outlined,
+        '.mp3' || '.m4a' || '.wav' => Icons.audio_file_outlined,
+        '.mp4' || '.mov' => Icons.video_file_outlined,
+        _ => Icons.description_outlined,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final file = File(path);
+    final here = file.existsSync();
+    final size = here ? file.lengthSync() : 0;
+    final kb = size / 1024;
+    final sizeText = !here
+        ? 'Descargando…'
+        : kb < 1024
+            ? '${kb.ceil()} KB'
+            : '${(kb / 1024).toStringAsFixed(1).replaceAll('.', ',')} MB';
+    return Semantics(
+      button: true,
+      label: 'Documento $name. Tocar para abrir',
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () async {
+          if (!File(path).existsSync()) {
+            showMessage(context, 'El documento aún se está descargando. Prueba en un momento.');
+            return;
+          }
+          final r = await OpenFilex.open(path);
+          if (r.type != ResultType.done && context.mounted) {
+            showMessage(context, 'No hay ninguna app para abrir este documento en este dispositivo.');
+          }
+        },
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(_icon, size: 32, color: color),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: color, fontSize: 16, fontWeight: FontWeight.w600)),
+                    Text(sizeText, style: TextStyle(color: color.withValues(alpha: 0.75), fontSize: 14)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

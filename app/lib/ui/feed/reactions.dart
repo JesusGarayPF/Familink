@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../icons.dart';
 
 import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
+import '../design.dart';
 
 /// La reacción principal de la familia (la primera de su lista).
 String mainReaction(WidgetRef ref) =>
@@ -12,7 +14,8 @@ String mainReaction(WidgetRef ref) =>
 
 /// Elegir reacción: hoja con las de la familia, en grande.
 Future<void> pickReaction(BuildContext context, WidgetRef ref, PostView view) async {
-  final kinds = ref.read(reactionKindsProvider).value ?? const <ReactionKind>[];
+  final kinds = ref.read(reactionKindsProvider).value ?? await ref.read(reactionKindsProvider.future) ?? const <ReactionKind>[];
+  if (!context.mounted) return;
   final session = ref.read(sessionProvider).requireValue!;
   final chosen = await showModalBottomSheet<String>(
     context: context,
@@ -92,12 +95,13 @@ class ReactionButton extends ConsumerWidget {
       tooltip: 'Mantén pulsado para elegir reacción',
       label: mine == null ? 'Reaccionar' : 'Tu reacción',
       selected: mine != null,
+      count: view.reactionCounts.values.fold<int>(0, (a, b) => a + b),
       icon: AnimatedSwitcher(
         duration: const Duration(milliseconds: 300),
         transitionBuilder: (c, a) =>
             ScaleTransition(scale: CurvedAnimation(parent: a, curve: Curves.elasticOut), child: c),
         child: mine == null
-            ? const Icon(Icons.add_reaction_outlined, key: ValueKey('none'))
+            ? const Icon(PhosphorIconsRegular.smiley, key: ValueKey('none'))
             : Text(mine, key: ValueKey(mine), style: const TextStyle(fontSize: 24, height: 1.1)),
       ),
       onTap: () => ref.read(repoProvider).react(view.post.id, session.membership.id, mine ?? main),
@@ -117,8 +121,12 @@ class PostAction extends StatelessWidget {
     this.onLongPress,
     this.tooltip,
     this.selected = false,
+    this.count = 0,
   });
   final Widget icon;
+
+  /// Número junto al icono (reacciones, comentarios); 0 no se muestra.
+  final int count;
   final String label;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
@@ -128,9 +136,10 @@ class PostAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = selected ? scheme.primary : scheme.onSurfaceVariant;
+    final pal = Palette.of(context);
+    final color = selected ? scheme.primary : pal.actionIcon;
     final button = InkWell(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       onLongPress: onLongPress,
       child: Padding(
@@ -138,13 +147,26 @@ class PostAction extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            IconTheme.merge(data: IconThemeData(color: color, size: 26), child: SizedBox(height: 28, child: Center(child: icon))),
-            const SizedBox(height: 4),
+            SizedBox(
+              height: 28,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconTheme.merge(data: IconThemeData(color: color, size: 24), child: icon),
+                  if (count > 0) ...[
+                    const SizedBox(width: 4),
+                    Text('$count', style: mono(14, pal.actionCount)),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 2),
             Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 14, color: color, fontWeight: selected ? FontWeight.w700 : FontWeight.w500),
+              style: TextStyle(
+                  fontSize: 13, color: selected ? scheme.primary : pal.actionLabel, fontWeight: selected ? FontWeight.w600 : FontWeight.w500),
             ),
           ],
         ),

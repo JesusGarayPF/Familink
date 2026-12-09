@@ -1,10 +1,14 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../icons.dart';
 
 import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
+import '../design.dart';
 import '../family/person_screen.dart';
 import '../memories/photo_viewer.dart';
 import '../memory_date.dart';
@@ -19,9 +23,8 @@ class PostCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = view.post;
+    final pal = Palette.of(context);
     final session = ref.watch(sessionProvider).requireValue!;
-    final scheme = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
     void openDetail() =>
         Navigator.push(context, MaterialPageRoute(builder: (_) => PostDetailScreen(postId: p.id)));
     void openAuthor() => Navigator.push(
@@ -29,60 +32,72 @@ class PostCard extends ConsumerWidget {
     final old = isOldMemory(p.memoryDate, p.publishedAt, p.datePrecision);
     final sameDay = DateUtils.isSameDay(p.memoryDate, p.publishedAt);
     final saved = ref.watch(savedIdsProvider).value?.contains(p.id) ?? false;
+    final when = old
+        ? (p.datePrecision == 'unknown'
+            ? 'Recuerdo antiguo · ${fmtRelative(p.publishedAt)}'
+            : 'Recuerdo de ${fmtMemory(p.memoryDate, p.datePrecision)} · ${fmtRelative(p.publishedAt)}')
+        : sameDay
+            ? fmtRelative(p.publishedAt)
+            : '${fmtRelative(p.publishedAt)} · del ${fmtShort(p.memoryDate)}';
+    final hasPhotos = view.media.isNotEmpty;
+
+    // Autor: encima de la foto (con un velo) o, sin fotos, arriba del texto.
+    final author = InkWell(
+      onTap: openAuthor,
+      child: Container(
+        padding: EdgeInsets.fromLTRB(16, 16, 8, hasPhotos ? 24 : 8),
+        decoration: hasPhotos
+            ? BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [pal.authorFade, pal.authorFade.withValues(alpha: 0)],
+                ),
+              )
+            : null,
+        child: Row(
+          children: [
+            PersonAvatar(view.author, radius: 18),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(displayName(view.author),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(14, pal.authorText, weight: FontWeight.w500)),
+                  Text(when, maxLines: 2, overflow: TextOverflow.ellipsis, style: mono(13, pal.authorMeta)),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Ver la publicación',
+              icon: Icon(PhosphorIconsBold.dotsThreeVertical, size: 24, color: pal.authorText),
+              onPressed: openDetail,
+            ),
+          ],
+        ),
+      ),
+    );
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 16, offset: const Offset(0, 6))],
-      ),
+      margin: const EdgeInsets.only(bottom: 28),
+      decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(20)),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
-            onTap: openAuthor,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
-              child: Row(
-                children: [
-                  PersonAvatar(view.author, radius: 22, ring: true),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(displayName(view.author),
-                            style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                        Text(
-                          old
-                              ? (p.datePrecision == 'unknown'
-                                  ? 'Ha subido un recuerdo antiguo · ${fmtRelative(p.publishedAt)}'
-                                  : 'Ha subido un recuerdo de ${fmtMemory(p.memoryDate, p.datePrecision)} · ${fmtRelative(p.publishedAt)}')
-                              : sameDay
-                                  ? fmtRelative(p.publishedAt)
-                                  : '${fmtRelative(p.publishedAt)} · del ${fmtShort(p.memoryDate)}',
-                          style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (view.media.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(18),
-                child: DoubleTapLike(
+          if (hasPhotos)
+            Stack(
+              children: [
+                DoubleTapLike(
                   onLike: () => ref.read(repoProvider).like(p.id, session.membership.id, kind: mainReaction(ref)),
-                  child: PhotoGrid(view.media),
+                  child: PhotoPager(view.media),
                 ),
-              ),
-            ),
+                Positioned(left: 0, right: 0, top: 0, child: author),
+              ],
+            )
+          else
+            author,
           if (p.body.isNotEmpty)
             InkWell(
               onTap: openDetail,
@@ -90,9 +105,13 @@ class PostCard extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 child: Text(
                   p.body,
-                  style: view.media.isEmpty ? t.titleLarge?.copyWith(height: 1.35) : t.bodyLarge?.copyWith(height: 1.35),
                   maxLines: 6,
                   overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: hasPhotos ? 16 : 20,
+                    height: hasPhotos ? 1.25 : 1.3,
+                    color: pal.cardText,
+                  ),
                 ),
               ),
             ),
@@ -123,15 +142,18 @@ class PostCard extends ConsumerWidget {
           // no pasa de un tamaño para que quepan los cuatro en el móvil.
           MediaQuery.withClampedTextScaling(
             maxScaleFactor: 1.1,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              decoration: BoxDecoration(color: pal.actions, borderRadius: BorderRadius.circular(12)),
               child: Row(
                 children: [
                   Expanded(child: ReactionButton(view)),
                   Expanded(
                     child: PostAction(
-                      icon: const Icon(Icons.chat_bubble_outline),
-                      label: view.comments == 0 ? 'Comentar' : '${view.comments} coment.',
+                      icon: const Icon(PhosphorIconsRegular.chatCircle),
+                      label: 'Comentar',
+                      count: view.comments,
                       tooltip: view.comments == 0 ? null : '${view.comments} comentarios',
                       onTap: openDetail,
                     ),
@@ -139,7 +161,7 @@ class PostCard extends ConsumerWidget {
                   Expanded(
                     child: Builder(
                       builder: (context) => PostAction(
-                        icon: const Icon(Icons.share_outlined),
+                        icon: const Icon(PhosphorIconsRegular.shareFat),
                         label: 'Compartir',
                         tooltip: 'Contarlo por WhatsApp u otra app (sin las fotos)',
                         onTap: () => shareOutside(context, ref, postShareText(view)),
@@ -148,7 +170,7 @@ class PostCard extends ConsumerWidget {
                   ),
                   Expanded(
                     child: PostAction(
-                      icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border),
+                      icon: Icon(saved ? PhosphorIconsFill.bookmarkSimple : PhosphorIconsRegular.bookmarkSimple),
                       label: saved ? 'Guardada' : 'Guardar',
                       tooltip: saved ? 'Quitar de mis guardadas' : 'Guardar en mi perfil para verla luego',
                       selected: saved,
@@ -164,6 +186,80 @@ class PostCard extends ConsumerWidget {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Fotos de una publicación, una a una a lo ancho (cuadradas), con «1/3»
+/// arriba a la derecha y puntos debajo. Al tocar se abre a pantalla completa.
+class PhotoPager extends StatefulWidget {
+  const PhotoPager(this.media, {super.key});
+  final List<MediaFile> media;
+
+  @override
+  State<PhotoPager> createState() => _PhotoPagerState();
+}
+
+class _PhotoPagerState extends State<PhotoPager> {
+  int _page = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = widget.media;
+    final many = media.length > 1;
+    return AspectRatio(
+      aspectRatio: 1,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          PageView.builder(
+            itemCount: media.length,
+            onPageChanged: (i) => setState(() => _page = i),
+            itemBuilder: (context, i) => GestureDetector(
+              onTap: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => PhotoViewer(media: media, initial: i))),
+              child: MediaThumb(media[i]),
+            ),
+          ),
+          if (many) ...[
+            Positioned(
+              right: 16,
+              bottom: 40,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 2, sigmaY: 2),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    color: const Color(0x66F6F6F4),
+                    child: Text('${_page + 1}/${media.length}', style: mono(14, const Color(0xFF1C1C1A))),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 16,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < media.length && i < 10; i++)
+                    Container(
+                      width: 6,
+                      height: 6,
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i == _page ? Colors.white : Colors.white.withValues(alpha: 0.5),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

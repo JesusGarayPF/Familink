@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
+import '../design.dart';
 import '../family/person_screen.dart';
 import '../lists/lists_screen.dart';
 import 'event_detail_screen.dart';
@@ -55,13 +56,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           TextButton(onPressed: _goToday, child: const Text('Hoy')),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: AboveNav(
+        child: FloatingActionButton.extended(
         heroTag: 'nuevo-evento',
         icon: const Icon(Icons.add),
         label: const Text('Nuevo plan'),
         onPressed: () => Navigator.push(
             context, MaterialPageRoute(builder: (_) => EventFormScreen(initialDate: _selected))),
-      ),
+      )),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 96),
         children: [

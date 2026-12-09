@@ -1,7 +1,7 @@
 name: red_familiar
 description: "Familink: red social familiar privada, pensada como archivo familiar vivo."
 publish_to: 'none'
-version: 0.2.4+8
+version: 0.2.7+11
 
 environment:
   sdk: ^3.14.0
@@ -50,3 +50,32 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  # Letras del diseño de Figma (licencia OFL, en assets/fonts): Instrument Sans
+  # para los textos y Geist Mono para fechas, contadores y datos.
+  fonts:
+    - family: InstrumentSans
+      fonts:
+        - asset: assets/fonts/InstrumentSans-400.ttf
+        - asset: assets/fonts/InstrumentSans-500.ttf
+          weight: 500
+        - asset: assets/fonts/InstrumentSans-600.ttf
+          weight: 600
+        - asset: assets/fonts/InstrumentSans-700.ttf
+          weight: 700
+    - family: PhosphorRegular
+      fonts:
+        - asset: assets/fonts/Phosphor-Regular.ttf
+    - family: PhosphorFill
+      fonts:
+        - asset: assets/fonts/Phosphor-Fill.ttf
+    - family: PhosphorBold
+      fonts:
+        - asset: assets/fonts/Phosphor-Bold.ttf
+    - family: GeistMono
+      fonts:
+        - asset: assets/fonts/GeistMono-300.ttf
+          weight: 300
+        - asset: assets/fonts/GeistMono-400.ttf
+        - asset: assets/fonts/GeistMono-500.ttf
+          weight: 500

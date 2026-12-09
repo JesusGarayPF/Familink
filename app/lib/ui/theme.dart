@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
-/// Colores del rediseño (8 de diciembre): verde salvia, azul pizarra y
-/// grises cálidos, sacados del vídeo de Inicio.
+import 'design.dart';
+
+/// Colores de la app. Desde el 9 de diciembre siguen el diseño de Figma
+/// («Temas»): grises cálidos, texto casi negro y el verde salvia de acción.
 abstract final class Brand {
-  static const sage = Color(0xFF557364);
+  static const sage = Color(0xFF557564);
   static const sageLight = Color(0xFF7E9A8B);
   static const sageContainer = Color(0xFFD9E4DC);
   static const slate = Color(0xFF5A7898);
@@ -12,23 +14,26 @@ abstract final class Brand {
   /// Punto de aviso de la campana y poco más: llama la atención.
   static const accent = Color(0xFFE0832F);
 
-  /// Fondo de la app, bloques (Destacados, Preguntas) y tarjetas.
-  static const background = Color(0xFFE5E5E2);
-  static const block = Color(0xFFF5F5F2);
+  /// Fondo de la app (bg/page), bloques (bg/surface) y tarjetas (bg/elevated).
+  static const background = Color(0xFFF7F7F3);
+  static const block = Color(0xFFF6F6F4);
   static const card = Colors.white;
-  static const border = Color(0xFFDCDCD7);
+  static const border = Color(0xFFCFCFCA);
 
-  static const ink = Color(0xFF1B1B18);
+  /// text/primary.
+  static const ink = Color(0xFF1C1C1A);
 
-  /// Texto secundario. El gris del vídeo (#7D8187) no llega al contraste
-  /// 4,5:1 sobre blanco; este sí (unos 5,9:1).
-  static const inkSoft = Color(0xFF5E6369);
+  /// text/secondary (contraste de unos 5:1 sobre blanco).
+  static const inkSoft = Color(0xFF6E6E69);
+
+  /// text/muted: solo para detalles, nunca para texto importante.
+  static const muted = Color(0xFF9A9A94);
 }
 
 /// Tema pensado para todas las edades: letra de 16 px como mínimo en el
 /// texto principal, botones altos, zonas táctiles de 48 px y etiquetas
 /// siempre visibles en la navegación.
-ThemeData buildTheme(Brightness brightness) {
+ThemeData buildTheme(Brightness brightness, {bool colorful = false}) {
   final dark = brightness == Brightness.dark;
   final seeded = ColorScheme.fromSeed(seedColor: Brand.sage, brightness: brightness);
   final scheme = dark
@@ -36,6 +41,16 @@ ThemeData buildTheme(Brightness brightness) {
           primary: const Color(0xFFA9C7B6),
           secondary: const Color(0xFFA9BED6),
           tertiary: const Color(0xFF8FB09F),
+          // Grises neutros del tema Oscuro del diseño (#2B2B2B y #373737).
+          surface: const Color(0xFF2B2B2B),
+          onSurface: Colors.white,
+          onSurfaceVariant: const Color(0xFFB7B7B3),
+          surfaceContainerLowest: const Color(0xFF222222),
+          surfaceContainerLow: const Color(0xFF373737),
+          surfaceContainer: const Color(0xFF333333),
+          surfaceContainerHigh: const Color(0xFF3D3D3D),
+          surfaceContainerHighest: const Color(0xFF454545),
+          outlineVariant: const Color(0xFF4A4A47),
         )
       : seeded.copyWith(
           primary: Brand.sage,
@@ -61,11 +76,11 @@ ThemeData buildTheme(Brightness brightness) {
           outline: const Color(0xFF8A8F94),
           outlineVariant: Brand.border,
         );
-  final background = dark ? const Color(0xFF121412) : Brand.background;
-  final cardColor = dark ? scheme.surfaceContainer : Brand.card;
-  final border = dark ? scheme.outlineVariant : Brand.border;
+  final background = dark ? const Color(0xFF262626) : Brand.background;
+  final cardColor = dark ? const Color(0xFF2B2B2B) : Brand.card;
+  final border = dark ? const Color(0xFF4A4A47) : Brand.border;
 
-  final base = ThemeData(colorScheme: scheme, useMaterial3: true);
+  final base = ThemeData(colorScheme: scheme, useMaterial3: true, fontFamily: sansFamily);
   final text = base.textTheme;
   final textTheme = text.copyWith(
     headlineMedium: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
@@ -82,9 +97,10 @@ ThemeData buildTheme(Brightness brightness) {
   );
 
   const buttonSize = Size(64, 56);
-  const buttonText = TextStyle(fontSize: 17, fontWeight: FontWeight.w600);
+  const buttonText = TextStyle(fontFamily: sansFamily, fontSize: 17, fontWeight: FontWeight.w600);
   final rounded = RoundedRectangleBorder(borderRadius: BorderRadius.circular(20));
   return base.copyWith(
+    extensions: [dark ? Palette.dark : (colorful ? Palette.colorful : Palette.light)],
     scaffoldBackgroundColor: background,
     canvasColor: background,
     textTheme: textTheme,

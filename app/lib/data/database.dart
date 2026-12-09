@@ -501,6 +501,9 @@ class ChatMessages extends Table {
   // Nota de voz (en el archivo, como las historias habladas).
   TextColumn get audioPath => text().nullable()();
   IntColumn get audioSeconds => integer().nullable()();
+  // v14: documento adjunto (PDF, Word…): ruta en el archivo y su nombre.
+  TextColumn get filePath => text().nullable()();
+  TextColumn get fileName => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
 
@@ -619,7 +622,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? driftDatabase(name: 'familia'));
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -675,6 +678,10 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(chatMessages, chatMessages.audioPath);
             await m.addColumn(chatMessages, chatMessages.audioSeconds);
             await m.createTable(chatReactions);
+          }
+          if (from < 14) {
+            await m.addColumn(chatMessages, chatMessages.filePath);
+            await m.addColumn(chatMessages, chatMessages.fileName);
           }
         },
         beforeOpen: (_) async {

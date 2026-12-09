@@ -8,6 +8,47 @@ Para empezar: abre el **Lanzador Familink**, marca «Recompilar» y pulsa
 «Las dos a la vez». Para tu móvil real hace falta un APK nuevo (te lo genero
 cuando quieras): los recordatorios y el chat instantáneo cambian también allí.
 
+## Versión 0.2.7: Inicio con el diseño de Figma, y documentos y cámara en el chat (9 de diciembre, noche)
+
+Inicio sigue ahora el diseño de la hermana en Figma («Temas» y «Componentes»): letras Instrument Sans y Geist Mono, fondo con manchas de color, cristal, historias redondeadas, el próximo plan con Voy / Quizá / No voy, recuerdo y pregunta en dos columnas, publicaciones en una hoja y barra flotante con «Subir» en medio. 🤖 (capturas en los tres temas, con letra normal y grande)
+
+- [ ] Inicio se parece al diseño de Figma en el móvil y en el PC. Apunta lo que no cuadre (tamaños, colores, espacios).
+- [ ] Ajustes → Aspecto: «Claro», «Oscuro», «Colorido» y «Automático» (sigue al móvil) cambian la app al momento y se recuerdan al reabrir.
+- [ ] Historias: primero «Tu historia» (con «+» si no tienes nada; si tienes, el «+» pequeño sube algo nuevo), luego quien ha publicado en los dos últimos días (anillo ámbar) y después el resto. Al tocar se abren sus publicaciones.
+- [ ] El próximo plan: tocar Voy / Quizá / No voy lo marca en oscuro con ✓ y se puede cambiar. Debajo, quién va. Un plan cancelado sale tachado con «CANCELADO»; uno cambiado esta semana, con «CAMBIADO».
+- [ ] Un día como hoy (si hay fotos de otros años) sale a la izquierda de la pregunta; sin fotos, la pregunta ocupa todo el ancho.
+- [ ] Publicaciones con varias fotos: se pasan deslizando, con «1/3» y puntos. Doble toque, reacción. Los botones de abajo muestran cuántas reacciones y comentarios hay.
+- [ ] La campana y el chat de arriba llevan un punto ámbar cuando hay algo nuevo.
+- [ ] La barra de abajo flota sobre el contenido; nada importante queda tapado al final de cada pantalla (Recuerdos, Calendario, Familia).
+- [ ] Con letra «Muy grande» todo se sigue leyendo y nada se corta. 🤖
+
+Chat: el clip junto al cuadro de texto ofrece «Hacer una foto» (solo en el móvil), «Elegir una foto» y «Mandar un documento» (PDF, Word, hojas de cálculo…, hasta 25 MB). 🤖
+
+- [ ] En el móvil, «Hacer una foto» abre la cámara y la foto llega al chat.
+- [ ] Mandar un PDF desde el móvil y desde el PC: sale con su icono, nombre y tamaño; en los demás dispositivos aparece y al tocarlo se abre con el lector del móvil o del PC.
+- [ ] En un dispositivo con una versión anterior, el documento se ve como «📎 nombre» (sin abrirse).
+
+Sincronización entre los dos PC: la foto que tu hermana mandó al chat desde el móvil a las 20:33 no llegó a tu PC (llegó el mensaje, no la foto). Su PC llevaba sin hablar con el tuyo desde las 20:10 (el relevo decía «apagado») y la subida de la foto desde su móvil no se reintentaba si fallaba. Ahora: si la conexión de un PC con el relevo se queda colgada (tras suspender el PC o un corte de wifi) se da por perdida en menos de un minuto y se abre otra (antes podía no volver nunca); al volver a la app se reconecta enseguida; el móvil sube las fotos a todos los PC a la vez y, si falla, lo reintenta solo cada poco. 🤖
+
+- [ ] Con los dos PC abiertos, tu hermana manda una foto al chat desde el móvil: llega a tu PC en unos segundos.
+- [ ] Suspender un PC un rato y despertarlo: en menos de un minuto vuelve a recibir lo de los demás (lo de su móvil, lo del otro PC).
+- [ ] La foto de las 20:33 debería llegar sola cuando tu hermana abra la app en el móvil con tu PC encendido (o cuando vuestros dos PC estén abiertos a la vez).
+
+## Versión 0.2.6: reacciones en el chat y aviso de versión nueva al abrir (9 de diciembre, noche)
+
+- [ ] Abrir un chat nada más entrar en la app (sin pasar por Inicio) y mantener pulsado un mensaje: arriba salen las reacciones de la familia (antes, a veces salía el menú sin ellas). Tocar una la pone; tocar la misma quita. 🤖
+- [ ] Igual en el PC (mantener pulsado con el ratón) y en el móvil.
+- [ ] Cada vez que se abre la app con una versión nueva publicada, la propone, aunque antes se dijera «Más tarde». Al volver a la app ya abierta, como mucho una vez por hora.
+- [ ] Recién publicada una versión, al abrir la app se ve enseguida (ya no espera a que pase una hora desde la última vez que miró).
+
+## Versión 0.2.5: mensajes al momento en el móvil fuera de casa (9 de diciembre, noche)
+
+En el móvil fuera de casa los mensajes tardaban 5 s o más: cada minuto se volvían a probar, una a una, las direcciones de casa del PC (3 s cada una) antes de ir por el relevo, y las direcciones viejas de la invitación se probaban en cada envío. Ahora se va directo por la que funcionó, las de casa se comprueban aparte y a la vez, y el móvil espera a cada PC por separado. 🤖
+
+- [ ] Con el móvil fuera de casa (datos móviles), los mensajes salen y llegan en 1-2 s, también tras un rato sin escribir.
+- [ ] Al volver a casa (wifi), en un minuto como mucho pasa a usar la dirección de casa (Ajustes → Dispositivos y servidores lo muestra).
+- [ ] Con dos PC en la familia, un mensaje escrito en uno llega al móvil sin esperar a pasar por el otro.
+
 ## Versión 0.2.4: arreglo de la unión desde fuera de casa (9 de diciembre, noche)
 
 Arreglo urgente. Al guardar las direcciones de una invitación, la app añadía «:47800» también a la del relevo, que así no funcionaba: quien se unía desde fuera de tu casa (tu hermana) se quedaba en «Conectando con el PC de la familia…» para siempre. 🤖

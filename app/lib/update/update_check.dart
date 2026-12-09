@@ -1,5 +1,6 @@
 // ¿Hay una versión nueva de Familink? Se mira la última publicación del
-// repositorio en GitHub (como mucho una vez al día). No se envía nada de la
+// repositorio en GitHub (al abrir la app y, al volver a ella, como mucho cada
+// 10 minutos). No se envía nada de la
 // familia: es la misma consulta que haría cualquiera desde el navegador.
 //
 // La versión sale del nombre de la publicación («Familink 0.2.0»): al subir
@@ -47,8 +48,9 @@ Future<AppUpdate?> checkForUpdate(SyncStore store,
   final now = DateTime.now();
   final last = DateTime.tryParse(await store.setting('version_mirada') ?? '');
   final cached = await store.setting('version_nueva');
-  // Se mira al abrir la app, pero como mucho una vez por hora.
-  if (!force && last != null && now.difference(last).inMinutes < 60) return _fromCache(cached);
+  // Al abrir la app se mira siempre (force); al volver a ella, como mucho
+  // cada 10 minutos.
+  if (!force && last != null && now.difference(last).inMinutes < 10) return _fromCache(cached);
   try {
     final c = client ?? http.Client();
     final res = await c

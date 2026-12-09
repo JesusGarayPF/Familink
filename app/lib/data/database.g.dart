@@ -14958,6 +14958,28 @@ class $ChatMessagesTable extends ChatMessages
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _filePathMeta = const VerificationMeta(
+    'filePath',
+  );
+  @override
+  late final GeneratedColumn<String> filePath = GeneratedColumn<String>(
+    'file_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _fileNameMeta = const VerificationMeta(
+    'fileName',
+  );
+  @override
+  late final GeneratedColumn<String> fileName = GeneratedColumn<String>(
+    'file_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -14990,6 +15012,8 @@ class $ChatMessagesTable extends ChatMessages
     replyToId,
     audioPath,
     audioSeconds,
+    filePath,
+    fileName,
     createdAt,
     deletedAt,
   ];
@@ -15064,6 +15088,18 @@ class $ChatMessagesTable extends ChatMessages
         ),
       );
     }
+    if (data.containsKey('file_path')) {
+      context.handle(
+        _filePathMeta,
+        filePath.isAcceptableOrUnknown(data['file_path']!, _filePathMeta),
+      );
+    }
+    if (data.containsKey('file_name')) {
+      context.handle(
+        _fileNameMeta,
+        fileName.isAcceptableOrUnknown(data['file_name']!, _fileNameMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -15119,6 +15155,14 @@ class $ChatMessagesTable extends ChatMessages
         DriftSqlType.int,
         data['${effectivePrefix}audio_seconds'],
       ),
+      filePath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_path'],
+      ),
+      fileName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_name'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -15145,6 +15189,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
   final String? replyToId;
   final String? audioPath;
   final int? audioSeconds;
+  final String? filePath;
+  final String? fileName;
   final DateTime createdAt;
   final DateTime? deletedAt;
   const ChatMessage({
@@ -15156,6 +15202,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
     this.replyToId,
     this.audioPath,
     this.audioSeconds,
+    this.filePath,
+    this.fileName,
     required this.createdAt,
     this.deletedAt,
   });
@@ -15177,6 +15225,12 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
     }
     if (!nullToAbsent || audioSeconds != null) {
       map['audio_seconds'] = Variable<int>(audioSeconds);
+    }
+    if (!nullToAbsent || filePath != null) {
+      map['file_path'] = Variable<String>(filePath);
+    }
+    if (!nullToAbsent || fileName != null) {
+      map['file_name'] = Variable<String>(fileName);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
     if (!nullToAbsent || deletedAt != null) {
@@ -15203,6 +15257,12 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
       audioSeconds: audioSeconds == null && nullToAbsent
           ? const Value.absent()
           : Value(audioSeconds),
+      filePath: filePath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(filePath),
+      fileName: fileName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fileName),
       createdAt: Value(createdAt),
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
@@ -15226,6 +15286,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
       replyToId: serializer.fromJson<String?>(json['replyToId']),
       audioPath: serializer.fromJson<String?>(json['audioPath']),
       audioSeconds: serializer.fromJson<int?>(json['audioSeconds']),
+      filePath: serializer.fromJson<String?>(json['filePath']),
+      fileName: serializer.fromJson<String?>(json['fileName']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
     );
@@ -15242,6 +15304,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
       'replyToId': serializer.toJson<String?>(replyToId),
       'audioPath': serializer.toJson<String?>(audioPath),
       'audioSeconds': serializer.toJson<int?>(audioSeconds),
+      'filePath': serializer.toJson<String?>(filePath),
+      'fileName': serializer.toJson<String?>(fileName),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
     };
@@ -15256,6 +15320,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
     Value<String?> replyToId = const Value.absent(),
     Value<String?> audioPath = const Value.absent(),
     Value<int?> audioSeconds = const Value.absent(),
+    Value<String?> filePath = const Value.absent(),
+    Value<String?> fileName = const Value.absent(),
     DateTime? createdAt,
     Value<DateTime?> deletedAt = const Value.absent(),
   }) => ChatMessage(
@@ -15267,6 +15333,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
     replyToId: replyToId.present ? replyToId.value : this.replyToId,
     audioPath: audioPath.present ? audioPath.value : this.audioPath,
     audioSeconds: audioSeconds.present ? audioSeconds.value : this.audioSeconds,
+    filePath: filePath.present ? filePath.value : this.filePath,
+    fileName: fileName.present ? fileName.value : this.fileName,
     createdAt: createdAt ?? this.createdAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
@@ -15284,6 +15352,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
       audioSeconds: data.audioSeconds.present
           ? data.audioSeconds.value
           : this.audioSeconds,
+      filePath: data.filePath.present ? data.filePath.value : this.filePath,
+      fileName: data.fileName.present ? data.fileName.value : this.fileName,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
@@ -15300,6 +15370,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
           ..write('replyToId: $replyToId, ')
           ..write('audioPath: $audioPath, ')
           ..write('audioSeconds: $audioSeconds, ')
+          ..write('filePath: $filePath, ')
+          ..write('fileName: $fileName, ')
           ..write('createdAt: $createdAt, ')
           ..write('deletedAt: $deletedAt')
           ..write(')'))
@@ -15316,6 +15388,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
     replyToId,
     audioPath,
     audioSeconds,
+    filePath,
+    fileName,
     createdAt,
     deletedAt,
   );
@@ -15331,6 +15405,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
           other.replyToId == this.replyToId &&
           other.audioPath == this.audioPath &&
           other.audioSeconds == this.audioSeconds &&
+          other.filePath == this.filePath &&
+          other.fileName == this.fileName &&
           other.createdAt == this.createdAt &&
           other.deletedAt == this.deletedAt);
 }
@@ -15344,6 +15420,8 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
   final Value<String?> replyToId;
   final Value<String?> audioPath;
   final Value<int?> audioSeconds;
+  final Value<String?> filePath;
+  final Value<String?> fileName;
   final Value<DateTime> createdAt;
   final Value<DateTime?> deletedAt;
   final Value<int> rowid;
@@ -15356,6 +15434,8 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
     this.replyToId = const Value.absent(),
     this.audioPath = const Value.absent(),
     this.audioSeconds = const Value.absent(),
+    this.filePath = const Value.absent(),
+    this.fileName = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -15369,6 +15449,8 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
     this.replyToId = const Value.absent(),
     this.audioPath = const Value.absent(),
     this.audioSeconds = const Value.absent(),
+    this.filePath = const Value.absent(),
+    this.fileName = const Value.absent(),
     required DateTime createdAt,
     this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -15386,6 +15468,8 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
     Expression<String>? replyToId,
     Expression<String>? audioPath,
     Expression<int>? audioSeconds,
+    Expression<String>? filePath,
+    Expression<String>? fileName,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? deletedAt,
     Expression<int>? rowid,
@@ -15400,6 +15484,8 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
       if (replyToId != null) 'reply_to_id': replyToId,
       if (audioPath != null) 'audio_path': audioPath,
       if (audioSeconds != null) 'audio_seconds': audioSeconds,
+      if (filePath != null) 'file_path': filePath,
+      if (fileName != null) 'file_name': fileName,
       if (createdAt != null) 'created_at': createdAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
       if (rowid != null) 'rowid': rowid,
@@ -15415,6 +15501,8 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
     Value<String?>? replyToId,
     Value<String?>? audioPath,
     Value<int?>? audioSeconds,
+    Value<String?>? filePath,
+    Value<String?>? fileName,
     Value<DateTime>? createdAt,
     Value<DateTime?>? deletedAt,
     Value<int>? rowid,
@@ -15428,6 +15516,8 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
       replyToId: replyToId ?? this.replyToId,
       audioPath: audioPath ?? this.audioPath,
       audioSeconds: audioSeconds ?? this.audioSeconds,
+      filePath: filePath ?? this.filePath,
+      fileName: fileName ?? this.fileName,
       createdAt: createdAt ?? this.createdAt,
       deletedAt: deletedAt ?? this.deletedAt,
       rowid: rowid ?? this.rowid,
@@ -15461,6 +15551,12 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
     if (audioSeconds.present) {
       map['audio_seconds'] = Variable<int>(audioSeconds.value);
     }
+    if (filePath.present) {
+      map['file_path'] = Variable<String>(filePath.value);
+    }
+    if (fileName.present) {
+      map['file_name'] = Variable<String>(fileName.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -15484,6 +15580,8 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
           ..write('replyToId: $replyToId, ')
           ..write('audioPath: $audioPath, ')
           ..write('audioSeconds: $audioSeconds, ')
+          ..write('filePath: $filePath, ')
+          ..write('fileName: $fileName, ')
           ..write('createdAt: $createdAt, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('rowid: $rowid')
@@ -24533,6 +24631,8 @@ typedef $$ChatMessagesTableCreateCompanionBuilder =
       Value<String?> replyToId,
       Value<String?> audioPath,
       Value<int?> audioSeconds,
+      Value<String?> filePath,
+      Value<String?> fileName,
       required DateTime createdAt,
       Value<DateTime?> deletedAt,
       Value<int> rowid,
@@ -24547,6 +24647,8 @@ typedef $$ChatMessagesTableUpdateCompanionBuilder =
       Value<String?> replyToId,
       Value<String?> audioPath,
       Value<int?> audioSeconds,
+      Value<String?> filePath,
+      Value<String?> fileName,
       Value<DateTime> createdAt,
       Value<DateTime?> deletedAt,
       Value<int> rowid,
@@ -24598,6 +24700,16 @@ class $$ChatMessagesTableFilterComposer
 
   ColumnFilters<int> get audioSeconds => $composableBuilder(
     column: $table.audioSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get filePath => $composableBuilder(
+    column: $table.filePath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fileName => $composableBuilder(
+    column: $table.fileName,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -24661,6 +24773,16 @@ class $$ChatMessagesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get filePath => $composableBuilder(
+    column: $table.filePath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fileName => $composableBuilder(
+    column: $table.fileName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -24709,6 +24831,12 @@ class $$ChatMessagesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get filePath =>
+      $composableBuilder(column: $table.filePath, builder: (column) => column);
+
+  GeneratedColumn<String> get fileName =>
+      $composableBuilder(column: $table.fileName, builder: (column) => column);
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -24755,6 +24883,8 @@ class $$ChatMessagesTableTableManager
                 Value<String?> replyToId = const Value.absent(),
                 Value<String?> audioPath = const Value.absent(),
                 Value<int?> audioSeconds = const Value.absent(),
+                Value<String?> filePath = const Value.absent(),
+                Value<String?> fileName = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -24767,6 +24897,8 @@ class $$ChatMessagesTableTableManager
                 replyToId: replyToId,
                 audioPath: audioPath,
                 audioSeconds: audioSeconds,
+                filePath: filePath,
+                fileName: fileName,
                 createdAt: createdAt,
                 deletedAt: deletedAt,
                 rowid: rowid,
@@ -24781,6 +24913,8 @@ class $$ChatMessagesTableTableManager
                 Value<String?> replyToId = const Value.absent(),
                 Value<String?> audioPath = const Value.absent(),
                 Value<int?> audioSeconds = const Value.absent(),
+                Value<String?> filePath = const Value.absent(),
+                Value<String?> fileName = const Value.absent(),
                 required DateTime createdAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -24793,6 +24927,8 @@ class $$ChatMessagesTableTableManager
                 replyToId: replyToId,
                 audioPath: audioPath,
                 audioSeconds: audioSeconds,
+                filePath: filePath,
+                fileName: fileName,
                 createdAt: createdAt,
                 deletedAt: deletedAt,
                 rowid: rowid,

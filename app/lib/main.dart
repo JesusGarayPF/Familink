@@ -10,6 +10,7 @@ import 'sync/mobile_data.dart';
 import 'ui/home_shell.dart';
 import 'ui/onboarding_screen.dart';
 import 'ui/sync/join_screens.dart';
+import 'ui/design.dart' show Look;
 import 'ui/theme.dart';
 
 Future<void> main() async {
@@ -40,6 +41,7 @@ class _FamiliaAppState extends ConsumerState<FamiliaApp> {
     _life = AppLifecycleListener(
       onResume: () {
         final sync = ref.read(syncServiceProvider);
+        if (ref.read(isNodeProvider)) ref.read(nodeServerProvider).nudgeRelay();
         sync.watch(true);
         sync.kick();
       },
@@ -97,11 +99,17 @@ class _FamiliaAppState extends ConsumerState<FamiliaApp> {
       if (ref.read(isNodeProvider)) await ref.read(nodeServerProvider).publishAddresses();
     });
 
+    final look = ref.watch(lookProvider).value ?? Look.auto;
     return MaterialApp(
       title: 'Familink',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.light),
+      theme: buildTheme(Brightness.light, colorful: look == Look.colorful),
       darkTheme: buildTheme(Brightness.dark),
+      themeMode: switch (look) {
+        Look.auto => ThemeMode.system,
+        Look.dark => ThemeMode.dark,
+        Look.light || Look.colorful => ThemeMode.light,
+      },
       locale: const Locale('es'),
       supportedLocales: const [Locale('es')],
       localizationsDelegates: const [

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
 import '../common.dart';
+import '../design.dart';
 import '../capsules/capsules_tab.dart';
 import '../stories/stories.dart';
 import 'album_screen.dart';
@@ -84,12 +85,13 @@ class _AlbumsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: AboveNav(
+        child: FloatingActionButton.extended(
         heroTag: 'nuevo-album',
         icon: const Icon(Icons.add),
         label: const Text('Nuevo álbum'),
         onPressed: () => _create(context, ref),
-      ),
+      )),
       body: ref.watch(albumsProvider).ui((albums) {
         if (albums.isEmpty) {
           return const EmptyState(

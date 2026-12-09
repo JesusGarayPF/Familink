@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'icons.dart';
 
 import '../data/providers.dart';
 
 import 'calendar/calendar_screen.dart';
 import 'common.dart';
 import 'create_sheet.dart';
+import 'design.dart';
 import 'family/family_screen.dart';
 import 'feed/feed_screen.dart';
 import 'memories/memories_screen.dart';
@@ -14,15 +16,13 @@ import 'welcome_screen.dart';
 
 /// Las cuatro pantallas. El «+» va en medio de la barra y no es pantalla:
 /// abre el menú de crear.
-const _destinations = [
-  (Icons.home_outlined, Icons.home, 'Inicio'),
-  (Icons.photo_library_outlined, Icons.photo_library, 'Recuerdos'),
-  (Icons.calendar_month_outlined, Icons.calendar_month, 'Calendario'),
-  (Icons.people_outline, Icons.people, 'Familia'),
+const _destinations = <(IconData, IconData, String)>[
+  (PhosphorIconsRegular.house, PhosphorIconsFill.house, 'Inicio'),
+  (PhosphorIconsRegular.brain, PhosphorIconsFill.brain, 'Recuerdos'),
+  (PhosphorIconsRegular.calendarBlank, PhosphorIconsFill.calendarBlank, 'Calendario'),
+  (PhosphorIconsRegular.treeStructure, PhosphorIconsFill.treeStructure, 'Familia'),
 ];
 
-/// Posición del «+» en la barra inferior.
-const _createSlot = 2;
 
 /// Las pantallas principales. En el móvil, barra inferior con el «+» en
 /// medio; en pantallas anchas (escritorio, tablet), navegación lateral con
@@ -66,7 +66,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           context, MaterialPageRoute(fullscreenDialog: true, builder: (_) => const WelcomeScreen()));
     }
     await _startNotices();
-    if (mounted) await offerUpdate(context, ref);
+    if (mounted) await offerUpdate(context, ref, opening: true);
   }
 
   /// Pide permiso de avisos la primera vez (explicando antes para qué) y
@@ -90,8 +90,6 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     setState(() => _index = i);
   }
 
-  /// Toque en una pantalla de la barra inferior (el «+» va aparte).
-  void _selectSlot(int slot) => _select(slot > _createSlot ? slot - 1 : slot);
 
   static const _screens = [FeedScreen(), MemoriesScreen(), CalendarScreen(), FamilyScreen()];
 
@@ -108,21 +106,17 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final body = IndexedStack(index: _index, children: _screens);
     final wide = MediaQuery.sizeOf(context).width >= 840;
     if (!wide) {
-      final slots = <Widget>[
-        for (final (icon, selected, label) in _destinations)
-          NavigationDestination(icon: Icon(icon), selectedIcon: Icon(selected), label: label),
-      ]..insert(_createSlot, CreateSlot(onTap: () => showCreateSheet(context, ref)));
+      // Barra flotante: el contenido pasa por debajo, visto a través del
+      // cristal. Con la letra del móvil muy grande, «Calendario» no cabría:
+      // la barra se queda en el tamaño normal de la app.
       return Scaffold(
-        body: body,
-        // Con la letra del móvil muy grande, «Calendario» no cabe en un
-        // quinto de pantalla: la barra se queda en el tamaño normal de la app.
-        bottomNavigationBar: MediaQuery.withClampedTextScaling(
-          maxScaleFactor: 1.1,
-          child: NavigationBar(
-            selectedIndex: _index >= _createSlot ? _index + 1 : _index,
-            onDestinationSelected: _selectSlot,
-            destinations: slots,
-          ),
+        extendBody: true,
+        body: NavClearance(height: 72, child: body),
+        bottomNavigationBar: FloatingNav(
+          items: _destinations,
+          selected: _index,
+          onSelect: _select,
+          onCreate: () => showCreateSheet(context, ref),
         ),
       );
     }

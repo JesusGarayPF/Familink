@@ -17,6 +17,7 @@ import 'package:red_familiar/sync/invite.dart';
 import 'package:red_familiar/sync/node_server.dart';
 import 'package:red_familiar/sync/sync_service.dart';
 import 'package:red_familiar/sync/sync_store.dart';
+import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as shelf_io;
 
 class _Device {
@@ -177,6 +178,104 @@ void main() {
     final started = DateTime.now();
     expect((await waiting)['changed'], isTrue);
     expect(DateTime.now().difference(started), lessThan(const Duration(seconds: 3)));
+
+    await phone.sync.dispose();
+    await pc.sync.dispose();
+  });
+
+  test('si falla la subida de una foto del chat, el móvil la reintenta solo', () async {
+    final pc = _Device(Directory(p.join(tmp.path, 'pc')), node: true);
+    await pc.repo.createFamily(familyName: 'Robles Prieto', personName: 'Daniel');
+    final s = (await pc.repo.watchSession().first)!;
+    // El PC falla las dos primeras subidas de archivos (se corta la conexión,
+    // el relevo se reinicia…) y luego va bien.
+    var failures = 2;
+    final node = NodeServer(pc.sync);
+    final server = await shelf_io.serve((Request req) async {
+      if (req.method == 'PUT' && failures > 0) {
+        failures--;
+        return Response(503);
+      }
+      return node.handle(req);
+    }, InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final url = 'http://127.0.0.1:${server.port}';
+
+    final code = await pc.repo.inviteCode(s, s.person.id, [url]);
+    final phone = _Device(Directory(p.join(tmp.path, 'movil')), node: false);
+    await phone.repo.startJoin(Invite.tryParse('https://relevo.example/unirse#$code')!);
+    phone.sync.afterReceive = () async => phone.repo.finishJoinIfReady();
+    phone.sync.uploadRetryBase = const Duration(milliseconds: 200);
+    await phone.sync.syncNow();
+    final ps = (await phone.repo.watchSession().first)!;
+
+    // Una foto en el móvil: el mensaje llega enseguida; el archivo, aunque
+    // la subida falle, acaba llegando sin que nadie haga nada.
+    final hash = await phone.addPhoto(ps, 'foto del chat');
+    await phone.sync.syncNow();
+    await phone.sync.syncFiles();
+    final up = await pc.files.local('originales', '$hash.jpg');
+    for (var i = 0; i < 50 && !await up.exists(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    expect(await up.exists(), isTrue, reason: 'la subida se reintenta sola');
+    expect(failures, 0);
+    expect(await (await pc.files.local('miniaturas', '$hash.jpg')).exists(), isTrue);
+
+    await phone.sync.dispose();
+    await pc.sync.dispose();
+  });
+
+  test('fuera de casa, un mensaje no espera a que falle la dirección de casa', () async {
+    final pc = _Device(Directory(p.join(tmp.path, 'pc')), node: true);
+    await pc.repo.createFamily(familyName: 'Robles Prieto', personName: 'Daniel');
+    final s = (await pc.repo.watchSession().first)!;
+    final server = await shelf_io.serve(NodeServer(pc.sync).handle, InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    // Hace de relevo: /n/<id>/v1/… llega al servidor del PC.
+    const id = 'b23ee593f55cc31631c5fbf382a1d6ac';
+    final relay = await shelf_io.serve(
+        (req) => NodeServer(pc.sync).handle(req.change(path: 'n/$id')), InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => relay.close(force: true));
+    // La dirección de casa, desde fuera: acepta la conexión y nunca contesta.
+    final silent = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    silent.listen((_) {});
+    addTearDown(silent.close);
+    final home = 'http://127.0.0.1:${silent.port}';
+    final relayUrl = 'http://127.0.0.1:${relay.port}/n/$id';
+
+    final code = await pc.repo.inviteCode(s, s.person.id, [home, relayUrl]);
+    final phone = _Device(Directory(p.join(tmp.path, 'movil')), node: false);
+    await phone.repo.startJoin(Invite.tryParse('https://relevo.example/unirse#$code')!);
+    phone.sync.mayDownload = (count) async => false;
+    phone.sync.afterReceive = () => phone.repo.finishJoinIfReady();
+    await phone.sync.syncNow();
+    expect(phone.sync.status.value.reachable, 1);
+    final ps = (await phone.repo.watchSession().first)!;
+    final chat = (await phone.repo.watchChats(ps).first).first.chat;
+
+    // Ya se sabe que va por el relevo: los mensajes salen sin esperar a la
+    // dirección de casa (que antes costaba 3 s cada minuto).
+    for (var i = 0; i < 3; i++) {
+      await phone.repo.sendMessage(ps, chat.id, 'Mensaje $i');
+      final t = Stopwatch()..start();
+      await phone.sync.syncNow();
+      expect(t.elapsed, lessThan(const Duration(seconds: 1)), reason: 'mensaje $i');
+      expect(await pc.messages(), contains('Mensaje $i'));
+    }
+
+    // Con la app a la vista, lo que se escribe en el PC llega solo al
+    // móvil, por el relevo, en menos de un segundo.
+    phone.sync.watch(true);
+    await Future.delayed(const Duration(milliseconds: 300));
+    final t = Stopwatch()..start();
+    await pc.repo.sendMessage(s, chat.id, 'Desde el PC');
+    await pc.store.flush(); // en la app lo hace el PC al guardar
+    while (!(await phone.messages()).contains('Desde el PC')) {
+      expect(t.elapsed, lessThan(const Duration(seconds: 1)));
+      await Future.delayed(const Duration(milliseconds: 20));
+    }
+    phone.sync.watch(false);
 
     await phone.sync.dispose();
     await pc.sync.dispose();

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../ui/design.dart' show Look;
 import '../notify/notifier.dart';
 import '../notify/notify_controller.dart';
 import '../sync/node_server.dart';
@@ -42,6 +43,9 @@ final nodeServerProvider = Provider<NodeServer>((ref) {
 
 /// Tamaño de letra elegido en Ajustes (1 = normal). Se suma al del sistema.
 final textSizeProvider = StreamProvider<double>((ref) => ref.watch(repoProvider).watchTextSize());
+
+/// Aspecto de la app (Ajustes): automático, claro, oscuro o colorido.
+final lookProvider = StreamProvider<Look>((ref) => ref.watch(repoProvider).watchSetting('aspecto').map(Look.parse));
 
 /// Qué archivo de cada publicación sirve en este dispositivo: el APK en
 /// Android y el instalador en Windows. Null donde no se publica nada.

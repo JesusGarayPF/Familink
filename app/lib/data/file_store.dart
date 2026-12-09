@@ -72,6 +72,16 @@ class FileStore {
     return true;
   }
 
+  /// Copia un documento al archivo, nombrado por su huella (con su
+  /// extensión, para que el móvil sepa con qué abrirlo). Devuelve la ruta.
+  Future<String> storeDocument(String sourcePath) async {
+    final bytes = await File(sourcePath).readAsBytes();
+    final hash = sha256.convert(bytes).toString();
+    final dest = File(p.join((await _dir('originales')).path, '$hash${p.extension(sourcePath).toLowerCase()}'));
+    if (!await dest.exists()) await dest.writeAsBytes(bytes, flush: true);
+    return dest.path;
+  }
+
   /// Guarda una grabación de voz (la mueve al archivo, nombrada por su
   /// huella). Devuelve (huella, ruta).
   Future<(String, String)> storeAudio(String recordedPath) async {

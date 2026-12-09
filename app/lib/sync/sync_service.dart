@@ -107,17 +107,21 @@ class SyncService {
   StreamSubscription<void>? _local;
   Timer? _localDebounce;
 
-  /// Dirección por la que funcionó la última sincronización (la de casa o
-  /// la del relevo): ahí se deja la petición en espera.
-  String? _lastGood;
   bool _watching = false;
   int _watchGen = 0;
 
   /// Por cada servidor (sus direcciones juntas), la que funcionó la última
-  /// vez: se prueba primero. Si fue la del relevo, la de casa solo se vuelve
-  /// a probar de vez en cuando (probarla cuesta hasta 3 s fuera de casa).
+  /// vez: se prueba primero. Si fue la del relevo, las de casa se comprueban
+  /// aparte, en segundo plano y como mucho una vez por minuto: fuera de casa
+  /// no responden, y esperarlas retrasaba los mensajes hasta 3 s por cada
+  /// una.
   final _preferred = <String, String>{};
-  DateTime _homeTried = DateTime.fromMillisecondsSinceEpoch(0);
+  final _homeTried = <String, DateTime>{};
+
+  /// Servidores que solo tienen direcciones de casa y no respondieron (p. ej.
+  /// una dirección vieja de la invitación): se saltan durante un minuto y se
+  /// comprueban aparte, para no retrasar cada mensaje 3 s.
+  final _homeOnlyFailed = <String, DateTime>{};
 
   /// Lo que tenía cada servidor la última vez: así lo propio se envía en la
   /// misma petición en la que se recibe (una ida y vuelta en vez de dos).
@@ -168,16 +172,91 @@ class SyncService {
   }
 
   /// Orden en que probar las direcciones de un servidor: primero la que
-  /// funcionó la última vez. Si fue la del relevo, las de casa se saltan
-  /// salvo cada minuto (por si se ha vuelto a casa).
+  /// funcionó la última vez y las de su mismo tipo (casa o relevo), luego
+  /// las demás.
   List<String> _order(List<String> group) {
     final pref = _preferred[group.join(' ')];
     if (pref == null || !group.contains(pref)) return group;
     final viaRelay = relayBaseOf(pref) != null;
-    if (viaRelay && DateTime.now().difference(_homeTried) < const Duration(minutes: 1)) {
-      return [pref, ...group.where((u) => u != pref && relayBaseOf(u) != null)];
+    if (viaRelay) _checkHomeLater(group);
+    bool same(String u) => (relayBaseOf(u) != null) == viaRelay;
+    return [pref, ...group.where((u) => u != pref && same(u)), ...group.where((u) => !same(u))];
+  }
+
+  /// Fuera de casa se va por el relevo sin esperar; de vez en cuando se mira
+  /// aparte si alguna dirección de casa responde (se ha vuelto a casa), y si
+  /// es así se usa a partir de la siguiente vez.
+  void _checkHomeLater(List<String> group) {
+    final key = group.join(' ');
+    final homes = [for (final u in group) if (relayBaseOf(u) == null) u];
+    final last = _homeTried[key];
+    if (homes.isEmpty || (last != null && DateTime.now().difference(last) < const Duration(minutes: 1))) return;
+    _homeTried[key] = DateTime.now();
+    unawaited(_firstAnswering(homes).then((u) {
+      if (u == null) return;
+      _preferred[key] = u;
+      // Un servidor que se estaba saltando vuelve a responder: a por él.
+      if (_homeOnlyFailed.remove(key) != null) kick();
+    }));
+  }
+
+  /// Comprueba a la vez todas las direcciones de casa (3 s como mucho) y
+  /// devuelve la primera que responde.
+  Future<String?> _firstAnswering(List<String> urls) {
+    if (urls.isEmpty) return Future.value(null);
+    final done = Completer<String?>();
+    var left = urls.length;
+    for (final u in urls) {
+      _answers(u).then((ok) {
+        left--;
+        if (done.isCompleted) return;
+        if (ok) {
+          done.complete(u);
+        } else if (left == 0) {
+          done.complete(null);
+        }
+      });
     }
-    return [if (!viaRelay) pref, ...group.where((u) => u != pref), if (viaRelay) pref];
+    return done.future;
+  }
+
+  /// Recorre las direcciones de un servidor en orden hasta que [attempt]
+  /// funciona. Las de casa se comprueban todas a la vez antes de usarlas, y
+  /// solo se intenta la que responde; [unreachable] recibe las demás.
+  Future<void> _eachAddress(List<String> group, Future<bool> Function(String url) attempt,
+      {Future<void> Function(String url)? unreachable}) async {
+    final key = group.join(' ');
+    final homeOnly = group.every((u) => relayBaseOf(u) == null);
+    final failed = _homeOnlyFailed[key];
+    if (homeOnly && failed != null && DateTime.now().difference(failed) < const Duration(minutes: 1)) {
+      _checkHomeLater(group);
+      return;
+    }
+    String? homeOk;
+    var probed = false;
+    for (final url in _order(group)) {
+      if (relayBaseOf(url) == null) {
+        if (!probed) {
+          probed = true;
+          _step('Conectando con el PC de la familia…');
+          homeOk = await _firstAnswering([for (final u in group) if (relayBaseOf(u) == null) u]);
+        }
+        if (url != homeOk) {
+          if (homeOk == null) await unreachable?.call(url);
+          continue;
+        }
+      } else {
+        _step('Conectando por internet con el PC de la familia…');
+      }
+      if (await attempt(url)) {
+        _homeOnlyFailed.remove(key);
+        return;
+      }
+    }
+    if (homeOnly) {
+      _homeOnlyFailed[key] = DateTime.now();
+      _homeTried[key] = DateTime.now();
+    }
   }
 
   /// Comprobación rápida antes de probar una dirección de casa: fuera de
@@ -236,18 +315,16 @@ class SyncService {
     _watching = on;
     _watchGen++;
     if (!on) return;
-    if (isNode) {
-      _nodeWatchers.clear();
-      _startNodeWatchers();
-    } else {
-      _watchLoop(_watchGen, () => _lastGood);
-    }
+    // Se espera a cada PC por separado (el móvil también): lo que se escribe
+    // en uno llega directo, sin tener que pasar antes por otro PC.
+    _nodeWatchers.clear();
+    _startNodeWatchers();
   }
 
   final _nodeWatchers = <String>{};
 
   void _startNodeWatchers() {
-    if (!isNode || !_watching) return;
+    if (!_watching) return;
     for (final id in _reachableNodes.keys) {
       if (_nodeWatchers.add(id)) _watchLoop(_watchGen, () => _reachableNodes[id]);
     }
@@ -317,33 +394,21 @@ class SyncService {
         }
         // Un mismo nodo puede tener varias direcciones: basta con una.
         final seen = <String>{};
-        String? good;
-        var probedHome = false;
         for (final group in groups) {
-          for (final url in _order(group)) {
+          await _eachAddress(group, (url) async {
             try {
-              final home = relayBaseOf(url) == null;
-              _step(home ? 'Conectando con el PC de la familia…' : 'Conectando por internet con el PC de la familia…');
-              // Una dirección de casa se prueba antes (3 s como mucho): desde
-              // fuera de casa no responde y no hay que esperar 30 s por ella.
-              if (home) {
-                probedHome = true;
-                if (!await _answers(url)) throw Exception('No se puede conectar');
-              }
               final node = await _syncWith(url, fam.familyId, fam.cipher);
-              good ??= url;
               _preferred[group.join(' ')] = url;
               _reachableNodes[node] = url;
               await store.markPeer(url);
               if (seen.add(node)) reachable++;
-              break;
+              return true;
             } catch (e) {
               await store.markPeer(url, error: _describe(e));
+              return false;
             }
-          }
+          }, unreachable: (url) => store.markPeer(url, error: 'No se puede conectar'));
         }
-        if (probedHome) _homeTried = DateTime.now();
-        if (good != null) _lastGood = good;
         if (list.isNotEmpty && reachable == 0) error = 'Ningún servidor responde ahora mismo';
         if (reachable > 0) await afterSync?.call();
       }
@@ -438,6 +503,11 @@ class SyncService {
   bool _filesAgain = false;
   Timer? _filesRetry;
   int _filesFails = 0;
+  int _uploadFails = 0;
+  Timer? _uploadRetry;
+
+  /// Primera espera para volver a subir lo que falló (luego crece, hasta 2 min).
+  Duration uploadRetryBase = const Duration(seconds: 15);
 
   /// Las descargas grandes con datos móviles: ya se dijo que sí.
   bool mobileDataAllowed = false;
@@ -474,17 +544,28 @@ class SyncService {
 
     // 1. Subir lo propio primero (una foto recién mandada al chat no espera
     //    a las descargas). Solo si hay cambios propios desde la última vez.
+    //    A todos los PC a la vez: uno apagado no retrasa a los demás. Si
+    //    alguno falla (se ha cortado, estaba apagado), se reintenta solo en
+    //    un rato: una foto del chat no puede quedarse sin llegar.
     final mine = (await store.vector())[await store.deviceId()];
     if (mine != _uploadedUpTo) {
-      var ok = true;
-      for (final url in urls) {
-        try {
-          await _upload(url, fam.familyId, fam.cipher);
-        } catch (_) {
-          ok = false;
-        }
+      final results = await Future.wait([
+        for (final url in urls)
+          _upload(url, fam.familyId, fam.cipher).then((_) => true, onError: (Object e) {
+            debugPrint('Fotos: no se han podido subir a $url: $e');
+            return false;
+          }),
+      ]);
+      if (results.every((ok) => ok)) {
+        _uploadedUpTo = mine;
+        _uploadFails = 0;
+        _uploadRetry?.cancel();
+      } else {
+        _uploadFails++;
+        _uploadRetry?.cancel();
+        final wait = uploadRetryBase * _uploadFails;
+        _uploadRetry = Timer(wait > const Duration(minutes: 2) ? const Duration(minutes: 2) : wait, syncFiles);
       }
-      if (ok) _uploadedUpTo = mine;
     }
 
     // 2. Bajar lo que falta: miniaturas siempre; originales solo en los nodos.
@@ -578,14 +659,17 @@ class SyncService {
   Future<bool> fetchFile(String kind, String name) async {
     final fam = await _family();
     if (fam == null) return false;
+    var got = false;
     for (final group in await peerGroups()) {
-      for (final url in _order(group)) {
+      await _eachAddress(group, (url) async {
         try {
-          if (relayBaseOf(url) == null && !await _answers(url)) continue;
-          if (await _download(url, fam.familyId, fam.cipher, kind, name)) return true;
-          break;
-        } catch (_) {}
-      }
+          got = await _download(url, fam.familyId, fam.cipher, kind, name);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      });
+      if (got) return true;
     }
     return false;
   }
@@ -640,6 +724,7 @@ class SyncService {
   Future<void> dispose() async {
     stop();
     _filesRetry?.cancel();
+    _uploadRetry?.cancel();
     _http.close();
     status.dispose();
     filesStatus.dispose();

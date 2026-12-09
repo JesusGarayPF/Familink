@@ -17,13 +17,30 @@ import 'relay_protocol.dart';
 enum RelayState { connecting, connected, offline, rejected }
 
 class RelayLink {
-  RelayLink({required this.baseUrl, required this.nodeId, required this.token, required this.handler});
+  RelayLink({
+    required this.baseUrl,
+    required this.nodeId,
+    required this.token,
+    required this.handler,
+    this.pingEvery = const Duration(seconds: 20),
+    this.deadAfter = const Duration(seconds: 50),
+    this.firstRetry = const Duration(seconds: 3),
+  });
 
   /// Dirección del relevo, p. ej. https://familia-relevo.ejemplo.workers.dev
   final String baseUrl;
   final String nodeId;
   final String token;
   final Future<Response> Function(Request) handler;
+
+  /// Cada cuánto se manda «ping», y sin respuesta en cuánto tiempo se da la
+  /// conexión por muerta (pasa tras suspender el PC o cambiar de wifi: el
+  /// socket sigue «abierto» pero ya no llega nada).
+  final Duration pingEvery;
+  final Duration deadAfter;
+
+  /// Primera espera antes de reconectar; luego se dobla, hasta 1 minuto.
+  final Duration firstRetry;
 
   final state = ValueNotifier(RelayState.connecting);
 
@@ -37,6 +54,10 @@ class RelayLink {
   Timer? _retryTimer;
   DateTime _lastPong = DateTime.now();
   int _retries = 0;
+
+  /// Número de la conexión actual: los avisos de una conexión vieja (que
+  /// se cierra tarde) no deben tumbar la nueva.
+  int _gen = 0;
   bool _stopped = false;
   final _incoming = <int, ({Map<String, dynamic> head, BytesBuilder body})>{};
 
@@ -49,13 +70,18 @@ class RelayLink {
     _stopped = true;
     _retryTimer?.cancel();
     _ping?.cancel();
-    await _ws?.close();
+    final ws = _ws;
     _ws = null;
+    _gen++;
+    await ws?.close().timeout(const Duration(seconds: 5), onTimeout: () {}).catchError((_) {});
     state.value = RelayState.offline;
   }
 
+  bool _connecting = false;
+
   Future<void> _connect() async {
-    if (_stopped) return;
+    if (_stopped || _connecting) return;
+    _connecting = true;
     state.value = RelayState.connecting;
     final url = '${publicUrl.replaceFirst(RegExp('^http'), 'ws')}/conectar';
     try {
@@ -65,37 +91,63 @@ class RelayLink {
         await ws.close();
         return;
       }
+      final gen = ++_gen;
       _ws = ws;
       _retries = 0;
       _lastPong = DateTime.now();
       state.value = RelayState.connected;
-      _ping = Timer.periodic(const Duration(seconds: 30), (_) {
-        // Sin respuesta en un rato: la conexión se ha quedado colgada.
-        if (DateTime.now().difference(_lastPong) > const Duration(seconds: 95)) {
-          ws.close();
+      _ping?.cancel();
+      _ping = Timer.periodic(pingEvery, (_) {
+        // Sin respuesta en un rato: la conexión se ha quedado colgada. No se
+        // espera a cerrarla (con la red caída el cierre puede no acabar
+        // nunca): se da por perdida y se abre otra enseguida.
+        if (DateTime.now().difference(_lastPong) > deadAfter) {
+          debugPrint('Relevo: la conexión no responde; se abre otra');
+          _lost(gen, quick: true);
+          unawaited(ws.close().timeout(const Duration(seconds: 5), onTimeout: () {}).catchError((_) {}));
           return;
         }
-        ws.add('ping');
+        try {
+          ws.add('ping');
+        } catch (_) {
+          _lost(gen, quick: true);
+        }
       });
-      ws.listen(_onMessage, onDone: _lost, onError: (_) => _lost(), cancelOnError: true);
+      ws.listen(_onMessage,
+          onDone: () => _lost(gen), onError: (_) => _lost(gen), cancelOnError: true);
     } catch (e) {
       debugPrint('Relevo: no se pudo conectar: $e');
       if (e.toString().contains('403')) state.value = RelayState.rejected;
-      _lost();
+      _lost(_gen);
+    } finally {
+      _connecting = false;
     }
   }
 
-  void _lost() {
+  /// [quick]: la conexión iba bien hasta ahora; se reintenta enseguida.
+  void _lost(int gen, {bool quick = false}) {
+    if (gen != _gen) return;
+    _gen++;
     _ping?.cancel();
     _ws = null;
     _incoming.clear();
     if (_stopped) return;
     if (state.value != RelayState.rejected) state.value = RelayState.offline;
-    // Reintentos cada vez más espaciados: 5 s, 10 s, 20 s… hasta 2 min.
-    final wait = Duration(seconds: min(120, 5 * pow(2, min(_retries, 5)).toInt()));
+    // Reintentos cada vez más espaciados: 3 s, 6 s, 12 s… hasta 1 min.
+    if (quick) _retries = 0;
+    final wait = firstRetry * min(20, pow(2, min(_retries, 5)).toInt());
     _retries++;
     _retryTimer?.cancel();
-    _retryTimer = Timer(wait, _connect);
+    _retryTimer = Timer(wait > const Duration(minutes: 1) ? const Duration(minutes: 1) : wait, _connect);
+  }
+
+  /// El sistema avisa de que ha vuelto la red o el PC se ha despertado:
+  /// si no hay conexión, se intenta ya en vez de esperar al siguiente turno.
+  void nudge() {
+    if (_stopped || _ws != null) return;
+    _retryTimer?.cancel();
+    _retries = 0;
+    _connect();
   }
 
   void _onMessage(dynamic msg) {

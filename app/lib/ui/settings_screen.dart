@@ -11,6 +11,7 @@ import '../update/installer.dart';
 import '../update/update_check.dart';
 import '../version.dart';
 import 'common.dart';
+import 'design.dart' show Look;
 import 'family/reaction_kinds_screen.dart';
 import 'notify_settings_screen.dart';
 import 'sync/backup_screen.dart';
@@ -71,6 +72,30 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 Text('Solo cambia en este dispositivo.', style: t.bodyMedium),
+              ],
+            ),
+          ),
+          const SectionTitle('Aspecto'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final look in Look.values)
+                      ChoiceChip(
+                        label: Text(look.label),
+                        selected: (ref.watch(lookProvider).value ?? Look.auto) == look,
+                        onSelected: (_) => ref.read(syncStoreProvider).setSetting('aspecto', look.name),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text('«Automático» sigue al móvil (claro de día, oscuro si lo tienes así). «Colorido» pone '
+                    'tonos verdes en Inicio. Solo cambia en este dispositivo.', style: t.bodyMedium),
               ],
             ),
           ),
@@ -154,25 +179,28 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-/// Versiones ya propuestas mientras la app sigue abierta: no se insiste.
-final _offered = <String>{};
+/// Cuándo se propuso la versión nueva por última vez (mientras la app sigue
+/// abierta): al volver a ella no se insiste antes de una hora.
+DateTime? _offeredAt;
 
-/// Al abrir la app (o volver a ella): si hay una versión nueva, la propone
-/// con un aviso. «Más tarde» no vuelve a preguntar hasta la próxima vez que
-/// se abra la app; el aviso de Inicio sigue ahí.
-Future<void> offerUpdate(BuildContext context, WidgetRef ref) async {
+/// Al abrir la app (y al volver a ella, si ha pasado una hora): si hay una
+/// versión nueva, la propone. Se propone cada vez que se abre, aunque antes
+/// se dijera «Más tarde». Al abrir se mira siempre en internet (antes podía
+/// valer lo mirado hace una hora, de antes de publicarse la versión).
+Future<void> offerUpdate(BuildContext context, WidgetRef ref, {bool opening = false}) async {
   final type = updateFileType;
   if (type == null) return;
-  ref.invalidate(updateProvider);
+  final last = _offeredAt;
+  if (!opening && last != null && DateTime.now().difference(last) < const Duration(hours: 1)) return;
   final AppUpdate? update;
   try {
-    update = await ref.read(updateProvider.future);
+    update = await checkForUpdate(ref.read(syncStoreProvider), force: opening, fileType: type);
   } catch (_) {
     return;
   }
-  if (update == null || !_offered.add(update.version) || !context.mounted) return;
-  if (await ref.read(syncStoreProvider).setting('version_aplazada') == update.version) return;
-  if (!context.mounted) return;
+  ref.invalidate(updateProvider);
+  if (update == null || !context.mounted) return;
+  _offeredAt = DateTime.now();
   final go = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(

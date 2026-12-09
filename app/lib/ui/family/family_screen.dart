@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
+import '../design.dart';
 import '../settings_screen.dart';
 import '../sync/invite_sheet.dart';
 import '../tree/tree_screen.dart';
@@ -101,12 +102,13 @@ class FamilyScreen extends ConsumerWidget {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: AboveNav(
+        child: FloatingActionButton.extended(
         heroTag: 'nueva-persona',
         icon: const Icon(Icons.person_add_alt_1_outlined),
         label: const Text('Añadir persona'),
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PersonFormScreen())),
-      ),
+      )),
       body: ref.watch(personsProvider).ui((persons) {
         final admins = persons.where((p) => p.isAdmin).length;
         final me = session.person;

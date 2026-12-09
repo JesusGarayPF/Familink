@@ -14,6 +14,11 @@ class _FakeRelay {
   late HttpServer server;
   WebSocket? node;
   String? token;
+
+  /// Deja de contestar a los «ping» (como una conexión colgada tras
+  /// suspender el PC) y cuántas veces se ha conectado el PC.
+  bool silent = false;
+  int connections = 0;
   int _next = 0;
   final _pending = <int, (Completer<(int, List<int>)>, BytesBuilder, List<int>)>{};
 
@@ -27,9 +32,10 @@ class _FakeRelay {
         token = req.headers.value('x-familia-token');
         final ws = await WebSocketTransformer.upgrade(req);
         node = ws;
+        connections++;
         ws.listen((m) {
           if (m is String) {
-            if (m == 'ping') ws.add('pong');
+            if (m == 'ping' && !silent) ws.add('pong');
             return;
           }
           final f = decodeRelayFrame(m as Uint8List);
@@ -87,6 +93,44 @@ void main() {
     expect(r.bodyBytes.length, 11 + 300000);
     expect(r.bodyBytes.sublist(11, 14), [9, 8, 7]);
 
+    await link.stop();
+    await relay.server.close(force: true);
+  });
+
+  test('si la conexión con el relevo se queda colgada, el PC abre otra solo', () async {
+    final relay = _FakeRelay();
+    await relay.start();
+    final link = RelayLink(
+      baseUrl: relay.base,
+      nodeId: 'd' * 32,
+      token: 't' * 43,
+      handler: (req) async => Response.ok('hola'),
+      pingEvery: const Duration(milliseconds: 100),
+      deadAfter: const Duration(milliseconds: 350),
+      firstRetry: const Duration(milliseconds: 50),
+    );
+    Future<void> until(bool Function() ok) async {
+      for (var i = 0; i < 100 && !ok(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    }
+
+    link.start();
+    await until(() => link.state.value == RelayState.connected);
+    expect(relay.connections, 1);
+
+    // El relevo deja de contestar: el PC se da cuenta y vuelve a conectar.
+    relay.silent = true;
+    await until(() => relay.connections >= 2);
+    expect(relay.connections, greaterThanOrEqualTo(2));
+    relay.silent = false;
+    await until(() => link.state.value == RelayState.connected);
+    expect(link.state.value, RelayState.connected);
+
+    // Y las peticiones vuelven a llegar al PC por la conexión nueva.
+    final r = await http.get(Uri.parse('${relay.base}/n/${'d' * 32}/v1/x'));
+    expect(r.statusCode, 200);
+    expect(r.body, 'hola');
     await link.stop();
     await relay.server.close(force: true);
   });

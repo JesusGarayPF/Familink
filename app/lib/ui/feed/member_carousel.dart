@@ -1,180 +1,167 @@
-import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../icons.dart';
 
-import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
-import '../family/person_screen.dart';
+import '../create_sheet.dart';
+import '../design.dart';
 import 'story_viewer.dart';
 
-/// Cabecera de Inicio: una tarjeta por miembro. Dentro, sus fotos van
-/// cambiando solas en pequeño; al pulsar se abren sus publicaciones.
+/// Historias de Inicio (componente «Historia» de Figma): primero la tuya,
+/// luego quien tiene algo nuevo (anillo ámbar y nombre en Medium) y después
+/// el resto. Cada una abre lo que ha compartido esa persona.
 class MemberCarousel extends ConsumerWidget {
   const MemberCarousel({super.key});
+
+  /// Lo publicado en estos días cuenta como «nuevo».
+  static const fresh = Duration(days: 2);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final reels = ref.watch(reelsProvider).value;
-    if (reels == null || reels.isEmpty) return const SizedBox(height: 8);
+    if (reels == null) return const SizedBox(height: 104);
     final me = ref.watch(sessionProvider).requireValue!.person.id;
-    final withContent = reels.where((r) => r.posts.isNotEmpty).toList();
+    final now = DateTime.now();
+    bool isNew(MemberReel r) => r.latest != null && now.difference(r.latest!) < fresh;
+    final mine = reels.where((r) => r.member.person.id == me).firstOrNull;
+    final others = reels.where((r) => r.member.person.id != me && r.posts.isNotEmpty).toList()
+      ..sort((a, b) {
+        final byNew = (isNew(b) ? 1 : 0) - (isNew(a) ? 1 : 0);
+        return byNew != 0 ? byNew : b.latest!.compareTo(a.latest!);
+      });
+    final withContent = [if (mine != null && mine.posts.isNotEmpty) mine, ...others];
+
+    void open(MemberReel reel) => Navigator.push(
+          context,
+          PageRouteBuilder(
+            opaque: false,
+            transitionDuration: const Duration(milliseconds: 300),
+            pageBuilder: (_, _, _) => StoryViewer(reels: withContent, initialPersonId: reel.member.person.id),
+            transitionsBuilder: (_, a, _, child) => FadeTransition(
+              opacity: a,
+              child: ScaleTransition(scale: Tween(begin: 0.92, end: 1.0).animate(a), child: child),
+            ),
+          ),
+        );
 
     return SizedBox(
-      height: 184 + MediaQuery.textScalerOf(context).scale(27),
-      child: ListView.separated(
+      height: 78 + 6 + MediaQuery.textScalerOf(context).scale(16) + 4,
+      child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-        itemCount: reels.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
-        itemBuilder: (context, i) {
-          final reel = reels[i];
-          return _MemberTile(
-            reel: reel,
-            isMe: reel.member.person.id == me,
-            delay: Duration(milliseconds: 600 * i),
-            onTap: () {
-              if (reel.posts.isEmpty) {
-                Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => PersonScreen(personId: reel.member.person.id)));
-              } else {
-                Navigator.push(
-                  context,
-                  PageRouteBuilder(
-                    opaque: false,
-                    transitionDuration: const Duration(milliseconds: 300),
-                    pageBuilder: (_, __, ___) => StoryViewer(reels: withContent, initialPersonId: reel.member.person.id),
-                    transitionsBuilder: (_, a, __, child) => FadeTransition(
-                      opacity: a,
-                      child: ScaleTransition(scale: Tween(begin: 0.92, end: 1.0).animate(a), child: child),
-                    ),
-                  ),
-                );
-              }
-            },
-          );
-        },
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        children: [
+          _Story(
+            label: 'Tu historia',
+            reel: mine != null && mine.posts.isNotEmpty ? mine : null,
+            onTap: mine != null && mine.posts.isNotEmpty ? () => open(mine) : () => showCreateSheet(context, ref),
+            onAdd: () => showCreateSheet(context, ref),
+          ),
+          for (final r in others)
+            _Story(label: displayName(r.member.person), reel: r, isNew: isNew(r), onTap: () => open(r)),
+        ],
       ),
     );
   }
 }
 
-class _MemberTile extends StatefulWidget {
-  const _MemberTile({required this.reel, required this.isMe, required this.delay, required this.onTap});
-  final MemberReel reel;
-  final bool isMe;
-  final Duration delay;
+class _Story extends StatelessWidget {
+  const _Story({required this.label, required this.reel, required this.onTap, this.onAdd, this.isNew = false});
+  final String label;
+  final MemberReel? reel;
   final VoidCallback onTap;
 
-  @override
-  State<_MemberTile> createState() => _MemberTileState();
-}
-
-class _MemberTileState extends State<_MemberTile> {
-  Timer? _start;
-  Timer? _timer;
-  int _index = 0;
-
-  List<MediaFile> get _thumbs => widget.reel.thumbs;
-
-  @override
-  void initState() {
-    super.initState();
-    _schedule();
-  }
-
-  @override
-  void didUpdateWidget(covariant _MemberTile old) {
-    super.didUpdateWidget(old);
-    if (_index >= _thumbs.length) _index = 0;
-    if (old.reel.thumbs.length != _thumbs.length) _schedule();
-  }
-
-  void _schedule() {
-    _start?.cancel();
-    _timer?.cancel();
-    if (_thumbs.length < 2) return;
-    // Cada tarjeta arranca desfasada para que no cambien todas a la vez.
-    _start = Timer(widget.delay, () {
-      _timer = Timer.periodic(const Duration(milliseconds: 3800), (_) {
-        if (mounted) setState(() => _index = (_index + 1) % _thumbs.length);
-      });
-    });
-  }
-
-  @override
-  void dispose() {
-    _start?.cancel();
-    _timer?.cancel();
-    super.dispose();
-  }
+  /// Solo en la tuya: el «+» para subir algo nuevo.
+  final VoidCallback? onAdd;
+  final bool isNew;
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.reel.member.person;
-    final count = widget.reel.posts.length;
-    return GestureDetector(
-      onTap: widget.onTap,
-      child: Container(
-        width: 140,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          gradient: personGradient(p),
-          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, 4))],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (_thumbs.isNotEmpty)
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 900),
-                child: SizedBox.expand(
-                  key: ValueKey(_thumbs[_index].id),
-                  child: MediaThumb(_thumbs[_index]),
+    final p = Palette.of(context);
+    final reel = this.reel;
+    final person = reel?.member.person;
+    final thumbs = reel?.thumbs ?? const [];
+    Widget face;
+    if (reel == null) {
+      face = Container(
+        color: Colors.white,
+        alignment: Alignment.center,
+        child: const Icon(PhosphorIconsRegular.plus, size: 24, color: Color(0xFF1C1C1A)),
+      );
+    } else if (person!.photoPath != null) {
+      face = Image.file(File(person.photoPath!), fit: BoxFit.cover);
+    } else if (thumbs.isNotEmpty) {
+      face = MediaThumb(thumbs.first);
+    } else {
+      face = DecoratedBox(
+        decoration: BoxDecoration(gradient: personGradient(person)),
+        child: Center(child: PersonAvatar(person, radius: 20)),
+      );
+    }
+    const amber = RoundHeaderButton.amber;
+    return Padding(
+      padding: const EdgeInsets.only(right: 2),
+      child: Semantics(
+        button: true,
+        label: isNew ? '$label, con algo nuevo' : label,
+        excludeSemantics: true,
+        child: GestureDetector(
+          onTap: onTap,
+          child: SizedBox(
+            width: 68,
+            child: Column(
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: 60,
+                      height: 78,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(30),
+                        border: reel == null
+                            ? null
+                            : Border.all(color: isNew ? amber : const Color(0xFFCFCFCA), width: isNew ? 2.5 : 2),
+                      ),
+                      child: ClipRRect(borderRadius: BorderRadius.circular(28), child: SizedBox.expand(child: face)),
+                    ),
+                    if (reel != null && onAdd != null)
+                      Positioned(
+                        right: 10,
+                        bottom: -4,
+                        child: GestureDetector(
+                          onTap: onAdd,
+                          child: Container(
+                            width: 20,
+                            height: 20,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF1C1C1A),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 1.5),
+                            ),
+                            child: const Icon(PhosphorIconsRegular.plus, size: 12, color: Colors.white),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-              )
-            else
-              Center(
-                child: Icon(p.deceased ? Icons.local_florist_outlined : Icons.photo_camera_outlined,
-                    color: Colors.white54, size: 40),
-              ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.black26, Colors.transparent, Colors.black87],
-                  stops: [0, 0.4, 1],
+                const SizedBox(height: 6),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: p.onBackdrop,
+                    fontWeight: isNew ? FontWeight.w500 : FontWeight.w400,
+                  ),
                 ),
-              ),
+              ],
             ),
-            Positioned(top: 10, left: 10, child: PersonAvatar(p, radius: 18, ring: count > 0)),
-            Positioned(
-              left: 12,
-              right: 10,
-              bottom: 12,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.isMe ? 'Tú' : displayName(p),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700),
-                  ),
-                  Text(
-                    count == 0 ? 'Aún nada' : (count == 1 ? '1 publicación' : '$count publicaciones'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Color(0xF2FFFFFF), fontSize: 15),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

@@ -79,6 +79,10 @@ class NodeServer {
     link.start();
   }
 
+  /// Al volver a la app (o despertar el PC): si el relevo se había caído,
+  /// se reconecta ya.
+  void nudgeRelay() => _relay?.nudge();
+
   /// Vuelve a leer la dirección del relevo (tras cambiarla a mano).
   Future<void> relayChanged() async {
     await _ensureRelay();

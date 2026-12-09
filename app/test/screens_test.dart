@@ -45,7 +45,22 @@ Future<void> _loadFonts() async {
 
   await load('Roboto', ['roboto-regular.ttf', 'roboto-medium.ttf', 'roboto-bold.ttf']);
   await load('MaterialIcons', ['materialicons-regular.otf']);
+  // Letras e iconos del diseño, como en la app.
+  Future<void> asset(String family, List<String> paths) async {
+    final loader = FontLoader(family);
+    for (final f in paths) {
+      loader.addFont(Future.value(ByteData.sublistView(File(f).readAsBytesSync())));
+    }
+    await loader.load();
+  }
+
+  await asset('InstrumentSans', [for (final w in [400, 500, 600, 700]) 'assets/fonts/InstrumentSans-$w.ttf']);
+  await asset('GeistMono', [for (final w in [300, 400, 500]) 'assets/fonts/GeistMono-$w.ttf']);
+  for (final style in ['Regular', 'Fill', 'Bold']) {
+    await asset('Phosphor$style', ['assets/fonts/Phosphor-$style.ttf']);
+  }
 }
+
 
 /// Pantallas principales con la letra al máximo que admite la app: nada
 /// debe desbordarse. Con `FAMILINK_CAPTURAS=<carpeta>` guarda una captura de
@@ -66,8 +81,8 @@ void main() {
     });
   }
 
-  for (final scale in [1.1, 1.6]) {
-    testWidgets('barra, crear y pantallas con letra ×$scale', (tester) async {
+  for (final (scale, look) in [(1.1, 'claro'), (1.6, 'claro'), (1.1, 'oscuro'), (1.1, 'colorido')]) {
+    testWidgets('barra, crear y pantallas con letra ×$scale, tema $look', (tester) async {
       // Con la letra de pruebas (cuadrados anchos) todo «desborda»: se mide con Roboto.
       await tester.runAsync(_loadFonts);
       tester.view.physicalSize = const Size(390, 844);
@@ -103,7 +118,9 @@ void main() {
           key: const ValueKey('captura'),
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: buildTheme(Brightness.light),
+            theme: look == 'oscuro'
+                ? buildTheme(Brightness.dark)
+                : buildTheme(Brightness.light, colorful: look == 'colorido'),
             locale: const Locale('es'),
             supportedLocales: const [Locale('es')],
             localizationsDelegates: const [
@@ -135,15 +152,15 @@ void main() {
 
       await settle();
       expect(find.byType(HomeShell), findsOneWidget);
-      final tag = scale == 1.1 ? 'normal' : 'grande';
+      final tag = '${scale == 1.1 ? 'normal' : 'grande'}${look == 'claro' ? '' : '_$look'}';
       await capture(tester, 'inicio_$tag');
 
-      // Destacados: el plan sin contestar, con sus botones; y la fila de
-      // acciones de la publicación.
+      // El próximo plan, con Voy / Quizá / No voy; y la fila de acciones
+      // de la publicación.
       final feed = find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)).first;
-      await tester.scrollUntilVisible(find.text('¿Vas a ir?'), 200, scrollable: feed);
+      await tester.scrollUntilVisible(find.text('No voy'), 200, scrollable: feed);
       await settle();
-      expect(find.text('Destacados'), findsOneWidget);
+      expect(find.text('Cena de Nochebuena'), findsWidgets);
       expect(find.text('Voy'), findsOneWidget);
       expect(find.text('No voy'), findsOneWidget);
       await capture(tester, 'destacados_$tag');
@@ -180,7 +197,7 @@ void main() {
       await settle();
 
       // El «+» abre el menú de crear, sin cambiar de pantalla.
-      await tester.tap(find.text('Crear'));
+      await tester.tap(find.text('Subir'));
       await settle();
       expect(find.text('¿Qué quieres crear?'), findsOneWidget);
       for (final option in ['Publicación', 'Plan', 'Pregunta', 'Voz']) {
