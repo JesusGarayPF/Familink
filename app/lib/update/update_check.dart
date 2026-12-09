@@ -47,7 +47,8 @@ Future<AppUpdate?> checkForUpdate(SyncStore store,
   final now = DateTime.now();
   final last = DateTime.tryParse(await store.setting('version_mirada') ?? '');
   final cached = await store.setting('version_nueva');
-  if (!force && last != null && now.difference(last).inHours < 20) return _fromCache(cached);
+  // Se mira al abrir la app, pero como mucho una vez por hora.
+  if (!force && last != null && now.difference(last).inMinutes < 60) return _fromCache(cached);
   try {
     final c = client ?? http.Client();
     final res = await c

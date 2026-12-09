@@ -150,6 +150,46 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
+/// Versiones ya propuestas mientras la app sigue abierta: no se insiste.
+final _offered = <String>{};
+
+/// Al abrir la app (o volver a ella): si hay una versión nueva, la propone
+/// con un aviso. «Más tarde» no vuelve a preguntar hasta la próxima vez que
+/// se abra la app; el aviso de Inicio sigue ahí.
+Future<void> offerUpdate(BuildContext context, WidgetRef ref) async {
+  final type = updateFileType;
+  if (type == null) return;
+  ref.invalidate(updateProvider);
+  final AppUpdate? update;
+  try {
+    update = await ref.read(updateProvider.future);
+  } catch (_) {
+    return;
+  }
+  if (update == null || !_offered.add(update.version) || !context.mounted) return;
+  if (await ref.read(syncStoreProvider).setting('version_aplazada') == update.version) return;
+  if (!context.mounted) return;
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      icon: const Icon(Icons.system_update, size: 40),
+      title: Text('Hay una versión nueva: la ${update!.version}'),
+      content: Text(type == '.exe'
+          ? 'Descarga el instalador y ábrelo: Familink se actualiza sola y no se pierde nada.'
+          : 'Descárgala y ábrela para instalarla encima: no se pierde nada.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Más tarde')),
+        FilledButton.icon(
+          icon: const Icon(Icons.download),
+          onPressed: () => Navigator.pop(context, true),
+          label: const Text('Descargar ahora'),
+        ),
+      ],
+    ),
+  );
+  if (go == true && context.mounted) await downloadUpdate(context, update);
+}
+
 /// Abre la descarga del APK nuevo en el navegador.
 Future<void> downloadUpdate(BuildContext context, AppUpdate update) async {
   final ok = await launchUrl(Uri.parse(update.url), mode: LaunchMode.externalApplication);

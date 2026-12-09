@@ -403,7 +403,8 @@ class SyncStore {
       if (originals) out.add((kind: 'originales', name: p.basename(m.read<String>('original_path'))));
     }
     // Las historias habladas pesan poco: se descargan en todos los dispositivos.
-    final audios = await db.customSelect('SELECT audio_path FROM voice_stories WHERE deleted_at IS NULL').get();
+    final audios = await db.customSelect('SELECT audio_path FROM voice_stories WHERE deleted_at IS NULL '
+        'UNION SELECT audio_path FROM chat_messages WHERE audio_path IS NOT NULL AND deleted_at IS NULL').get();
     for (final a in audios) {
       out.add((kind: 'originales', name: p.basename(a.read<String>('audio_path'))));
     }

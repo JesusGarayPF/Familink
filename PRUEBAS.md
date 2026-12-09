@@ -8,6 +8,22 @@ Para empezar: abre el **Lanzador Familink**, marca «Recompilar» y pulsa
 «Las dos a la vez». Para tu móvil real hace falta un APK nuevo (te lo genero
 cuando quieras): los recordatorios y el chat instantáneo cambian también allí.
 
+## Versión 0.2.3: chat con reacciones y notas de voz, y aviso de versión nueva al abrir (9 de diciembre, tarde)
+
+Cambia la base de datos (versión 13). Instálala en el PC y en los móviles; sube «Familink 0.2.3» a GitHub con los dos archivos. 🤖 La prueba de sincronización real cubre lo marcado.
+
+**Chat**
+- [ ] **Reaccionar a un mensaje:** mantenlo pulsado; arriba salen las reacciones de la familia, grandes. Al tocar una, aparece debajo de la burbuja («❤️ 2» si son varias). Tocar la de debajo pone o quita la tuya; otra distinta la cambia. Dejando el dedo encima de una, se ve quién ha reaccionado. 🤖
+- [ ] **Nota de voz:** con la caja de texto vacía, el botón de enviar es un **micrófono**. Tócalo: graba enseguida (círculo rojo y tiempo); «Enviar» la manda y «Cancelar» la tira. No hay que mantener pulsado. Como mucho 5 minutos. 🤖
+- [ ] En la burbuja sale el reproductor (▶, barra y tiempo). En el otro móvil se oye (el audio baja solo); en la lista de chats y en los avisos sale «🎤 Nota de voz». 🤖
+- [ ] Se puede responder a una nota de voz y reaccionar a ella.
+- [ ] Un chat largo se abre rápido: se cargan los últimos 300 mensajes (las respuestas a mensajes más antiguos se siguen viendo). 🤖
+- [ ] En el PC: grabar con el micrófono del ordenador también funciona.
+
+**Versión nueva**
+- [ ] Al abrir la app (o volver a ella), si hay una versión nueva publicada sale un aviso: «Hay una versión nueva: la X», con **Descargar ahora** y **Más tarde**. «Más tarde» no vuelve a preguntar hasta la próxima vez que se abra; el aviso de Inicio sigue ahí. Se mira como mucho una vez por hora.
+- [ ] En el PC, «Descargar ahora» baja el instalador; al abrirlo, Familink se actualiza sola.
+
 ## Versión 0.2.2: sincronización más rápida y fotos en segundo plano (9 de diciembre, siesta)
 
 No cambia la base de datos. Hay que instalarla **en el PC y en los móviles** (el PC con el instalador nuevo). Sube a GitHub una publicación «Familink 0.2.2» con `familink.apk` y `familink-instalador.exe`. 🤖 Una prueba nueva une de verdad un móvil a un PC (con su servidor) y comprueba todo lo marcado.

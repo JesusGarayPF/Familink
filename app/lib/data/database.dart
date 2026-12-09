@@ -498,11 +498,26 @@ class ChatMessages extends Table {
   TextColumn get body => text()();
   TextColumn get mediaId => text().nullable()(); // foto adjunta
   TextColumn get replyToId => text().nullable()();
+  // Nota de voz (en el archivo, como las historias habladas).
+  TextColumn get audioPath => text().nullable()();
+  IntColumn get audioSeconds => integer().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
+}
+
+/// Reacción a un mensaje del chat (una por persona; tocar otra la cambia).
+@DataClassName('ChatReaction')
+class ChatReactions extends Table {
+  TextColumn get messageId => text()();
+  TextColumn get membershipId => text()();
+  TextColumn get kind => text()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {messageId, membershipId};
 }
 
 /// Parentesco. kind = 'parent' (A es padre o madre de B), 'partner' o
@@ -595,6 +610,7 @@ class Settings extends Table {
   Chats,
   ChatMembers,
   ChatMessages,
+  ChatReactions,
   PersonSettings,
   Settings,
 ])
@@ -603,7 +619,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? driftDatabase(name: 'familia'));
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -655,8 +671,18 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(events, events.invitees);
             await m.addColumn(events, events.cancelledAt);
           }
+          if (from < 13) {
+            await m.addColumn(chatMessages, chatMessages.audioPath);
+            await m.addColumn(chatMessages, chatMessages.audioSeconds);
+            await m.createTable(chatReactions);
+          }
         },
-        beforeOpen: (_) => ensureSyncSchema(this),
+        beforeOpen: (_) async {
+          // Para abrir un chat largo sin leer todos sus mensajes.
+          await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_chat_messages_chat ON chat_messages (chat_id, created_at)');
+          await ensureSyncSchema(this);
+        },
       );
 }
 

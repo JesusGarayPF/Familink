@@ -3,13 +3,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../data/database.dart' show Person;
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
 import '../memories/photo_viewer.dart';
 import '../photo_crop.dart';
+import '../stories/stories.dart' show AudioPlayerBar;
 import 'chats_screen.dart' show ChatAvatar;
 import 'group_form_screen.dart';
+import 'voice_note.dart';
 
 /// Una conversación: burbujas, fotos y respuestas, con letra grande y
 /// botones claros (pensado también para los mayores).
@@ -54,12 +57,31 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
+  Future<void> _recordVoice() async {
+    final note = await recordVoiceNote(context);
+    if (note == null || !mounted) return;
+    setState(() => _sending = true);
+    try {
+      final s = ref.read(sessionProvider).requireValue!;
+      await ref.read(repoProvider).sendVoiceMessage(s, widget.chatId,
+          recordedPath: note.$1, seconds: note.$2, replyToId: _replyTo?.message.id);
+      setState(() => _replyTo = null);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _react(ChatLine line, String kind) =>
+      ref.read(repoProvider).reactToMessage(ref.read(sessionProvider).requireValue!, line.message.id, kind);
+
   Future<void> _pickPhoto() async {
     final x = await ImagePicker().pickImage(source: ImageSource.gallery, requestFullMetadata: true);
     if (x != null) await _send(photo: x);
   }
 
   Future<void> _options(ChatLine line, bool mine) async {
+    final kinds = (ref.read(reactionKindsProvider).value ?? const []).map((k) => k.emoji).take(6).toList();
+    final myKind = line.reactions.where((r) => r.mine).firstOrNull?.kind;
     final action = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -67,8 +89,32 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // Reaccionar: las reacciones de la familia, grandes.
+            if (kinds.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 6,
+                  children: [
+                    for (final k in kinds)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(28),
+                        onTap: () => Navigator.pop(sheet, 'react:$k'),
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: k == myKind ? Theme.of(sheet).colorScheme.primaryContainer : null,
+                          ),
+                          child: Text(k, style: const TextStyle(fontSize: 32)),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ListTile(leading: const Icon(Icons.reply), title: const Text('Responder'), onTap: () => Navigator.pop(sheet, 'reply')),
-            if (line.message.body.isNotEmpty)
+            if (line.message.body.isNotEmpty && !line.isVoice)
               ListTile(leading: const Icon(Icons.copy), title: const Text('Copiar el texto'), onTap: () => Navigator.pop(sheet, 'copy')),
             if (mine)
               ListTile(
@@ -79,7 +125,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ),
       ),
     );
-    if (!mounted) return;
+    if (!mounted || action == null) return;
+    if (action.startsWith('react:')) {
+      await _react(line, action.substring(6));
+      return;
+    }
     switch (action) {
       case 'reply':
         setState(() => _replyTo = line);
@@ -265,6 +315,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               mine: mine,
                               showAuthor: !mine && !sameAuthor,
                               onLongPress: line.message.deletedAt == null ? () => _options(line, mine) : null,
+                              onReact: line.message.deletedAt == null ? (k) => _react(line, k) : null,
                             ),
                           ],
                         );
@@ -312,12 +363,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    IconButton.filled(
-                      tooltip: 'Enviar',
-                      iconSize: 26,
-                      icon: const Icon(Icons.send),
-                      onPressed: _sending || _text.text.trim().isEmpty ? null : () => _send(),
-                    ),
+                    // Sin texto, el botón graba una nota de voz.
+                    if (_text.text.trim().isEmpty)
+                      IconButton.filled(
+                        tooltip: 'Grabar una nota de voz',
+                        iconSize: 26,
+                        icon: const Icon(Icons.mic),
+                        onPressed: _sending ? null : _recordVoice,
+                      )
+                    else
+                      IconButton.filled(
+                        tooltip: 'Enviar',
+                        iconSize: 26,
+                        icon: const Icon(Icons.send),
+                        onPressed: _sending ? null : () => _send(),
+                      ),
                   ],
                 ),
               ),
@@ -349,11 +409,12 @@ class _DayChip extends StatelessWidget {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.line, required this.mine, required this.showAuthor, this.onLongPress});
+  const _Bubble({required this.line, required this.mine, required this.showAuthor, this.onLongPress, this.onReact});
   final ChatLine line;
   final bool mine;
   final bool showAuthor;
   final VoidCallback? onLongPress;
+  final void Function(String kind)? onReact;
 
   @override
   Widget build(BuildContext context) {
@@ -419,7 +480,13 @@ class _Bubble extends StatelessWidget {
                     ),
                   ),
                 ),
-              if (m.body.isNotEmpty) Text(m.body, style: TextStyle(color: fg, fontSize: 17)),
+              if (line.isVoice)
+                SizedBox(
+                  width: maxW - 24,
+                  child: AudioPlayerBar(path: m.audioPath!, seconds: m.audioSeconds ?? 0, light: false),
+                )
+              else if (m.body.isNotEmpty)
+                Text(m.body, style: TextStyle(color: fg, fontSize: 17)),
             ],
             Align(
               alignment: Alignment.bottomRight,
@@ -429,6 +496,49 @@ class _Bubble extends StatelessWidget {
         ),
       ),
     );
-    return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft, child: bubble);
+    final reactions = <String, List<({String kind, Person who, bool mine})>>{};
+    for (final r in line.reactions) {
+      (reactions[r.kind] ??= []).add(r);
+    }
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Column(
+        crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        children: [
+          bubble,
+          // Debajo, las reacciones: tocar una pone o quita la tuya.
+          if (reactions.isNotEmpty && !deleted)
+            Padding(
+              padding: const EdgeInsets.only(top: 2, left: 6, right: 6),
+              child: Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                children: [
+                  for (final e in reactions.entries)
+                    Tooltip(
+                      message: e.value.map((r) => displayName(r.who)).join(', '),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: onReact == null ? null : () => onReact!(e.key),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: e.value.any((r) => r.mine) ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: scheme.outlineVariant),
+                          ),
+                          child: Text(
+                            e.value.length > 1 ? '${e.key} ${e.value.length}' : e.key,
+                            style: const TextStyle(fontSize: 16),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }

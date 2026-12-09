@@ -14936,6 +14936,28 @@ class $ChatMessagesTable extends ChatMessages
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _audioPathMeta = const VerificationMeta(
+    'audioPath',
+  );
+  @override
+  late final GeneratedColumn<String> audioPath = GeneratedColumn<String>(
+    'audio_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _audioSecondsMeta = const VerificationMeta(
+    'audioSeconds',
+  );
+  @override
+  late final GeneratedColumn<int> audioSeconds = GeneratedColumn<int>(
+    'audio_seconds',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -14966,6 +14988,8 @@ class $ChatMessagesTable extends ChatMessages
     body,
     mediaId,
     replyToId,
+    audioPath,
+    audioSeconds,
     createdAt,
     deletedAt,
   ];
@@ -15025,6 +15049,21 @@ class $ChatMessagesTable extends ChatMessages
         replyToId.isAcceptableOrUnknown(data['reply_to_id']!, _replyToIdMeta),
       );
     }
+    if (data.containsKey('audio_path')) {
+      context.handle(
+        _audioPathMeta,
+        audioPath.isAcceptableOrUnknown(data['audio_path']!, _audioPathMeta),
+      );
+    }
+    if (data.containsKey('audio_seconds')) {
+      context.handle(
+        _audioSecondsMeta,
+        audioSeconds.isAcceptableOrUnknown(
+          data['audio_seconds']!,
+          _audioSecondsMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -15072,6 +15111,14 @@ class $ChatMessagesTable extends ChatMessages
         DriftSqlType.string,
         data['${effectivePrefix}reply_to_id'],
       ),
+      audioPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}audio_path'],
+      ),
+      audioSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}audio_seconds'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -15096,6 +15143,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
   final String body;
   final String? mediaId;
   final String? replyToId;
+  final String? audioPath;
+  final int? audioSeconds;
   final DateTime createdAt;
   final DateTime? deletedAt;
   const ChatMessage({
@@ -15105,6 +15154,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
     required this.body,
     this.mediaId,
     this.replyToId,
+    this.audioPath,
+    this.audioSeconds,
     required this.createdAt,
     this.deletedAt,
   });
@@ -15120,6 +15171,12 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
     }
     if (!nullToAbsent || replyToId != null) {
       map['reply_to_id'] = Variable<String>(replyToId);
+    }
+    if (!nullToAbsent || audioPath != null) {
+      map['audio_path'] = Variable<String>(audioPath);
+    }
+    if (!nullToAbsent || audioSeconds != null) {
+      map['audio_seconds'] = Variable<int>(audioSeconds);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
     if (!nullToAbsent || deletedAt != null) {
@@ -15140,6 +15197,12 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
       replyToId: replyToId == null && nullToAbsent
           ? const Value.absent()
           : Value(replyToId),
+      audioPath: audioPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(audioPath),
+      audioSeconds: audioSeconds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(audioSeconds),
       createdAt: Value(createdAt),
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
@@ -15161,6 +15224,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
       body: serializer.fromJson<String>(json['body']),
       mediaId: serializer.fromJson<String?>(json['mediaId']),
       replyToId: serializer.fromJson<String?>(json['replyToId']),
+      audioPath: serializer.fromJson<String?>(json['audioPath']),
+      audioSeconds: serializer.fromJson<int?>(json['audioSeconds']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
     );
@@ -15175,6 +15240,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
       'body': serializer.toJson<String>(body),
       'mediaId': serializer.toJson<String?>(mediaId),
       'replyToId': serializer.toJson<String?>(replyToId),
+      'audioPath': serializer.toJson<String?>(audioPath),
+      'audioSeconds': serializer.toJson<int?>(audioSeconds),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
     };
@@ -15187,6 +15254,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
     String? body,
     Value<String?> mediaId = const Value.absent(),
     Value<String?> replyToId = const Value.absent(),
+    Value<String?> audioPath = const Value.absent(),
+    Value<int?> audioSeconds = const Value.absent(),
     DateTime? createdAt,
     Value<DateTime?> deletedAt = const Value.absent(),
   }) => ChatMessage(
@@ -15196,6 +15265,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
     body: body ?? this.body,
     mediaId: mediaId.present ? mediaId.value : this.mediaId,
     replyToId: replyToId.present ? replyToId.value : this.replyToId,
+    audioPath: audioPath.present ? audioPath.value : this.audioPath,
+    audioSeconds: audioSeconds.present ? audioSeconds.value : this.audioSeconds,
     createdAt: createdAt ?? this.createdAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
@@ -15209,6 +15280,10 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
       body: data.body.present ? data.body.value : this.body,
       mediaId: data.mediaId.present ? data.mediaId.value : this.mediaId,
       replyToId: data.replyToId.present ? data.replyToId.value : this.replyToId,
+      audioPath: data.audioPath.present ? data.audioPath.value : this.audioPath,
+      audioSeconds: data.audioSeconds.present
+          ? data.audioSeconds.value
+          : this.audioSeconds,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
@@ -15223,6 +15298,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
           ..write('body: $body, ')
           ..write('mediaId: $mediaId, ')
           ..write('replyToId: $replyToId, ')
+          ..write('audioPath: $audioPath, ')
+          ..write('audioSeconds: $audioSeconds, ')
           ..write('createdAt: $createdAt, ')
           ..write('deletedAt: $deletedAt')
           ..write(')'))
@@ -15237,6 +15314,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
     body,
     mediaId,
     replyToId,
+    audioPath,
+    audioSeconds,
     createdAt,
     deletedAt,
   );
@@ -15250,6 +15329,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
           other.body == this.body &&
           other.mediaId == this.mediaId &&
           other.replyToId == this.replyToId &&
+          other.audioPath == this.audioPath &&
+          other.audioSeconds == this.audioSeconds &&
           other.createdAt == this.createdAt &&
           other.deletedAt == this.deletedAt);
 }
@@ -15261,6 +15342,8 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
   final Value<String> body;
   final Value<String?> mediaId;
   final Value<String?> replyToId;
+  final Value<String?> audioPath;
+  final Value<int?> audioSeconds;
   final Value<DateTime> createdAt;
   final Value<DateTime?> deletedAt;
   final Value<int> rowid;
@@ -15271,6 +15354,8 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
     this.body = const Value.absent(),
     this.mediaId = const Value.absent(),
     this.replyToId = const Value.absent(),
+    this.audioPath = const Value.absent(),
+    this.audioSeconds = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -15282,6 +15367,8 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
     required String body,
     this.mediaId = const Value.absent(),
     this.replyToId = const Value.absent(),
+    this.audioPath = const Value.absent(),
+    this.audioSeconds = const Value.absent(),
     required DateTime createdAt,
     this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -15297,6 +15384,8 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
     Expression<String>? body,
     Expression<String>? mediaId,
     Expression<String>? replyToId,
+    Expression<String>? audioPath,
+    Expression<int>? audioSeconds,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? deletedAt,
     Expression<int>? rowid,
@@ -15309,6 +15398,8 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
       if (body != null) 'body': body,
       if (mediaId != null) 'media_id': mediaId,
       if (replyToId != null) 'reply_to_id': replyToId,
+      if (audioPath != null) 'audio_path': audioPath,
+      if (audioSeconds != null) 'audio_seconds': audioSeconds,
       if (createdAt != null) 'created_at': createdAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
       if (rowid != null) 'rowid': rowid,
@@ -15322,6 +15413,8 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
     Value<String>? body,
     Value<String?>? mediaId,
     Value<String?>? replyToId,
+    Value<String?>? audioPath,
+    Value<int?>? audioSeconds,
     Value<DateTime>? createdAt,
     Value<DateTime?>? deletedAt,
     Value<int>? rowid,
@@ -15333,6 +15426,8 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
       body: body ?? this.body,
       mediaId: mediaId ?? this.mediaId,
       replyToId: replyToId ?? this.replyToId,
+      audioPath: audioPath ?? this.audioPath,
+      audioSeconds: audioSeconds ?? this.audioSeconds,
       createdAt: createdAt ?? this.createdAt,
       deletedAt: deletedAt ?? this.deletedAt,
       rowid: rowid ?? this.rowid,
@@ -15360,6 +15455,12 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
     if (replyToId.present) {
       map['reply_to_id'] = Variable<String>(replyToId.value);
     }
+    if (audioPath.present) {
+      map['audio_path'] = Variable<String>(audioPath.value);
+    }
+    if (audioSeconds.present) {
+      map['audio_seconds'] = Variable<int>(audioSeconds.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -15381,8 +15482,333 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
           ..write('body: $body, ')
           ..write('mediaId: $mediaId, ')
           ..write('replyToId: $replyToId, ')
+          ..write('audioPath: $audioPath, ')
+          ..write('audioSeconds: $audioSeconds, ')
           ..write('createdAt: $createdAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ChatReactionsTable extends ChatReactions
+    with TableInfo<$ChatReactionsTable, ChatReaction> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ChatReactionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _messageIdMeta = const VerificationMeta(
+    'messageId',
+  );
+  @override
+  late final GeneratedColumn<String> messageId = GeneratedColumn<String>(
+    'message_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _membershipIdMeta = const VerificationMeta(
+    'membershipId',
+  );
+  @override
+  late final GeneratedColumn<String> membershipId = GeneratedColumn<String>(
+    'membership_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    messageId,
+    membershipId,
+    kind,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'chat_reactions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ChatReaction> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('message_id')) {
+      context.handle(
+        _messageIdMeta,
+        messageId.isAcceptableOrUnknown(data['message_id']!, _messageIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_messageIdMeta);
+    }
+    if (data.containsKey('membership_id')) {
+      context.handle(
+        _membershipIdMeta,
+        membershipId.isAcceptableOrUnknown(
+          data['membership_id']!,
+          _membershipIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_membershipIdMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {messageId, membershipId};
+  @override
+  ChatReaction map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ChatReaction(
+      messageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}message_id'],
+      )!,
+      membershipId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}membership_id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ChatReactionsTable createAlias(String alias) {
+    return $ChatReactionsTable(attachedDatabase, alias);
+  }
+}
+
+class ChatReaction extends DataClass implements Insertable<ChatReaction> {
+  final String messageId;
+  final String membershipId;
+  final String kind;
+  final DateTime createdAt;
+  const ChatReaction({
+    required this.messageId,
+    required this.membershipId,
+    required this.kind,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['message_id'] = Variable<String>(messageId);
+    map['membership_id'] = Variable<String>(membershipId);
+    map['kind'] = Variable<String>(kind);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  ChatReactionsCompanion toCompanion(bool nullToAbsent) {
+    return ChatReactionsCompanion(
+      messageId: Value(messageId),
+      membershipId: Value(membershipId),
+      kind: Value(kind),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory ChatReaction.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ChatReaction(
+      messageId: serializer.fromJson<String>(json['messageId']),
+      membershipId: serializer.fromJson<String>(json['membershipId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'messageId': serializer.toJson<String>(messageId),
+      'membershipId': serializer.toJson<String>(membershipId),
+      'kind': serializer.toJson<String>(kind),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  ChatReaction copyWith({
+    String? messageId,
+    String? membershipId,
+    String? kind,
+    DateTime? createdAt,
+  }) => ChatReaction(
+    messageId: messageId ?? this.messageId,
+    membershipId: membershipId ?? this.membershipId,
+    kind: kind ?? this.kind,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  ChatReaction copyWithCompanion(ChatReactionsCompanion data) {
+    return ChatReaction(
+      messageId: data.messageId.present ? data.messageId.value : this.messageId,
+      membershipId: data.membershipId.present
+          ? data.membershipId.value
+          : this.membershipId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChatReaction(')
+          ..write('messageId: $messageId, ')
+          ..write('membershipId: $membershipId, ')
+          ..write('kind: $kind, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(messageId, membershipId, kind, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ChatReaction &&
+          other.messageId == this.messageId &&
+          other.membershipId == this.membershipId &&
+          other.kind == this.kind &&
+          other.createdAt == this.createdAt);
+}
+
+class ChatReactionsCompanion extends UpdateCompanion<ChatReaction> {
+  final Value<String> messageId;
+  final Value<String> membershipId;
+  final Value<String> kind;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const ChatReactionsCompanion({
+    this.messageId = const Value.absent(),
+    this.membershipId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ChatReactionsCompanion.insert({
+    required String messageId,
+    required String membershipId,
+    required String kind,
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : messageId = Value(messageId),
+       membershipId = Value(membershipId),
+       kind = Value(kind),
+       createdAt = Value(createdAt);
+  static Insertable<ChatReaction> custom({
+    Expression<String>? messageId,
+    Expression<String>? membershipId,
+    Expression<String>? kind,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (messageId != null) 'message_id': messageId,
+      if (membershipId != null) 'membership_id': membershipId,
+      if (kind != null) 'kind': kind,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ChatReactionsCompanion copyWith({
+    Value<String>? messageId,
+    Value<String>? membershipId,
+    Value<String>? kind,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return ChatReactionsCompanion(
+      messageId: messageId ?? this.messageId,
+      membershipId: membershipId ?? this.membershipId,
+      kind: kind ?? this.kind,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (messageId.present) {
+      map['message_id'] = Variable<String>(messageId.value);
+    }
+    if (membershipId.present) {
+      map['membership_id'] = Variable<String>(membershipId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChatReactionsCompanion(')
+          ..write('messageId: $messageId, ')
+          ..write('membershipId: $membershipId, ')
+          ..write('kind: $kind, ')
+          ..write('createdAt: $createdAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -15912,6 +16338,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ChatsTable chats = $ChatsTable(this);
   late final $ChatMembersTable chatMembers = $ChatMembersTable(this);
   late final $ChatMessagesTable chatMessages = $ChatMessagesTable(this);
+  late final $ChatReactionsTable chatReactions = $ChatReactionsTable(this);
   late final $PersonSettingsTable personSettings = $PersonSettingsTable(this);
   late final $SettingsTable settings = $SettingsTable(this);
   @override
@@ -15956,6 +16383,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     chats,
     chatMembers,
     chatMessages,
+    chatReactions,
     personSettings,
     settings,
   ];
@@ -24103,6 +24531,8 @@ typedef $$ChatMessagesTableCreateCompanionBuilder =
       required String body,
       Value<String?> mediaId,
       Value<String?> replyToId,
+      Value<String?> audioPath,
+      Value<int?> audioSeconds,
       required DateTime createdAt,
       Value<DateTime?> deletedAt,
       Value<int> rowid,
@@ -24115,6 +24545,8 @@ typedef $$ChatMessagesTableUpdateCompanionBuilder =
       Value<String> body,
       Value<String?> mediaId,
       Value<String?> replyToId,
+      Value<String?> audioPath,
+      Value<int?> audioSeconds,
       Value<DateTime> createdAt,
       Value<DateTime?> deletedAt,
       Value<int> rowid,
@@ -24156,6 +24588,16 @@ class $$ChatMessagesTableFilterComposer
 
   ColumnFilters<String> get replyToId => $composableBuilder(
     column: $table.replyToId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get audioPath => $composableBuilder(
+    column: $table.audioPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get audioSeconds => $composableBuilder(
+    column: $table.audioSeconds,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -24209,6 +24651,16 @@ class $$ChatMessagesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get audioPath => $composableBuilder(
+    column: $table.audioPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get audioSeconds => $composableBuilder(
+    column: $table.audioSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -24248,6 +24700,14 @@ class $$ChatMessagesTableAnnotationComposer
 
   GeneratedColumn<String> get replyToId =>
       $composableBuilder(column: $table.replyToId, builder: (column) => column);
+
+  GeneratedColumn<String> get audioPath =>
+      $composableBuilder(column: $table.audioPath, builder: (column) => column);
+
+  GeneratedColumn<int> get audioSeconds => $composableBuilder(
+    column: $table.audioSeconds,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -24293,6 +24753,8 @@ class $$ChatMessagesTableTableManager
                 Value<String> body = const Value.absent(),
                 Value<String?> mediaId = const Value.absent(),
                 Value<String?> replyToId = const Value.absent(),
+                Value<String?> audioPath = const Value.absent(),
+                Value<int?> audioSeconds = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -24303,6 +24765,8 @@ class $$ChatMessagesTableTableManager
                 body: body,
                 mediaId: mediaId,
                 replyToId: replyToId,
+                audioPath: audioPath,
+                audioSeconds: audioSeconds,
                 createdAt: createdAt,
                 deletedAt: deletedAt,
                 rowid: rowid,
@@ -24315,6 +24779,8 @@ class $$ChatMessagesTableTableManager
                 required String body,
                 Value<String?> mediaId = const Value.absent(),
                 Value<String?> replyToId = const Value.absent(),
+                Value<String?> audioPath = const Value.absent(),
+                Value<int?> audioSeconds = const Value.absent(),
                 required DateTime createdAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -24325,6 +24791,8 @@ class $$ChatMessagesTableTableManager
                 body: body,
                 mediaId: mediaId,
                 replyToId: replyToId,
+                audioPath: audioPath,
+                audioSeconds: audioSeconds,
                 createdAt: createdAt,
                 deletedAt: deletedAt,
                 rowid: rowid,
@@ -24361,6 +24829,198 @@ typedef $$ChatMessagesTableProcessedTableManager =
         BaseReferences<_$AppDatabase, $ChatMessagesTable, ChatMessage>,
       ),
       ChatMessage,
+      PrefetchHooks Function()
+    >;
+typedef $$ChatReactionsTableCreateCompanionBuilder =
+    ChatReactionsCompanion Function({
+      required String messageId,
+      required String membershipId,
+      required String kind,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$ChatReactionsTableUpdateCompanionBuilder =
+    ChatReactionsCompanion Function({
+      Value<String> messageId,
+      Value<String> membershipId,
+      Value<String> kind,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$ChatReactionsTableFilterComposer
+    extends Composer<_$AppDatabase, $ChatReactionsTable> {
+  $$ChatReactionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get messageId => $composableBuilder(
+    column: $table.messageId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get membershipId => $composableBuilder(
+    column: $table.membershipId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ChatReactionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ChatReactionsTable> {
+  $$ChatReactionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get messageId => $composableBuilder(
+    column: $table.messageId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get membershipId => $composableBuilder(
+    column: $table.membershipId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ChatReactionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ChatReactionsTable> {
+  $$ChatReactionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get messageId =>
+      $composableBuilder(column: $table.messageId, builder: (column) => column);
+
+  GeneratedColumn<String> get membershipId => $composableBuilder(
+    column: $table.membershipId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$ChatReactionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ChatReactionsTable,
+          ChatReaction,
+          $$ChatReactionsTableFilterComposer,
+          $$ChatReactionsTableOrderingComposer,
+          $$ChatReactionsTableAnnotationComposer,
+          $$ChatReactionsTableCreateCompanionBuilder,
+          $$ChatReactionsTableUpdateCompanionBuilder,
+          (
+            ChatReaction,
+            BaseReferences<_$AppDatabase, $ChatReactionsTable, ChatReaction>,
+          ),
+          ChatReaction,
+          PrefetchHooks Function()
+        > {
+  $$ChatReactionsTableTableManager(_$AppDatabase db, $ChatReactionsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ChatReactionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ChatReactionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ChatReactionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> messageId = const Value.absent(),
+                Value<String> membershipId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ChatReactionsCompanion(
+                messageId: messageId,
+                membershipId: membershipId,
+                kind: kind,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String messageId,
+                required String membershipId,
+                required String kind,
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ChatReactionsCompanion.insert(
+                messageId: messageId,
+                membershipId: membershipId,
+                kind: kind,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ChatReactionsTable, ChatReaction>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ChatReactionsTable,
+                    ChatReaction
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ChatReactionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ChatReactionsTable,
+      ChatReaction,
+      $$ChatReactionsTableFilterComposer,
+      $$ChatReactionsTableOrderingComposer,
+      $$ChatReactionsTableAnnotationComposer,
+      $$ChatReactionsTableCreateCompanionBuilder,
+      $$ChatReactionsTableUpdateCompanionBuilder,
+      (
+        ChatReaction,
+        BaseReferences<_$AppDatabase, $ChatReactionsTable, ChatReaction>,
+      ),
+      ChatReaction,
       PrefetchHooks Function()
     >;
 typedef $$PersonSettingsTableCreateCompanionBuilder =
@@ -24752,6 +25412,8 @@ class $AppDatabaseManager {
       $$ChatMembersTableTableManager(_db, _db.chatMembers);
   $$ChatMessagesTableTableManager get chatMessages =>
       $$ChatMessagesTableTableManager(_db, _db.chatMessages);
+  $$ChatReactionsTableTableManager get chatReactions =>
+      $$ChatReactionsTableTableManager(_db, _db.chatReactions);
   $$PersonSettingsTableTableManager get personSettings =>
       $$PersonSettingsTableTableManager(_db, _db.personSettings);
   $$SettingsTableTableManager get settings =>

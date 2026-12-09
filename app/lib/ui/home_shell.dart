@@ -9,6 +9,7 @@ import 'create_sheet.dart';
 import 'family/family_screen.dart';
 import 'feed/feed_screen.dart';
 import 'memories/memories_screen.dart';
+import 'settings_screen.dart' show offerUpdate;
 import 'welcome_screen.dart';
 
 /// Las cuatro pantallas. El «+» va en medio de la barra y no es pantalla:
@@ -36,10 +37,22 @@ class HomeShell extends ConsumerStatefulWidget {
 class _HomeShellState extends ConsumerState<HomeShell> {
   int _index = 0;
 
+  // Al volver a la app, también se mira si hay versión nueva.
+  late final _life = AppLifecycleListener(onResume: () {
+    if (mounted) offerUpdate(context, ref);
+  });
+
   @override
   void initState() {
     super.initState();
+    _life;
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    super.dispose();
   }
 
   /// Al entrar: la bienvenida si se acaba de unir a la familia y, después,
@@ -53,6 +66,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           context, MaterialPageRoute(fullscreenDialog: true, builder: (_) => const WelcomeScreen()));
     }
     await _startNotices();
+    if (mounted) await offerUpdate(context, ref);
   }
 
   /// Pide permiso de avisos la primera vez (explicando antes para qué) y

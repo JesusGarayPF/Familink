@@ -138,6 +138,39 @@ void main() {
     final up = await pc.files.local('originales', '$mine.jpg');
     expect(await up.readAsString(), 'foto del móvil');
 
+    // --- Una nota de voz del móvil: el mensaje y su audio llegan al PC.
+    final rec = File(p.join(tmp.path, 'grabacion.m4a'));
+    await rec.writeAsBytes(utf8.encode('esto hace de audio'));
+    await phone.repo.sendVoiceMessage(ps, chat.id, recordedPath: rec.path, seconds: 4);
+    await phone.sync.syncNow();
+    await phone.sync.syncFiles();
+    final voice = (await pc.repo.watchChat(s, chat.id).first)!.lines.last;
+    expect(voice.isVoice, isTrue);
+    expect(voice.message.audioSeconds, 4);
+    expect(await File(voice.message.audioPath!).readAsString(), 'esto hace de audio');
+
+    // --- Reacciones: el PC reacciona y el móvil lo ve; otra igual la quita.
+    await pc.repo.reactToMessage(s, voice.message.id, '❤️');
+    await pc.store.flush();
+    await phone.sync.syncNow();
+    var seen = (await phone.repo.watchChat(ps, chat.id).first)!.lines.last;
+    expect([for (final r in seen.reactions) r.kind], ['❤️']);
+    expect(seen.reactions.single.mine, isTrue, reason: 'es la misma persona en sus dos dispositivos');
+    await phone.repo.reactToMessage(ps, voice.message.id, '😂');
+    seen = (await phone.repo.watchChat(ps, chat.id).first)!.lines.last;
+    expect([for (final r in seen.reactions) r.kind], ['😂'], reason: 'otra reacción cambia la anterior');
+    await phone.repo.reactToMessage(ps, voice.message.id, '😂');
+    seen = (await phone.repo.watchChat(ps, chat.id).first)!.lines.last;
+    expect(seen.reactions, isEmpty, reason: 'la misma otra vez la quita');
+
+    // --- Al abrir un chat largo solo se cargan los últimos mensajes, y la
+    // respuesta a uno antiguo se sigue viendo.
+    final first = (await phone.repo.watchChat(ps, chat.id).first)!.lines.first;
+    await phone.repo.sendMessage(ps, chat.id, 'Respuesta', replyToId: first.message.id);
+    final window = (await phone.repo.watchChat(ps, chat.id, limit: 2).first)!.lines;
+    expect(window, hasLength(2));
+    expect(window.last.replyTo?.message.id, first.message.id);
+
     // --- El PC espera y contesta en cuanto hay algo nuevo.
     final waiting = pc.sync.answerWait({'have': await phone.store.vector()}, max: const Duration(seconds: 5));
     await pc.repo.sendMessage(s, chat.id, 'Al momento');

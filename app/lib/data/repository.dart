@@ -795,6 +795,17 @@ class AppRepository {
   List<TableInfo> get _postTables =>
       [db.posts, db.postMedia, db.mediaFiles, db.tags, db.reactions, db.comments, db.persons];
 
+  /// Persona de cada membresía de la familia (también de quien ya salió),
+  /// en una sola consulta.
+  Future<Map<String, Person>> _membershipPeople(String familyId) async {
+    final rows = await (db.select(db.memberships).join([
+      innerJoin(db.persons, db.persons.id.equalsExp(db.memberships.personId)),
+    ])
+          ..where(db.memberships.familyId.equals(familyId)))
+        .get();
+    return {for (final r in rows) r.readTable(db.memberships).id: r.readTable(db.persons)};
+  }
+
   Future<Person> _personOfMembership(String membershipId) async {
     final m = await (db.select(db.memberships)..where((t) => t.id.equals(membershipId)))
         .getSingle();
@@ -2023,24 +2034,67 @@ class AppRepository {
   Stream<int> watchUnreadChats(Session s) =>
       watchChats(s).map((l) => l.fold<int>(0, (n, c) => n + c.unread));
 
-  Stream<ChatDetail?> watchChat(Session s, String chatId) =>
-      _watch([db.chats, db.chatMembers, db.chatMessages, db.persons, db.mediaFiles], () async {
+  /// Cuántos mensajes se cargan al abrir una conversación (los últimos).
+  static const chatWindow = 300;
+
+  Stream<ChatDetail?> watchChat(Session s, String chatId, {int limit = chatWindow}) =>
+      _watch([db.chats, db.chatMembers, db.chatMessages, db.chatReactions, db.persons, db.mediaFiles], () async {
         final c = await (db.select(db.chats)..where((t) => t.id.equals(chatId))).getSingleOrNull();
         if (c == null || c.deletedAt != null) return null;
-        final rows = await (db.select(db.chatMessages)
-              ..where((t) => t.chatId.equals(chatId))
-              ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
-            .get();
-        final lines = <ChatLine>[];
+        // Solo los últimos mensajes, y todo lo demás en pocas consultas
+        // juntas: antes se leía la conversación entera, con varias consultas
+        // por mensaje, cada vez que llegaba uno nuevo.
+        final rows = (await (db.select(db.chatMessages)
+                  ..where((t) => t.chatId.equals(chatId))
+                  ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
+                  ..limit(limit))
+                .get())
+            .reversed
+            .toList();
         final byId = {for (final m in rows) m.id: m};
+        final missingReplies = {for (final m in rows) if (m.replyToId != null && !byId.containsKey(m.replyToId)) m.replyToId!};
+        if (missingReplies.isNotEmpty) {
+          for (final m in await (db.select(db.chatMessages)..where((t) => t.id.isIn(missingReplies))).get()) {
+            byId[m.id] = m;
+          }
+        }
+        final mediaIds = {for (final m in rows) if (m.mediaId != null) m.mediaId!};
+        final media = mediaIds.isEmpty
+            ? const <String, MediaFile>{}
+            : {for (final f in await (db.select(db.mediaFiles)..where((t) => t.id.isIn(mediaIds))).get()) f.id: f};
+        final who = await _membershipPeople(s.family.id);
+        final reactions = <String, List<ChatReaction>>{};
+        final ids = [for (final m in rows) m.id];
+        for (var i = 0; i < ids.length; i += 500) {
+          final part = ids.sublist(i, (i + 500).clamp(0, ids.length));
+          for (final r in await (db.select(db.chatReactions)
+                ..where((t) => t.messageId.isIn(part))
+                ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+              .get()) {
+            (reactions[r.messageId] ??= []).add(r);
+          }
+        }
+        for (final id in {
+          for (final m in byId.values) m.authorMembershipId,
+          for (final l in reactions.values) ...l.map((r) => r.membershipId),
+        }) {
+          if (!who.containsKey(id)) who[id] = await _personOfMembership(id);
+        }
+        Person author(String membershipId) => who[membershipId]!;
+        final lines = <ChatLine>[];
         for (final m in rows) {
-          final media = m.mediaId == null
-              ? null
-              : await (db.select(db.mediaFiles)..where((t) => t.id.equals(m.mediaId!))).getSingleOrNull();
           final reply = m.replyToId == null ? null : byId[m.replyToId];
-          lines.add(ChatLine(m, await _personOfMembership(m.authorMembershipId),
-              media: media,
-              replyTo: reply == null ? null : ChatLine(reply, await _personOfMembership(reply.authorMembershipId))));
+          lines.add(ChatLine(
+            m,
+            author(m.authorMembershipId),
+            media: m.mediaId == null ? null : media[m.mediaId],
+            replyTo: reply == null ? null : ChatLine(reply, author(reply.authorMembershipId)),
+            reactions: [
+              for (final r in reactions[m.id] ?? const <ChatReaction>[])
+                if (who[r.membershipId] != null)
+                  (kind: r.kind, who: who[r.membershipId]!, mine: r.membershipId == s.membership.id),
+            ],
+          ));
         }
         final members = c.kind == 'family'
             ? <Person>[]
@@ -2114,6 +2168,40 @@ class AppRepository {
           authorMembershipId: s.membership.id,
           body: body,
           mediaId: Value(mediaId),
+          replyToId: Value(replyToId),
+          createdAt: DateTime.now(),
+        ));
+    await markChatRead(chatId);
+  }
+
+  /// Reacciona a un mensaje. La misma reacción otra vez la quita; otra
+  /// distinta la cambia.
+  Future<void> reactToMessage(Session s, String messageId, String kind) async {
+    final current = await (db.select(db.chatReactions)
+          ..where((t) => t.messageId.equals(messageId) & t.membershipId.equals(s.membership.id)))
+        .getSingleOrNull();
+    if (current?.kind == kind) {
+      await (db.delete(db.chatReactions)
+            ..where((t) => t.messageId.equals(messageId) & t.membershipId.equals(s.membership.id)))
+          .go();
+      return;
+    }
+    await db.into(db.chatReactions).insertOnConflictUpdate(ChatReactionsCompanion.insert(
+        messageId: messageId, membershipId: s.membership.id, kind: kind, createdAt: DateTime.now()));
+  }
+
+  /// Nota de voz. El texto es para las versiones antiguas de la app y los
+  /// avisos, que no saben de audios.
+  Future<void> sendVoiceMessage(Session s, String chatId,
+      {required String recordedPath, required int seconds, String? replyToId}) async {
+    final (_, path) = await files.storeAudio(recordedPath);
+    await db.into(db.chatMessages).insert(ChatMessagesCompanion.insert(
+          id: newId(),
+          chatId: chatId,
+          authorMembershipId: s.membership.id,
+          body: voiceNoteText,
+          audioPath: Value(path),
+          audioSeconds: Value(seconds),
           replyToId: Value(replyToId),
           createdAt: DateTime.now(),
         ));
@@ -2412,12 +2500,20 @@ class ActivityItem {
   final String? targetId;
 }
 
+/// Texto de una nota de voz (lo ven las versiones antiguas y los avisos).
+const voiceNoteText = '🎤 Nota de voz';
+
 class ChatLine {
-  const ChatLine(this.message, this.author, {this.media, this.replyTo});
+  const ChatLine(this.message, this.author, {this.media, this.replyTo, this.reactions = const []});
   final ChatMessage message;
   final Person author;
   final MediaFile? media;
   final ChatLine? replyTo;
+
+  /// Reacciones al mensaje: (emoji, quién, si es mía).
+  final List<({String kind, Person who, bool mine})> reactions;
+
+  bool get isVoice => message.audioPath != null;
 }
 
 class ChatSummary {
