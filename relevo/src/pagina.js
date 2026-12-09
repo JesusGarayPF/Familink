@@ -16,7 +16,7 @@ export function paginaUnirse(hayDescarga) {
          El ordenador también guardará una copia de las fotos de la familia.</p>
        </div>
        <p class="nota" id="iphone" style="display:none">En iPhone todavía no está: usa un móvil Android o el ordenador.</p>
-       <p class="nota"><a href="#" id="otro">¿Lo quieres para el otro tipo de dispositivo?</a></p>`
+       <p class="nota"><a href="#" id="otro">¿Lo quieres para tu PC?</a></p>`
     : `<p class="nota">Pide a quien te ha invitado que te pase la app.</p>`;
   return `<!DOCTYPE html>
 <html lang="es">
@@ -97,6 +97,7 @@ export function paginaUnirse(hayDescarga) {
   if (/iPhone|iPad|iPod/i.test(ua)) mostrar('iphone');
   ocultar(esMovil ? 'pc' : 'movil');
   const otro = document.getElementById('otro');
+  if (otro) otro.textContent = esMovil ? '¿Lo quieres para tu PC?' : '¿Lo quieres para tu móvil?';
   if (otro) otro.onclick = (ev) => { ev.preventDefault(); mostrar('pc'); mostrar('movil'); otro.style.display = 'none'; };
   if (!valido) {
     // Enlace compartido desde la app (una foto, un plan): sin invitación.
