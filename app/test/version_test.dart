@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:red_familiar/data/database.dart';
 import 'package:red_familiar/data/file_store.dart';
 import 'package:red_familiar/sync/sync_store.dart';
+import 'package:red_familiar/update/installer.dart';
 import 'package:red_familiar/update/update_check.dart';
 import 'package:red_familiar/version.dart';
 
@@ -26,6 +27,25 @@ void main() {
     expect(isNewer([0, 10, 0], [0, 9, 9]), isTrue);
     expect(isNewer([0, 2, 0], [0, 2, 0]), isFalse);
     expect(isNewer([0, 1, 0], [0, 2, 0]), isFalse);
+  });
+
+  test('la versión nueva se descarga entera, con su progreso; si se corta, falla', () async {
+    final tmp = Directory.systemTemp.createTempSync('familia');
+    final bytes = List<int>.generate(300000, (i) => i % 256);
+    final ok = MockClient.streaming((req, _) async => http.StreamedResponse(
+        Stream.fromIterable([bytes.sublist(0, 100000), bytes.sublist(100000)]), 200,
+        contentLength: bytes.length));
+    final seen = <double?>[];
+    final f = await downloadUpdateFile(const AppUpdate('9.0.0', 'https://x/familink.apk'),
+        client: ok, into: tmp, onProgress: seen.add);
+    expect(await f.readAsBytes(), bytes);
+    expect(seen.last, 1.0);
+
+    final cut = MockClient.streaming((req, _) async => http.StreamedResponse(
+        Stream.fromIterable([bytes.sublist(0, 100000)]), 200,
+        contentLength: bytes.length));
+    expect(downloadUpdateFile(const AppUpdate('9.0.0', 'https://x/familink.apk'), client: cut, into: tmp),
+        throwsA(isA<HttpException>()));
   });
 
   test('cada dispositivo busca su archivo: el APK en el móvil y el instalador en el PC', () async {

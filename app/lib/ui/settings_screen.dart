@@ -1,9 +1,13 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/providers.dart';
 import '../sync/mobile_data.dart';
+import '../update/installer.dart';
 import '../update/update_check.dart';
 import '../version.dart';
 import 'common.dart';
@@ -146,7 +150,7 @@ class SettingsScreen extends ConsumerWidget {
       return;
     }
     await ref.read(syncStoreProvider).setSetting('version_aplazada', '');
-    if (context.mounted) await downloadUpdate(context, update);
+    if (context.mounted) await installUpdate(context, update);
   }
 }
 
@@ -175,23 +179,84 @@ Future<void> offerUpdate(BuildContext context, WidgetRef ref) async {
       icon: const Icon(Icons.system_update, size: 40),
       title: Text('Hay una versión nueva: la ${update!.version}'),
       content: Text(type == '.exe'
-          ? 'Descarga el instalador y ábrelo: Familink se actualiza sola y no se pierde nada.'
-          : 'Descárgala y ábrela para instalarla encima: no se pierde nada.'),
+          ? 'Familink la descarga y se actualiza sola: se cerrará un momento y volverá a abrirse. No se pierde nada.'
+          : 'Familink la descarga y abre la instalación: solo tienes que pulsar «Instalar». No se pierde nada.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Más tarde')),
         FilledButton.icon(
-          icon: const Icon(Icons.download),
+          icon: const Icon(Icons.system_update),
           onPressed: () => Navigator.pop(context, true),
-          label: const Text('Descargar ahora'),
+          label: const Text('Instalar ahora'),
         ),
       ],
     ),
   );
-  if (go == true && context.mounted) await downloadUpdate(context, update);
+  if (go == true && context.mounted) await installUpdate(context, update);
 }
 
-/// Abre la descarga del APK nuevo en el navegador.
-Future<void> downloadUpdate(BuildContext context, AppUpdate update) async {
+/// Descarga la versión nueva dentro de la app (con su progreso) y abre la
+/// instalación. Si algo falla, ofrece descargarla con el navegador.
+Future<void> installUpdate(BuildContext context, AppUpdate update) async {
+  if (!canInstallInApp) return _openInBrowser(context, update);
+  final progress = ValueNotifier<double?>(null);
+  final download = downloadUpdateFile(update, onProgress: (v) => progress.value = v);
+  // Diálogo de progreso hasta que acaba la descarga (o falla).
+  final dialogReady = Completer<BuildContext>();
+  final shown = showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialog) {
+      if (!dialogReady.isCompleted) dialogReady.complete(dialog);
+      return PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: Text('Descargando la versión ${update.version}…'),
+          content: ValueListenableBuilder(
+            valueListenable: progress,
+            builder: (_, v, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                LinearProgressIndicator(value: v),
+                const SizedBox(height: 12),
+                Text(v == null ? 'Un momento…' : '${(v * 100).round()} %', textAlign: TextAlign.center),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+  Future<void> closeDialog() async {
+    final d = await dialogReady.future;
+    if (d.mounted) Navigator.of(d).pop();
+    await shown;
+  }
+
+  try {
+    final f = await download;
+    await closeDialog();
+    if (!context.mounted) return;
+    if (Platform.isAndroid) {
+      // La primera vez, Android pide permitir instalar desde Familink.
+      showMessage(context, 'Si el móvil pregunta si permites instalar desde Familink, di que sí y vuelve.');
+    }
+    final ok = await launchInstaller(f);
+    if (!ok && context.mounted) await _openInBrowser(context, update);
+  } catch (_) {
+    await closeDialog();
+    if (!context.mounted) return;
+    final retry = await confirmAction(context,
+        title: 'No se ha podido descargar',
+        message: 'Puede que se haya cortado la conexión. ¿Quieres descargarla con el navegador?',
+        action: 'Abrir el navegador');
+    if (retry && context.mounted) await _openInBrowser(context, update);
+  } finally {
+    progress.dispose();
+  }
+}
+
+Future<void> _openInBrowser(BuildContext context, AppUpdate update) async {
   final ok = await launchUrl(Uri.parse(update.url), mode: LaunchMode.externalApplication);
   if (!ok && context.mounted) showMessage(context, 'No se ha podido abrir la descarga');
 }
@@ -226,7 +291,7 @@ class UpdateBanner extends ConsumerWidget {
             ]),
             const SizedBox(height: 6),
             Text(
-              'La ${update.version}. Descárgala y ábrela para instalarla encima: no se pierde nada.',
+              'La ${update.version}. Se instala encima en un momento: no se pierde nada.',
               style: t.bodyMedium?.copyWith(color: scheme.onTertiaryContainer),
             ),
             const SizedBox(height: 12),
@@ -236,8 +301,8 @@ class UpdateBanner extends ConsumerWidget {
               children: [
                 FilledButton.icon(
                   icon: const Icon(Icons.download),
-                  label: const Text('Descargar'),
-                  onPressed: () => downloadUpdate(context, update),
+                  label: const Text('Instalar'),
+                  onPressed: () => installUpdate(context, update),
                 ),
                 TextButton(
                   onPressed: () => ref.read(syncStoreProvider).setSetting('version_aplazada', update.version),

@@ -8,7 +8,7 @@ Para empezar: abre el **Lanzador Familink**, marca «Recompilar» y pulsa
 «Las dos a la vez». Para tu móvil real hace falta un APK nuevo (te lo genero
 cuando quieras): los recordatorios y el chat instantáneo cambian también allí.
 
-## Versión 0.2.3: chat con reacciones y notas de voz, y aviso de versión nueva al abrir (9 de diciembre, tarde)
+## Versión 0.2.3: chat con reacciones y notas de voz, y la app se actualiza sola (9 de diciembre, tarde)
 
 Cambia la base de datos (versión 13). Instálala en el PC y en los móviles; sube «Familink 0.2.3» a GitHub con los dos archivos. 🤖 La prueba de sincronización real cubre lo marcado.
 
@@ -20,9 +20,12 @@ Cambia la base de datos (versión 13). Instálala en el PC y en los móviles; su
 - [ ] Un chat largo se abre rápido: se cargan los últimos 300 mensajes (las respuestas a mensajes más antiguos se siguen viendo). 🤖
 - [ ] En el PC: grabar con el micrófono del ordenador también funciona.
 
-**Versión nueva**
-- [ ] Al abrir la app (o volver a ella), si hay una versión nueva publicada sale un aviso: «Hay una versión nueva: la X», con **Descargar ahora** y **Más tarde**. «Más tarde» no vuelve a preguntar hasta la próxima vez que se abra; el aviso de Inicio sigue ahí. Se mira como mucho una vez por hora.
-- [ ] En el PC, «Descargar ahora» baja el instalador; al abrirlo, Familink se actualiza sola.
+**La app se actualiza sola** (para probarlo hace falta publicar después una versión más nueva, p. ej. una 0.2.4 de prueba; las versiones anteriores a esta aún mandan al navegador)
+- [ ] Al abrir la app (o volver a ella), si hay una versión nueva publicada sale: «Hay una versión nueva: la X», con **Instalar ahora** y **Más tarde**. «Más tarde» no vuelve a preguntar hasta la próxima vez que se abra; el aviso de Inicio («Instalar») sigue ahí. Se mira como mucho una vez por hora. 🤖
+- [ ] **En el móvil:** «Instalar ahora» descarga dentro de la app (barra con el %) y abre la pantalla de instalación de Android: solo hay que pulsar «Instalar». La primera vez Android pide permitir instalar desde Familink: activarlo y volver.
+- [ ] **En el PC:** «Instalar ahora» descarga el instalador y lo abre; Familink se cierra, se actualiza y vuelve a abrirse sola, con todo igual.
+- [ ] Si se corta la conexión a mitad, avisa y ofrece descargarla con el navegador. 🤖
+- [ ] Ajustes → «Buscar versión nueva» hace lo mismo.
 
 ## Versión 0.2.2: sincronización más rápida y fotos en segundo plano (9 de diciembre, siesta)
 
