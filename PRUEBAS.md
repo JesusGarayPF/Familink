@@ -8,7 +8,9 @@ Para empezar: abre el **Lanzador Familink**, marca «Recompilar» y pulsa
 «Las dos a la vez». Para tu móvil real hace falta un APK nuevo (te lo genero
 cuando quieras): los recordatorios y el chat instantáneo cambian también allí.
 
-## Próxima versión (sin publicar aún): «Soy yo» en el árbol e Inicio según Figma 🤖
+## Versión 0.2.9 (10 de diciembre): «Soy yo» en el árbol e Inicio según Figma 🤖
+
+- [ ] Al abrir la app con la 0.2.8, ofrece la 0.2.9 sola. Ajustes → la versión dice 0.2.9.
 
 Soy yo y unir fichas
 - [ ] Con una cuenta que no sea admin: árbol → mantén pulsada la ficha importada que eres tú → «Soy yo, reclamar ficha». Sale «Has dicho que eres tú» y no cambia nada más.
