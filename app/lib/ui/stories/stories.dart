@@ -140,23 +140,26 @@ class AudioPlayerBar extends ConsumerStatefulWidget {
 }
 
 class _AudioPlayerBarState extends ConsumerState<AudioPlayerBar> {
-  final _player = AudioPlayer();
+  // El reproductor se crea al pulsar «Escuchar»: un chat con muchas notas
+  // de voz no abre un reproductor por cada una.
+  AudioPlayer? _audio;
+  AudioPlayer get _player => _audio ??= _create();
   final _subs = <StreamSubscription>[];
   Duration _pos = Duration.zero;
   Duration? _total;
   bool _playing = false;
   bool _loading = false;
 
-  @override
-  void initState() {
-    super.initState();
+  AudioPlayer _create() {
+    final player = AudioPlayer();
     _subs
-      ..add(_player.onPositionChanged.listen((d) => setState(() => _pos = d)))
-      ..add(_player.onDurationChanged.listen((d) => setState(() => _total = d)))
-      ..add(_player.onPlayerComplete.listen((_) => setState(() {
+      ..add(player.onPositionChanged.listen((d) => setState(() => _pos = d)))
+      ..add(player.onDurationChanged.listen((d) => setState(() => _total = d)))
+      ..add(player.onPlayerComplete.listen((_) => setState(() {
             _playing = false;
             _pos = Duration.zero;
           })));
+    return player;
   }
 
   @override
@@ -164,7 +167,7 @@ class _AudioPlayerBarState extends ConsumerState<AudioPlayerBar> {
     for (final s in _subs) {
       s.cancel();
     }
-    _player.dispose();
+    _audio?.dispose();
     super.dispose();
   }
 
@@ -191,20 +194,28 @@ class _AudioPlayerBarState extends ConsumerState<AudioPlayerBar> {
   @override
   Widget build(BuildContext context) {
     final total = _total ?? Duration(seconds: widget.seconds);
-    final fg = widget.light ? Colors.white : Theme.of(context).colorScheme.primary;
+    final scheme = Theme.of(context).colorScheme;
+    // Sobre el degradado de Voces, blanco; en el resto, el botón principal
+    // del tema (negro con icono blanco en claro, blanco con icono negro en
+    // oscuro) y la barra del color del texto.
+    final fg = widget.light ? Colors.white : scheme.onSurface;
+    final buttonBg = widget.light ? Colors.white : scheme.primary;
+    final buttonFg = widget.light ? const Color(0xFF8A4B2E) : scheme.onPrimary;
     return Row(
       children: [
         IconButton.filled(
           style: IconButton.styleFrom(
-            backgroundColor: widget.light ? Colors.white : Theme.of(context).colorScheme.primary,
-            foregroundColor: widget.light ? const Color(0xFF8A4B2E) : Colors.white,
+            backgroundColor: buttonBg,
+            foregroundColor: buttonFg,
+            disabledBackgroundColor: buttonBg,
+            disabledForegroundColor: buttonFg,
             minimumSize: const Size(52, 52),
           ),
           tooltip: _playing ? 'Pausa' : 'Escuchar',
           onPressed: _loading ? null : _toggle,
           icon: _loading
-              ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
-              : Icon(_playing ? Icons.pause : Icons.play_arrow, size: 30),
+              ? SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: buttonFg))
+              : Icon(_playing ? Icons.pause : Icons.play_arrow, size: 30, color: buttonFg),
         ),
         Expanded(
           child: SliderTheme(

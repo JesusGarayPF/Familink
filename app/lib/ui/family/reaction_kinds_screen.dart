@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
 import '../../data/providers.dart';
+import '../../data/repository.dart' show stickerPrefix;
 import '../common.dart';
+import '../feed/reactions.dart';
 
 /// Las reacciones propias de la familia. Las edita quien administra.
 class ReactionKindsScreen extends ConsumerWidget {
@@ -48,6 +50,7 @@ class ReactionKindsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider).requireValue!;
+    final stickers = ref.watch(stickersProvider).value ?? const <Sticker>[];
     return Scaffold(
       appBar: AppBar(title: const Text('Reacciones de la familia')),
       floatingActionButton: session.isAdmin
@@ -84,6 +87,25 @@ class ReactionKindsScreen extends ConsumerWidget {
                                 action: 'Quitar');
                             if (ok) await ref.read(repoProvider).deleteReactionKind(session, k.id);
                           },
+                        )
+                      : null,
+                ),
+              const SectionTitle('Pegatinas de la familia'),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(stickers.isEmpty
+                    ? 'Todavía no hay pegatinas. Se crean desde «Reaccionar» en una publicación.'
+                    : 'Quien creó una pegatina o quien administra puede borrarla.'),
+              ),
+              for (final st in stickers)
+                ListTile(
+                  leading: SizedBox(width: 48, child: ReactionGlyph('$stickerPrefix${st.id}', size: 32)),
+                  title: Text(st.name),
+                  trailing: ref.read(repoProvider).canDeleteSticker(session, st)
+                      ? IconButton(
+                          tooltip: 'Borrar la pegatina',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => confirmDeleteSticker(context, ref, st),
                         )
                       : null,
                 ),

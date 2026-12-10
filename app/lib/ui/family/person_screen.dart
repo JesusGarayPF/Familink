@@ -251,9 +251,9 @@ class _ProfileHeader extends ConsumerWidget {
                             decoration: BoxDecoration(
                               color: Theme.of(context).colorScheme.primary,
                               shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 2),
+                              border: Border.all(color: Theme.of(context).colorScheme.surface, width: 2),
                             ),
-                            child: const Icon(Icons.photo_camera, color: Colors.white, size: 18),
+                            child: Icon(Icons.photo_camera, color: Theme.of(context).colorScheme.onPrimary, size: 18),
                           ),
                         ),
                     ],

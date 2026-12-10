@@ -103,7 +103,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                       padding: EdgeInsets.symmetric(horizontal: 16),
                       child: Text('Nadie ha comentado todavía.'),
                     ),
-                  for (final c in comments) _CommentTile(c),
+                  for (final c in comments) CommentTile(c),
                 ],
               ),
             ),
@@ -182,8 +182,9 @@ class _AddToWall extends ConsumerWidget {
 
 /// Un comentario: de texto o de voz, con sus reacciones (emojis o
 /// pegatinas). Tocar la carita para reaccionar.
-class _CommentTile extends ConsumerWidget {
-  const _CommentTile(this.c);
+/// Un comentario: autor, cuándo, texto o voz, sus reacciones y borrar.
+class CommentTile extends ConsumerWidget {
+  const CommentTile(this.c, {super.key});
   final CommentView c;
 
   @override

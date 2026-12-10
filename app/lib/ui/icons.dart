@@ -19,6 +19,16 @@ abstract final class PhosphorIconsFill {
 }
 
 abstract final class PhosphorIconsRegular {
+  static const paperPlaneTilt = IconData(0xe398, fontFamily: 'PhosphorRegular');
+  static const arrowRight = IconData(0xe06c, fontFamily: 'PhosphorRegular');
+  static const caretLeft = IconData(0xe138, fontFamily: 'PhosphorRegular');
+  static const caretRight = IconData(0xe13a, fontFamily: 'PhosphorRegular');
+  static const checks = IconData(0xe53a, fontFamily: 'PhosphorRegular');
+  static const magnifyingGlassPlus = IconData(0xe310, fontFamily: 'PhosphorRegular');
+  static const crop = IconData(0xe1d4, fontFamily: 'PhosphorRegular');
+  static const textAa = IconData(0xe6ee, fontFamily: 'PhosphorRegular');
+  static const palette = IconData(0xe6c8, fontFamily: 'PhosphorRegular');
+  static const trash = IconData(0xe4a6, fontFamily: 'PhosphorRegular');
   static const calendarCheck = IconData(0xe712, fontFamily: 'PhosphorRegular');
   static const hourglassSimple = IconData(0xe2ba, fontFamily: 'PhosphorRegular');
   static const trayArrowDown = IconData(0xe010, fontFamily: 'PhosphorRegular');

@@ -17,7 +17,25 @@ class PersonFormScreen extends ConsumerStatefulWidget {
 }
 
 class _PersonFormScreenState extends ConsumerState<PersonFormScreen> {
-  late final _name = TextEditingController(text: widget.existing?.person.name);
+  // Nombre y apellidos por separado; si la ficha solo tiene el nombre
+  // completo, la primera palabra se toma como nombre.
+  late final _given = TextEditingController(text: _splitName.$1);
+  late final _name = TextEditingController(text: _splitName.$2);
+  late final _gender = widget.existing?.person.gender;
+  late String? _genderChoice = _gender;
+
+  (String, String) get _splitName {
+    final p = widget.existing?.person;
+    if (p == null) return ('', '');
+    final given = p.givenName;
+    if (given != null && given.isNotEmpty && p.name.startsWith(given)) {
+      return (given, p.name.substring(given.length).trim());
+    }
+    final i = p.name.indexOf(' ');
+    return i < 0 ? (p.name, '') : (p.name.substring(0, i), p.name.substring(i + 1).trim());
+  }
+
+  String get _fullName => '${_given.text.trim()} ${_name.text.trim()}'.trim();
   late final _nickname = TextEditingController(text: widget.existing?.person.nickname);
   late DateTime? _birth = widget.existing?.person.birthDate;
   late bool _deceased = widget.existing?.person.deceased ?? false;
@@ -37,12 +55,20 @@ class _PersonFormScreenState extends ConsumerState<PersonFormScreen> {
     final existing = widget.existing;
     if (existing == null) {
       await repo.addPerson(s,
-          name: _name.text.trim(), nickname: nickname, birthDate: _birth, deceased: _deceased, iAmGuardian: _guardian);
+          name: _fullName,
+          givenName: _given.text.trim(),
+          gender: _genderChoice,
+          nickname: nickname,
+          birthDate: _birth,
+          deceased: _deceased,
+          iAmGuardian: _guardian);
     } else {
       await repo.updatePerson(
         s,
         existing.person.copyWith(
-          name: _name.text.trim(),
+          name: _fullName,
+          givenName: Value(_given.text.trim()),
+          gender: Value(_genderChoice),
           nickname: Value(nickname),
           birthDate: Value(_birth),
           deceased: _deceased,
@@ -62,11 +88,31 @@ class _PersonFormScreenState extends ConsumerState<PersonFormScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           TextField(
-            controller: _name,
+            controller: _given,
             autofocus: widget.existing == null,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Nombre y apellidos'),
+            decoration: const InputDecoration(labelText: 'Nombre'),
             onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _name,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Apellidos (opcional)'),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 16),
+          // Para que el árbol diga «tía» o «tío», «abuela» o «abuelo».
+          Text('En el árbol es', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'F', label: Text('Mujer')),
+              ButtonSegment(value: 'M', label: Text('Hombre')),
+              ButtonSegment(value: '', label: Text('Sin decir')),
+            ],
+            selected: {_genderChoice ?? ''},
+            onSelectionChanged: (v) => setState(() => _genderChoice = v.first.isEmpty ? null : v.first),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -100,7 +146,7 @@ class _PersonFormScreenState extends ConsumerState<PersonFormScreen> {
             ),
           ],
           const SizedBox(height: 24),
-          FilledButton(onPressed: _name.text.trim().isEmpty ? null : _save, child: const Text('Guardar')),
+          FilledButton(onPressed: _given.text.trim().isEmpty ? null : _save, child: const Text('Guardar')),
         ],
       ),
     );

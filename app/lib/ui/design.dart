@@ -689,7 +689,7 @@ class RsvpSelector extends StatelessWidget {
 }
 
 /// Barra de navegación flotante del diseño: una píldora de cristal con las
-/// cuatro pantallas y, en medio, el botón redondo «Subir», más alto.
+/// cuatro pantallas y, en medio, el botón redondo «Crear», más alto.
 class FloatingNav extends StatelessWidget {
   const FloatingNav({
     super.key,
@@ -725,7 +725,16 @@ class FloatingNav extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(on ? iconOn : icon, size: 24, color: p.navText),
+                  // La pastilla de la pantalla activa va solo detrás del icono.
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: on ? p.navText.withValues(alpha: 0.1) : Colors.transparent,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Icon(on ? iconOn : icon, size: 24, color: p.navText),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     label,

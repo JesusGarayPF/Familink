@@ -8,6 +8,41 @@ Para empezar: abre el **Lanzador Familink**, marca «Recompilar» y pulsa
 «Las dos a la vez». Para tu móvil real hace falta un APK nuevo (te lo genero
 cuando quieras): los recordatorios y el chat instantáneo cambian también allí.
 
+## Versión 0.2.10 (11 de diciembre): chat con ticks y reenviar, árbol con más parientes y comentarios según Figma 🤖
+
+- [ ] Al abrir la app con la 0.2.9, ofrece la 0.2.10 sola. Ajustes → la versión dice 0.2.10.
+- [ ] Ya no sale cada rato el aviso fijo «Familink está pendiente…». Ajustes → «Avisos al instante» está apagado; al encenderlo vuelve ese aviso (Android lo exige) y los mensajes llegan al momento.
+
+Chat
+- [ ] Mis mensajes llevan un tick al enviarlos, dos cuando han llegado a los móviles de todos y dos azules cuando todos los han visto (en claro y en oscuro se ve el azul).
+- [ ] Mantener pulsado un mensaje → «Reenviar a otra conversación» → marcar una o varias → «Reenviar». Llega con «Reenviado» encima; vale con texto, foto, nota de voz y documento.
+- [ ] Botón de fondo (familia) o menú del grupo → «Fondo de la conversación»: seis colores, una foto propia o quitarlo. Solo cambia en tu móvil. Con «Noche» en tema claro, las fechas y «Di hola» se siguen leyendo.
+- [ ] El botón de reproducir de las notas de voz se ve en claro y en oscuro (antes era blanco sobre blanco).
+
+Publicaciones y comentarios
+- [ ] Ya no salen las etiquetas de quién aparece en la foto bajo las publicaciones.
+- [ ] Bajo cada publicación: «😍❤️👏 6» a la izquierda y «4 comentarios» a la derecha; los dos abren la hoja «Comentarios y reacciones» con quién ha reaccionado arriba (tú primero) y los comentarios debajo.
+- [ ] «Comentar» abre esa hoja con el teclado listo; sin texto, el botón es el micrófono.
+- [ ] «Reaccionar» abre una bandeja flotante encima del botón con pestañas «Emojis» y «Familia» (pegatinas). Mantener pulsada una pegatina tuya la borra (con «Deshacer»).
+- [ ] Ajustes → reacciones: «Pegatinas de la familia» con papelera en las tuyas (y en todas si eres admin). Si no puedes borrar una, te dice quién puede.
+- [ ] Al publicar un recuerdo de otro año: «Publicado · Lo encontrarás también en 1995».
+
+Editor de pegatinas
+- [ ] Pellizcar o usar la barra amplía la foto; arrastrar elige la parte. Lo guardado es exactamente lo que se ve.
+- [ ] Elegir letra (Gruesa, Normal, Máquina) y color del texto; el contorno cambia solo para que se lea.
+
+Árbol
+- [ ] Al seleccionar a alguien se ven, si existen, abuelos, padres, tíos (al lado de los padres), hermanos, parejas, primos (al lado), hijos y nietos, con su parentesco encima («Abuela», «Tío», «Prima»…).
+- [ ] Nueva ficha o editar: «Nombre» y «Apellidos» por separado, y Mujer / Hombre / Sin decir (cambia «Abuelo»/«Abuela»).
+
+Inicio, campana y barra
+- [ ] En la barra de abajo, la pastilla de la pantalla activa va solo detrás del icono.
+- [ ] La campana avisa también de cápsulas para ti, álbumes y listas nuevos, respuestas a tus preguntas, reacciones a lo tuyo y cumpleaños de hoy y mañana, cada uno con su icono y color. Al tocar, lleva a su sitio.
+- [ ] Recuerdos y preguntas a pantalla completa: flechas a los lados siempre visibles.
+- [ ] Responder un plan desde «Pendiente de tu respuesta»: sale «Respuesta enviada» con «Deshacer», que lo deja sin responder.
+- [ ] Cambiar la fecha de un plan: cada uno conserva su respuesta y a los invitados les llega «ha cambiado el plan».
+- [ ] Un plan que empezó a las 23:30 sigue en «Próximamente» pasada la medianoche (hasta una hora después de empezar).
+
 ## Versión 0.2.9 (10 de diciembre): «Soy yo» en el árbol e Inicio según Figma 🤖
 
 - [ ] Al abrir la app con la 0.2.8, ofrece la 0.2.9 sola. Ajustes → la versión dice 0.2.9.

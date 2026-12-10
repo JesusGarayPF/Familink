@@ -55,6 +55,9 @@ class NotifyController {
         ActivityKind.comment => prefs.comments,
         ActivityKind.post => prefs.posts,
         ActivityKind.joined || ActivityKind.tagged || ActivityKind.mention || ActivityKind.claim => true,
+        ActivityKind.capsule || ActivityKind.album || ActivityKind.list || ActivityKind.question => prefs.posts,
+        // Las reacciones solo van a la campana; los cumpleaños ya tienen su recordatorio.
+        ActivityKind.reaction || ActivityKind.birthday => false,
         _ => prefs.plans,
       };
       seen.add(a.key);
@@ -63,6 +66,8 @@ class NotifyController {
       pending.add((a.key, '${displayName(a.who)} ${a.text}', detail, false,
           a.kind == ActivityKind.event ? a.targetId : null));
     }
+    // Lo que acaba de llegar a este móvil: segundo tick para quien lo escribió.
+    await repo.markChatsDelivered(s);
     for (final (chat, line) in await repo.newChatMessages(s, since)) {
       final key = 'chat:${line.message.id}';
       if (seenSet.contains(key)) continue;

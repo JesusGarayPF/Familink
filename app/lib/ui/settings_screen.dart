@@ -183,10 +183,10 @@ class SettingsScreen extends ConsumerWidget {
               builder: (context, snap) => SwitchListTile(
                 secondary: const Icon(Icons.notifications_active_outlined),
                 title: const Text('Avisos al instante'),
-                subtitle: const Text('Familink se queda pendiente en segundo plano y los mensajes llegan '
-                    'en un minuto como mucho. Deja un aviso fijo pequeño. Si lo apagas, gasta menos '
-                    'batería pero los avisos pueden tardar un cuarto de hora.'),
-                value: snap.data != 'no',
+                subtitle: const Text('Los mensajes llegan en un minuto como mucho, pero Android obliga a '
+                    'dejar un aviso fijo de Familink y gasta algo más de batería. Apagado, los avisos '
+                    'llegan igual, con hasta un cuarto de hora de retraso.'),
+                value: snap.data == 'si',
                 onChanged: (on) async {
                   final store = ref.read(syncStoreProvider);
                   await store.setSetting(liveSetting, on ? 'si' : 'no');

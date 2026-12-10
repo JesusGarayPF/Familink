@@ -379,9 +379,16 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
         final siblings = tree.siblingsOf(_center);
         final children = tree.childrenOf(_center);
         final grandchildren = [for (final c in children) ...tree.childrenOf(c.id)];
+        final uncles = tree.auntsUnclesOf(_center);
+        final cousins = tree.cousinsOf(_center);
 
-        Widget node(Person p, {bool main = false, bool faded = false}) =>
-            _Node(p, main: main, faded: faded, onTap: () => _recenter(p.id), onLongPress: () => _personSheet(tree, p));
+        // Cada ficha dice qué es de la persona del centro («Tía», «Primo»…).
+        Widget node(Person p, {bool main = false, bool faded = false, String? role}) => _Node(p,
+            main: main,
+            faded: faded,
+            role: role == null ? null : kinshipName(role, p.gender),
+            onTap: () => _recenter(p.id),
+            onLongPress: () => _personSheet(tree, p));
         Widget add(String label, String kind) => _AddNode(label, onTap: () => _addRelative(tree, kind));
 
         return InteractiveViewer(
@@ -397,29 +404,38 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
               child: Column(
                 children: [
                   if (grandparents.isNotEmpty) ...[
-                    _Generation('Abuelos', [for (final g in grandparents) node(g)]),
+                    _Generation('Abuelos', [for (final g in grandparents) node(g, role: 'Abuelo')]),
                     const _Link(),
                   ],
-                  _Generation('Padres', [for (final p in parents) node(p), if (parents.length < 2) add('Padre o madre', 'parent')]),
-                  const _Link(),
-                  _Generation('', [
-                    add('Hermano o hermana', 'sibling'),
-                    for (final s in siblings) node(s, faded: true),
-                    node(center, main: true),
-                    for (final p in partners) ...[
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 2),
-                        child: Icon(Icons.favorite, color: Color(0xFFB0643F)),
-                      ),
-                      node(p),
-                    ],
-                    if (partners.isEmpty) add('Pareja', 'partner'),
+                  _Side([
+                    _Generation('Padres', [
+                      for (final p in parents) node(p, role: 'Padre'),
+                      if (parents.length < 2) add('Padre o madre', 'parent'),
+                    ]),
+                    if (uncles.isNotEmpty) _Generation('Tíos', [for (final t in uncles) node(t, faded: true, role: 'Tío')]),
                   ]),
                   const _Link(),
-                  _Generation('Hijos', [for (final c in children) node(c), add('Hijo o hija', 'child')]),
+                  _Side([
+                    _Generation('', [
+                      add('Hermano o hermana', 'sibling'),
+                      for (final s in siblings) node(s, faded: true, role: 'Hermano'),
+                      node(center, main: true),
+                      for (final p in partners) ...[
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 2),
+                          child: Icon(Icons.favorite, color: Color(0xFFB0643F)),
+                        ),
+                        node(p, role: 'Pareja'),
+                      ],
+                      if (partners.isEmpty) add('Pareja', 'partner'),
+                    ]),
+                    if (cousins.isNotEmpty) _Generation('Primos', [for (final c in cousins) node(c, faded: true, role: 'Primo')]),
+                  ]),
+                  const _Link(),
+                  _Generation('Hijos', [for (final c in children) node(c, role: 'Hijo'), add('Hijo o hija', 'child')]),
                   if (grandchildren.isNotEmpty) ...[
                     const _Link(),
-                    _Generation('Nietos', [for (final g in grandchildren) node(g)]),
+                    _Generation('Nietos', [for (final g in grandchildren) node(g, role: 'Nieto')]),
                   ],
                   const SizedBox(height: 32),
                   Text(
@@ -477,6 +493,31 @@ class _Generation extends StatelessWidget {
   }
 }
 
+/// Grupos de la misma generación uno al lado del otro (padres y tíos;
+/// la persona con sus hermanos y los primos), separados por una línea.
+class _Side extends StatelessWidget {
+  const _Side(this.groups);
+  final List<Widget> groups;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final (i, g) in groups.indexed) ...[
+            if (i > 0)
+              Container(
+                width: 1,
+                height: 120,
+                margin: const EdgeInsets.symmetric(horizontal: 14),
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+            g,
+          ],
+        ],
+      );
+}
+
 class _Link extends StatelessWidget {
   const _Link();
 
@@ -493,8 +534,12 @@ class _Link extends StatelessWidget {
 }
 
 class _Node extends StatelessWidget {
-  const _Node(this.person, {required this.onTap, required this.onLongPress, this.main = false, this.faded = false});
+  const _Node(this.person,
+      {required this.onTap, required this.onLongPress, this.main = false, this.faded = false, this.role});
   final Person person;
+
+  /// Qué es de la persona del centro: «Abuela», «Tío», «Prima»…
+  final String? role;
   final bool main;
   final bool faded;
   final VoidCallback onTap;
@@ -519,6 +564,14 @@ class _Node extends StatelessWidget {
           ),
           child: Column(
             children: [
+              if (role != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(role!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: scheme.onSurfaceVariant)),
+                ),
               Container(
                 padding: const EdgeInsets.all(2),
                 decoration: BoxDecoration(color: main ? Colors.white : Colors.transparent, shape: BoxShape.circle),

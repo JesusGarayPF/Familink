@@ -39,6 +39,10 @@ class Persons extends Table {
   /// 'M', 'F' o null (sin dato). Lo usa el árbol para decir padre/madre.
   TextColumn get gender => text().nullable()();
 
+  /// El nombre de pila, si se escribió aparte de los apellidos ([name] es
+  /// siempre el nombre completo).
+  TextColumn get givenName => text().nullable()();
+
   /// Notas de la historia familiar (p. ej. importadas de Gramps).
   TextColumn get notes => text().nullable()();
 
@@ -634,9 +638,25 @@ class ChatMessages extends Table {
   TextColumn get fileName => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
+  // v20: copiado de otra conversación («Reenviado»).
+  BoolColumn get forwarded => boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column> get primaryKey => {id};
+}
+
+/// Hasta cuándo le han llegado y ha leído cada persona una conversación
+/// (v20). Sirve para los ticks: uno, enviado; dos, ha llegado a todos;
+/// dos azules, lo han visto todos.
+@DataClassName('ChatRead')
+class ChatReads extends Table {
+  TextColumn get chatId => text()();
+  TextColumn get personId => text()();
+  DateTimeColumn get deliveredAt => dateTime().nullable()();
+  DateTimeColumn get readAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {chatId, personId};
 }
 
 /// Fecha posible de un plan cuya fecha se vota (v15).
@@ -727,6 +747,7 @@ class Settings extends Table {
 }
 
 @DriftDatabase(tables: [
+  ChatReads,
   PersonClaims,
   PersonFacts,
   PersonLocations,
@@ -815,7 +836,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 18;
+  int get schemaVersion => 20;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -901,6 +922,13 @@ class AppDatabase extends _$AppDatabase {
             await _createTable(m, personFacts);
           }
           if (from < 18) await _createTable(m, personClaims);
+          if (from < 19) {
+            await _addColumn(m, persons, persons.givenName);
+          }
+          if (from < 20) {
+            await _addColumn(m, chatMessages, chatMessages.forwarded);
+            await _createTable(m, chatReads);
+          }
         },
         beforeOpen: (_) async {
           // Para abrir un chat largo sin leer todos sus mensajes.

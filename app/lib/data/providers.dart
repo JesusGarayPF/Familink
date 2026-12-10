@@ -128,6 +128,10 @@ final postProvider =StreamProvider.family<PostView?, String>(
   (ref, id) => ref.watch(repoProvider).watchPost(id, _session(ref).membership.id),
 );
 
+final reactorsProvider = StreamProvider.family<List<(Person, String)>, String>(
+  (ref, postId) => ref.watch(repoProvider).watchReactors(postId),
+);
+
 final commentsProvider = StreamProvider.family<List<CommentView>, String>(
   (ref, postId) => ref.watch(repoProvider).watchComments(postId, myMembershipId: _session(ref).membership.id),
 );
@@ -288,6 +292,10 @@ bool isUnread(ActivityItem a, DateTime? seen, Set<String> read) =>
 final chatsProvider = StreamProvider<List<ChatSummary>>(
   (ref) => ref.watch(repoProvider).watchChats(_session(ref)),
 );
+
+/// Fondo propio de una conversación (solo en este dispositivo).
+final chatBackgroundProvider = StreamProvider.family<String?, String>(
+    (ref, chatId) => ref.watch(repoProvider).watchChatBackground(chatId));
 
 final chatProvider = StreamProvider.family<ChatDetail?, String>(
   (ref, id) => ref.watch(repoProvider).watchChat(_session(ref), id),

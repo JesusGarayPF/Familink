@@ -20,6 +20,8 @@ import 'package:red_familiar/sync/sync_store.dart';
 import 'package:red_familiar/ui/home_shell.dart';
 import 'package:red_familiar/ui/theme.dart';
 
+import 'contrast.dart';
+
 /// Sin avisos del sistema en las pruebas (no hay plugins nativos).
 class _NoAlerts extends AlertService {
   _NoAlerts(super.store);
@@ -70,8 +72,11 @@ void main() {
   final shots = Platform.environment['FAMILINK_CAPTURAS'];
 
   Future<void> capture(WidgetTester tester, String name) async {
-    if (shots == null) return;
     final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('captura')));
+    // Nada del mismo color que su fondo (botones, textos, iconos).
+    final hidden = await invisibleTexts(tester, boundary);
+    expect(hidden, isEmpty, reason: 'En «$name» no se ve: ${hidden.join(', ')}');
+    if (shots == null) return;
     await tester.runAsync(() async {
       final image = await boundary.toImage(pixelRatio: 1);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
@@ -93,10 +98,11 @@ void main() {
       final db = AppDatabase(NativeDatabase.memory());
       final files = FileStore(p.join(tmp!.path, 'archivo'));
       final store = SyncStore(db, files);
+      final repo = AppRepository(db, files, store);
+      late Session s;
       await tester.runAsync(() async {
-        final repo = AppRepository(db, files, store);
         await repo.createFamily(familyName: 'Robles', personName: 'Daniel');
-        final s = (await repo.watchSession().first)!;
+        s = (await repo.watchSession().first)!;
         await repo.addPerson(s, name: 'María Luisa');
         await repo.createEvent(s,
             title: 'Cena de Nochebuena', startsAt: DateTime.now().add(const Duration(days: 3)), allDay: false);
@@ -174,6 +180,33 @@ void main() {
       await settle();
       expect(find.text('Guardada'), findsOneWidget);
       await tester.drag(feed, const Offset(0, 3000));
+      await settle();
+
+      // Una nota de voz en el chat y una historia en Voces: el botón de
+      // escuchar tiene que verse en todos los temas.
+      await tester.runAsync(() async {
+        String audio(String name) => (File(p.join(tmp.path, name))..writeAsBytesSync(List.filled(64, 1))).path;
+        await repo.sendVoiceMessage(s, repo.familyChatId(s), recordedPath: audio('nota.m4a'), seconds: 5);
+        await repo.saveStory(s,
+            narratorId: s.person.id, prompt: '¿Cómo os conocisteis?', recordedPath: audio('voz.m4a'), durationSeconds: 8);
+      });
+      await tester.tap(find.byTooltip('Chat').first);
+      await settle();
+      await capture(tester, 'chats_$tag');
+      await tester.tap(find.byType(ListTile).first);
+      await settle();
+      expect(find.byTooltip('Escuchar'), findsWidgets);
+      await capture(tester, 'chat_$tag');
+      await tester.tap(find.byType(BackButton).last);
+      await settle();
+      await tester.tap(find.byType(BackButton).last);
+      await settle();
+
+      // Notificaciones (vacía: lo mío no se avisa).
+      await tester.tap(find.byTooltip('Notificaciones').first);
+      await settle();
+      await capture(tester, 'notificaciones_$tag');
+      await tester.tap(find.byType(BackButton).last);
       await settle();
 
       for (final tab in ['Recuerdos', 'Eventos', 'Familia', 'Inicio']) {

@@ -13,6 +13,7 @@ import '../../data/database.dart' show Person;
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
+import '../icons.dart';
 import '../mention_bar.dart';
 import '../video.dart';
 import 'contact_card.dart';
@@ -43,7 +44,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   void initState() {
     super.initState();
     currentOpenChatId = widget.chatId;
-    ref.read(repoProvider).markChatRead(widget.chatId);
+    ref.read(repoProvider).markChatRead(widget.chatId, s: ref.read(sessionProvider).value);
   }
 
   @override
@@ -254,8 +255,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final action = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (sheet) => SafeArea(
-        child: Column(
+        child: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             // Reaccionar: las reacciones de la familia, grandes.
@@ -283,6 +286,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 ),
               ),
             ListTile(leading: const Icon(Icons.reply), title: const Text('Responder'), onTap: () => Navigator.pop(sheet, 'reply')),
+            ListTile(
+                leading: const Icon(PhosphorIconsRegular.arrowRight),
+                title: const Text('Reenviar a otra conversación'),
+                onTap: () => Navigator.pop(sheet, 'forward')),
             if (line.message.body.isNotEmpty && !line.isVoice)
               ListTile(leading: const Icon(Icons.copy), title: const Text('Copiar el texto'), onTap: () => Navigator.pop(sheet, 'copy')),
             if (mine)
@@ -291,6 +298,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   title: const Text('Borrar para todos'),
                   onTap: () => Navigator.pop(sheet, 'delete')),
           ],
+          ),
         ),
       ),
     );
@@ -302,11 +310,147 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     switch (action) {
       case 'reply':
         setState(() => _replyTo = line);
+      case 'forward':
+        await _forward(line);
       case 'copy':
         await Clipboard.setData(ClipboardData(text: line.message.body));
         if (mounted) showMessage(context, 'Texto copiado');
       case 'delete':
         await ref.read(repoProvider).deleteMessage(line.message.id);
+    }
+  }
+
+  /// Elegir a qué conversaciones se reenvía (una o varias).
+  Future<void> _forward(ChatLine line) async {
+    final s = ref.read(sessionProvider).requireValue!;
+    final chats = ((ref.read(chatsProvider).value ?? await ref.read(chatsProvider.future)) ?? const <ChatSummary>[])
+        .where((c) => c.chat.id != widget.chatId)
+        .toList();
+    if (!mounted) return;
+    if (chats.isEmpty) {
+      showMessage(context, 'No hay otras conversaciones. Crea un grupo primero.');
+      return;
+    }
+    final chosen = <String>{};
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheet) => StatefulBuilder(
+        builder: (sheet, setSheet) => SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * 0.75),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Text('Reenviar a…', style: Theme.of(sheet).textTheme.titleLarge),
+                ),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final c in chats)
+                        CheckboxListTile(
+                          secondary: ChatAvatar(c.chat, radius: 22, color: Theme.of(sheet).colorScheme.primaryContainer),
+                          title: Text(c.chat.title),
+                          value: chosen.contains(c.chat.id),
+                          onChanged: (v) => setSheet(() => v! ? chosen.add(c.chat.id) : chosen.remove(c.chat.id)),
+                        ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: chosen.isEmpty ? null : () => Navigator.pop(sheet, true),
+                      child: Text(chosen.length > 1 ? 'Reenviar a ${chosen.length}' : 'Reenviar'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await ref.read(repoProvider).forwardMessage(s, line.message.id, chosen);
+    if (mounted) showMessage(context, chosen.length == 1 ? 'Mensaje reenviado' : 'Mensaje reenviado a ${chosen.length} conversaciones');
+  }
+
+  /// Fondo de la conversación: un color suave o una foto propia. Solo se ve
+  /// en este móvil.
+  Future<void> _background() async {
+    final repo = ref.read(repoProvider);
+    final choice = await showModalBottomSheet<Object>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Fondo de la conversación', style: Theme.of(sheet).textTheme.titleLarge),
+              const SizedBox(height: 4),
+              const Text('Solo lo verás tú, en este móvil.'),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final (name, c) in chatBackgrounds)
+                    Semantics(
+                      button: true,
+                      label: name,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => Navigator.pop(sheet, c),
+                        child: Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            color: Color(c),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Theme.of(sheet).colorScheme.outline),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Una foto mía'),
+                onTap: () => Navigator.pop(sheet, 'foto'),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.format_color_reset_outlined),
+                title: const Text('Quitar el fondo'),
+                onTap: () => Navigator.pop(sheet, 'quitar'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice is int) {
+      await repo.setChatBackgroundColor(widget.chatId, choice);
+    } else if (choice == 'quitar') {
+      await repo.setChatBackgroundColor(widget.chatId, null);
+    } else {
+      final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2000, maxHeight: 2000);
+      if (x == null) return;
+      await repo.setChatBackgroundPhoto(widget.chatId, x.path);
     }
   }
 
@@ -370,6 +514,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 leading: const Icon(Icons.edit_outlined),
                 title: const Text('Cambiar nombre o personas'),
                 onTap: () => Navigator.pop(sheet, 'edit')),
+            ListTile(
+                leading: const Icon(Icons.wallpaper_outlined),
+                title: const Text('Fondo de la conversación'),
+                onTap: () => Navigator.pop(sheet, 'fondo')),
             ListTile(leading: const Icon(Icons.logout), title: const Text('Salir del grupo'), onTap: () => Navigator.pop(sheet, 'leave')),
             if (canManage)
               ListTile(
@@ -385,6 +533,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     switch (action) {
       case 'photo':
         await _changePhoto(d);
+      case 'fondo':
+        await _background();
       case 'edit':
         await Navigator.push(
             context, MaterialPageRoute(builder: (_) => GroupFormScreen(chat: d.chat, members: d.members)));
@@ -413,7 +563,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     ref.watch(reactionKindsProvider);
     // Lo que llega mientras la conversación está abierta ya está leído.
     ref.listen(chatProvider(widget.chatId), (_, next) {
-      if (next.hasValue) ref.read(repoProvider).markChatRead(widget.chatId);
+      if (next.hasValue) ref.read(repoProvider).markChatRead(widget.chatId, s: session);
     });
     return ref.watch(chatProvider(widget.chatId)).ui((d) {
       if (d == null) {
@@ -454,6 +604,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           actions: [
             if (d.chat.kind == 'group')
               IconButton(tooltip: 'Opciones del grupo', icon: const Icon(Icons.more_vert), onPressed: () => _groupMenu(d)),
+            if (d.chat.kind == 'family')
+              IconButton(tooltip: 'Fondo de la conversación', icon: const Icon(Icons.wallpaper_outlined), onPressed: _background),
             if (d.chat.kind == 'family' && _canChangePhoto(d))
               IconButton(tooltip: 'Opciones del chat', icon: const Icon(Icons.more_vert), onPressed: () => _familyMenu(d)),
           ],
@@ -461,7 +613,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         body: Column(
           children: [
             Expanded(
-              child: lines.isEmpty
+              child: _ChatBackground(
+                chatId: widget.chatId,
+                child: lines.isEmpty
                   ? const EmptyState(
                       icon: Icons.waving_hand_outlined,
                       title: 'Di hola',
@@ -487,11 +641,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               showAuthor: !mine && !sameAuthor,
                               onLongPress: line.message.deletedAt == null ? () => _options(line, mine) : null,
                               onReact: line.message.deletedAt == null ? (k) => _react(line, k) : null,
+                              ticks: mine ? d.ticksFor(line.message) : null,
                             ),
                           ],
                         );
                       },
                     ),
+              ),
             ),
             if (_replyTo != null)
               Container(
@@ -583,11 +739,65 @@ class _DayChip extends StatelessWidget {
   }
 }
 
+/// Colores suaves para el fondo de una conversación (nombre, ARGB).
+const chatBackgrounds = [
+  ('Arena', 0xFFF1E8D8),
+  ('Salvia', 0xFFDCE6DF),
+  ('Cielo', 0xFFDAE4EF),
+  ('Rosa', 0xFFF1DFE3),
+  ('Lavanda', 0xFFE4DFF0),
+  ('Noche', 0xFF23272C),
+];
+
+class _ChatBackground extends ConsumerWidget {
+  const _ChatBackground({required this.chatId, required this.child});
+  final String chatId;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final raw = ref.watch(chatBackgroundProvider(chatId)).value;
+    if (raw == null) return child;
+    if (raw.startsWith('color:')) {
+      final c = Color(int.parse(raw.substring(6), radix: 16));
+      // Lo que va directamente sobre el fondo (fechas, «Di hola») toma
+      // colores que se leen sobre él.
+      final dark = c.computeLuminance() < 0.3;
+      final base = Theme.of(context);
+      final theme = dark == (base.brightness == Brightness.dark)
+          ? base
+          : (dark ? ThemeData.dark() : ThemeData.light()).copyWith(
+              textTheme: base.textTheme.apply(
+                  bodyColor: dark ? Colors.white : const Color(0xFF1C1C1A),
+                  displayColor: dark ? Colors.white : const Color(0xFF1C1C1A)),
+            );
+      return ColoredBox(color: c, child: dark == (base.brightness == Brightness.dark) ? child : Theme(data: theme, child: child));
+    }
+    final file = File(raw.substring(5));
+    if (!file.existsSync()) return child;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        image: DecorationImage(
+          image: FileImage(file),
+          fit: BoxFit.cover,
+          // Un velo para que los mensajes se lean sobre cualquier foto.
+          colorFilter: ColorFilter.mode(Theme.of(context).colorScheme.surface.withValues(alpha: 0.35), BlendMode.srcOver),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.line, required this.mine, required this.showAuthor, this.onLongPress, this.onReact});
+  const _Bubble(
+      {required this.line, required this.mine, required this.showAuthor, this.onLongPress, this.onReact, this.ticks});
   final ChatLine line;
   final bool mine;
   final bool showAuthor;
+
+  /// Solo en los míos: 1 enviado, 2 ha llegado, 3 visto (azul).
+  final int? ticks;
   final VoidCallback? onLongPress;
   final void Function(String kind)? onReact;
 
@@ -621,6 +831,12 @@ class _Bubble extends StatelessWidget {
             if (showAuthor)
               Text(displayName(line.author),
                   style: TextStyle(fontWeight: FontWeight.w700, color: personGradient(line.author).colors.first)),
+            if (m.forwarded && !deleted)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(PhosphorIconsRegular.arrowRight, size: 14, color: fg.withValues(alpha: 0.7)),
+                const SizedBox(width: 4),
+                Text('Reenviado', style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: fg.withValues(alpha: 0.7))),
+              ]),
             if (deleted)
               Text('Mensaje borrado', style: TextStyle(fontStyle: FontStyle.italic, color: fg.withValues(alpha: 0.6)))
             else ...[
@@ -671,7 +887,23 @@ class _Bubble extends StatelessWidget {
             ],
             Align(
               alignment: Alignment.bottomRight,
-              child: Text(fmtTime(m.createdAt), style: TextStyle(fontSize: 13, color: fg.withValues(alpha: 0.75))),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(fmtTime(m.createdAt), style: TextStyle(fontSize: 13, color: fg.withValues(alpha: 0.75))),
+                  if (ticks != null && !deleted) ...[
+                    const SizedBox(width: 4),
+                    Semantics(
+                      label: switch (ticks) { 3 => 'Visto', 2 => 'Entregado', _ => 'Enviado' },
+                      child: Icon(
+                        ticks == 1 ? Icons.check : PhosphorIconsRegular.checks,
+                        size: 18,
+                        color: ticks == 3 ? readTickColor(bg) : fg.withValues(alpha: 0.75),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ],
         ),
@@ -799,3 +1031,7 @@ class DocumentChip extends StatelessWidget {
     );
   }
 }
+
+/// Azul de «visto» que se lee sobre la burbuja (claro u oscuro).
+Color readTickColor(Color bubble) =>
+    bubble.computeLuminance() > 0.4 ? const Color(0xFF1F6FD1) : const Color(0xFF6CB4FF);

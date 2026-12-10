@@ -435,7 +435,16 @@ class EventCard extends ConsumerWidget {
             ],
             RsvpSelector(
               value: detail.responses[session.person.id],
-              onChanged: (v) => ref.read(repoProvider).setAttendance(e.id, session.person.id, v),
+              onChanged: (v) async {
+                final repo = ref.read(repoProvider);
+                final before = detail.responses[session.person.id];
+                // Al contestar desde «Pendiente de tu respuesta» la tarjeta se
+                // va: se confirma (antes, mientras sigue en pantalla) y se
+                // puede deshacer.
+                showMessage(context, 'Respuesta enviada',
+                    onUndo: () => repo.undoAttendance(e.id, session.person.id, before));
+                await repo.setAttendance(e.id, session.person.id, v);
+              },
             ),
           ],
         ],

@@ -241,6 +241,28 @@ class _StoryPagerState extends State<StoryPager> with SingleTickerProviderStateM
                   ],
                 ),
               ),
+              // Flechas siempre visibles a los lados (para quien no sepa que
+              // se puede tocar la foto), con fondo para verse sobre cualquier foto.
+              if (widget.count > 1)
+                for (final (forward, align) in [(false, Alignment.centerLeft), (true, Alignment.centerRight)])
+                  if (forward ? _i < widget.count - 1 : _i > 0)
+                    Align(
+                      alignment: align,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: IconButton.filled(
+                          tooltip: forward ? 'Siguiente' : 'Anterior',
+                          iconSize: 30,
+                          style: IconButton.styleFrom(
+                            backgroundColor: Colors.black54,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(56, 56),
+                          ),
+                          icon: Icon(forward ? PhosphorIconsRegular.caretRight : PhosphorIconsRegular.caretLeft),
+                          onPressed: () => _go(forward ? 1 : -1),
+                        ),
+                      ),
+                    ),
               SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),

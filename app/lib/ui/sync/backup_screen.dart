@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart';
 
+import '../theme.dart' show Brand;
 import '../../data/backup.dart';
 import '../../data/providers.dart';
 import '../common.dart';
@@ -88,7 +89,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.tertiary]),
+              gradient: const LinearGradient(colors: [Brand.sage, Color(0xFF3F5A4B)]),
               borderRadius: BorderRadius.circular(22),
             ),
             child: const Row(

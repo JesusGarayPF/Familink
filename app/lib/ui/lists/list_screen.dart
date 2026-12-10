@@ -300,7 +300,7 @@ class _ItemTile extends StatelessWidget {
           color: item.done ? scheme.primary : Colors.transparent,
           border: Border.all(color: item.done ? scheme.primary : scheme.outline, width: 2),
         ),
-        child: item.done ? const Icon(Icons.check, color: Colors.white, size: 20) : null,
+        child: item.done ? Icon(Icons.check, color: scheme.onPrimary, size: 20) : null,
       ),
       title: AnimatedDefaultTextStyle(
         duration: const Duration(milliseconds: 200),

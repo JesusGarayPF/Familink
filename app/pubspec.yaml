@@ -1,7 +1,7 @@
 name: red_familiar
 description: "Familink: red social familiar privada, pensada como archivo familiar vivo."
 publish_to: 'none'
-version: 0.2.9+17
+version: 0.2.10+18
 
 environment:
   sdk: ^3.14.0

@@ -8,6 +8,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as pth;
 import 'package:uuid/uuid.dart';
 
 import '../sync/family_cipher.dart';
@@ -566,6 +567,8 @@ class AppRepository {
     DateTime? birthDate,
     bool deceased = false,
     bool iAmGuardian = false,
+    String? givenName,
+    String? gender,
   }) async {
     final now = DateTime.now();
     final personId = newId();
@@ -576,6 +579,8 @@ class AppRepository {
             nickname: Value(nickname),
             birthDate: Value(birthDate),
             deceased: Value(deceased),
+            givenName: Value(givenName),
+            gender: Value(gender),
             createdAt: now,
           ));
       await db.into(db.memberships).insert(MembershipsCompanion.insert(
@@ -832,6 +837,10 @@ class AppRepository {
   }
 
   /// Quién ha reaccionado y con qué.
+  /// Quién ha reaccionado a una publicación y con qué, al momento.
+  Stream<List<(Person, String)>> watchReactors(String postId) =>
+      _watch([db.reactions, db.persons], () => reactionsOf(postId));
+
   Future<List<(Person, String)>> reactionsOf(String postId) async {
     final rows = await (db.select(db.reactions)..where((t) => t.postId.equals(postId))).get();
     return [for (final r in rows) (await _personOfMembership(r.membershipId), r.kind)];
@@ -1058,8 +1067,20 @@ class AppRepository {
     return id;
   }
 
-  Future<void> deleteSticker(String id) => (db.update(db.stickers)..where((t) => t.id.equals(id)))
-      .write(StickersCompanion(deletedAt: Value(DateTime.now())));
+  /// Quién puede borrar una pegatina: quien la creó o un administrador.
+  bool canDeleteSticker(Session s, Sticker st) => st.createdByMembershipId == s.membership.id || s.isAdmin;
+
+  /// Borra una pegatina (se puede deshacer con [restoreSticker]). Las
+  /// reacciones ya dadas con ella se quedan, con un icono en su lugar.
+  Future<void> deleteSticker(Session s, String id) async {
+    final st = await (db.select(db.stickers)..where((t) => t.id.equals(id))).getSingleOrNull();
+    if (st == null) return;
+    if (!canDeleteSticker(s, st)) throw StateError('Solo quien creó la pegatina o un administrador puede borrarla');
+    await (db.update(db.stickers)..where((t) => t.id.equals(id))).write(StickersCompanion(deletedAt: Value(DateTime.now())));
+  }
+
+  Future<void> restoreSticker(String id) =>
+      (db.update(db.stickers)..where((t) => t.id.equals(id))).write(const StickersCompanion(deletedAt: Value(null)));
 
   // ------------------------------------------------- Localizador
 
@@ -1456,19 +1477,21 @@ class AppRepository {
         final now = DateTime.now();
         final today = DateTime(now.year, now.month, now.day);
         final until = DateTime(today.year + 1, today.month, today.day);
+        final ended = now.subtract(const Duration(hours: 1));
+        // Pasada la medianoche, el plan de las 23:30 sigue una hora más.
+        final from = ended.isBefore(today) ? ended : today;
         final events = await (db.select(db.events)
               ..where((t) =>
                   t.familyId.equals(familyId) &
                   t.deletedAt.isNull() &
-                  t.startsAt.isBiggerOrEqualValue(today) &
+                  t.startsAt.isBiggerOrEqualValue(from) &
                   t.startsAt.isSmallerThanValue(until)))
             .get();
         // Un plan con hora deja de estar «próximamente» una hora después de
         // empezar (no tienen hora de fin); los de todo el día, al acabar el día.
-        final ended = now.subtract(const Duration(hours: 1));
         final items = <CalendarItem>[
           for (final e in events)
-            if (e.allDay || e.startsAt.isAfter(ended)) CalendarItem(date: e.startsAt, title: e.title, event: e),
+            if (e.allDay ? !e.startsAt.isBefore(today) : e.startsAt.isAfter(ended)) CalendarItem(date: e.startsAt, title: e.title, event: e),
         ];
         final persons = await (db.select(db.persons).join([
           innerJoin(db.memberships, db.memberships.personId.equalsExp(db.persons.id)),
@@ -1583,6 +1606,11 @@ class AppRepository {
             response: response,
             updatedAt: DateTime.now(),
           ));
+
+  /// Deshacer una respuesta: vuelve a quedar «sin responder» (o a la de antes).
+  Future<void> undoAttendance(String eventId, String personId, String? previous) => previous == null
+      ? (db.delete(db.attendances)..where((t) => t.eventId.equals(eventId) & t.personId.equals(personId))).go()
+      : setAttendance(eventId, personId, previous);
 
   // ---------------------------------------------------------------- Listas
 
@@ -2660,12 +2688,102 @@ class AppRepository {
       }
     }
 
+    // Cápsulas selladas por otros para mí o para toda la familia.
+    final capsules = await (db.select(db.capsules)
+          ..where((t) =>
+              t.familyId.equals(s.family.id) &
+              t.deletedAt.isNull() &
+              t.authorMembershipId.equals(me).not() &
+              t.createdAt.isBiggerThanValue(since)))
+        .get();
+    for (final c in capsules) {
+      final to = await (db.select(db.capsuleRecipients)..where((t) => t.capsuleId.equals(c.id))).get();
+      if (to.isNotEmpty && !to.any((r) => r.personId == s.person.id)) continue;
+      out.add(ActivityItem('capsula:${c.id}', ActivityKind.capsule, c.createdAt, await who(c.authorMembershipId),
+          'ha sellado una cápsula ${to.isEmpty ? 'para todos' : 'para ti'}',
+          detail: 'Se abre el ${c.opensAt.day}/${c.opensAt.month}/${c.opensAt.year}', targetId: c.id));
+    }
+
+    // Álbumes y listas nuevos de otros.
+    final albums = await (db.select(db.albums)
+          ..where((t) =>
+              t.familyId.equals(s.family.id) &
+              t.deletedAt.isNull() &
+              t.authorMembershipId.equals(me).not() &
+              t.createdAt.isBiggerThanValue(since)))
+        .get();
+    for (final a in albums) {
+      out.add(ActivityItem('album:${a.id}', ActivityKind.album, a.createdAt, await who(a.authorMembershipId),
+          'ha creado el álbum ${a.title}',
+          targetId: a.id));
+    }
+    final lists = await (db.select(db.familyLists)
+          ..where((t) =>
+              t.familyId.equals(s.family.id) &
+              t.deletedAt.isNull() &
+              t.authorMembershipId.equals(me).not() &
+              t.createdAt.isBiggerThanValue(since)))
+        .get();
+    for (final l in lists) {
+      out.add(ActivityItem('lista:${l.id}', ActivityKind.list, l.createdAt, await who(l.authorMembershipId),
+          'ha creado la lista ${l.title}',
+          targetId: l.id));
+    }
+
+    // Respuestas a las preguntas que propuse.
+    final qAnswers = await (db.select(db.questionAnswers).join([
+      innerJoin(db.weeklyQuestions, db.weeklyQuestions.id.equalsExp(db.questionAnswers.questionId)),
+    ])
+          ..where(db.weeklyQuestions.proposedByMembershipId.equals(me) &
+              db.questionAnswers.authorMembershipId.equals(me).not() &
+              db.questionAnswers.deletedAt.isNull() &
+              db.questionAnswers.createdAt.isBiggerThanValue(since)))
+        .get();
+    for (final r in qAnswers) {
+      final a = r.readTable(db.questionAnswers);
+      out.add(ActivityItem('respuesta:${a.id}', ActivityKind.question, a.createdAt, await who(a.authorMembershipId),
+          'ha respondido a tu pregunta',
+          detail: a.body, targetId: a.questionId));
+    }
+
+    // Reacciones a mis publicaciones (solo en la campana, sin aviso del móvil).
+    final reactions = await (db.select(db.reactions).join([
+      innerJoin(db.posts, db.posts.id.equalsExp(db.reactions.postId)),
+    ])
+          ..where(db.posts.authorMembershipId.equals(me) &
+              db.posts.deletedAt.isNull() &
+              db.reactions.membershipId.equals(me).not() &
+              db.reactions.createdAt.isBiggerThanValue(since)))
+        .get();
+    for (final r in reactions) {
+      final x = r.readTable(db.reactions);
+      out.add(ActivityItem('reaccion:${x.postId}:${x.membershipId}', ActivityKind.reaction, x.createdAt,
+          await who(x.membershipId), 'ha reaccionado a tu publicación',
+          detail: x.kind.startsWith(stickerPrefix) ? 'Con una pegatina' : x.kind, targetId: x.postId));
+    }
+
+    // Cumpleaños de hoy y de mañana.
+    final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+    for (final pv in await watchPersons(s.family.id).first) {
+      final p = pv.person;
+      final b = p.birthDate;
+      if (b == null || p.deceased || p.id == s.person.id) continue;
+      for (final (days, word) in [(0, 'hoy'), (1, 'mañana')]) {
+        final d = today.add(Duration(days: days));
+        if (b.month != d.month || b.day != d.day) continue;
+        out.add(ActivityItem('cumple:${p.id}:${d.year}:$days', ActivityKind.birthday, today, p,
+            'cumple años $word',
+            targetId: p.id));
+      }
+    }
+
     out.sort((a, b) => b.at.compareTo(a.at));
     return out.take(limit).toList();
   }
 
   Stream<List<ActivityItem>> watchActivity(Session s) => _watch(
-        [db.posts, db.postMedia, db.comments, db.events, db.attendances, db.auditEntries, db.personClaims],
+        [db.posts, db.postMedia, db.comments, db.events, db.attendances, db.auditEntries, db.personClaims,
+         db.capsules, db.albums, db.familyLists, db.questionAnswers, db.reactions, db.persons],
         () => loadActivity(s, DateTime.now().subtract(const Duration(days: 30))),
       );
 
@@ -2746,10 +2864,137 @@ class AppRepository {
     return raw == null ? DateTime.fromMillisecondsSinceEpoch(0) : DateTime.parse(raw);
   }
 
-  Future<void> markChatRead(String chatId) => sync.setSetting('chat_leido:$chatId', DateTime.now().toIso8601String());
+  /// Marca la conversación como leída en este dispositivo y, con [s], lo
+  /// comparte para que quien escribió vea los ticks azules.
+  Future<void> markChatRead(String chatId, {Session? s}) async {
+    final now = DateTime.now();
+    await sync.setSetting('chat_leido:$chatId', now.toIso8601String());
+    if (s == null) return;
+    final mine = await (db.select(db.chatReads)
+          ..where((t) => t.chatId.equals(chatId) & t.personId.equals(s.person.id)))
+        .getSingleOrNull();
+    // Solo si hay algo nuevo que marcar: cada escritura viaja a los demás.
+    final last = await _lastFromOthers(s, chatId);
+    if (mine?.readAt != null && (last == null || !mine!.readAt!.isBefore(last))) return;
+    await db.into(db.chatReads).insertOnConflictUpdate(ChatReadsCompanion.insert(
+        chatId: chatId, personId: s.person.id, deliveredAt: Value(now), readAt: Value(now)));
+  }
+
+  Future<DateTime?> _lastFromOthers(Session s, String chatId) async {
+    final m = await (db.select(db.chatMessages)
+          ..where((t) => t.chatId.equals(chatId) & t.authorMembershipId.equals(s.membership.id).not())
+          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
+          ..limit(1))
+        .getSingleOrNull();
+    return m?.createdAt;
+  }
+
+  /// Apunta que los mensajes ya han llegado a este dispositivo (el segundo
+  /// tick de quien los escribió).
+  Future<void> markChatsDelivered(Session s) async {
+    final chats = await (db.select(db.chats)..where((t) => t.familyId.equals(s.family.id) & t.deletedAt.isNull())).get();
+    final now = DateTime.now();
+    for (final c in chats) {
+      if (!await _inChat(c, s.person.id)) continue;
+      final last = await _lastFromOthers(s, c.id);
+      if (last == null) continue;
+      final mine = await (db.select(db.chatReads)
+            ..where((t) => t.chatId.equals(c.id) & t.personId.equals(s.person.id)))
+          .getSingleOrNull();
+      if (mine?.deliveredAt != null && !mine!.deliveredAt!.isBefore(last)) continue;
+      await db.into(db.chatReads).insertOnConflictUpdate(
+          ChatReadsCompanion.insert(chatId: c.id, personId: s.person.id, deliveredAt: Value(now)));
+    }
+  }
+
+  /// Hasta cuándo ha llegado y han leído *todos* los demás de la
+  /// conversación (null si alguien aún nada).
+  Future<({DateTime? delivered, DateTime? read, bool alone})> _receipts(Session s, Chat c) async {
+    final List<String> others;
+    if (c.kind == 'family') {
+      others = await (db.select(db.memberships)
+            ..where((t) => t.familyId.equals(s.family.id) & t.leftAt.isNull() & t.personId.equals(s.person.id).not()))
+          .map((m) => m.personId)
+          .get();
+    } else {
+      final withApp = (await (db.select(db.memberships)..where((t) => t.leftAt.isNull())).map((m) => m.personId).get())
+          .toSet();
+      others = await (db.select(db.chatMembers)
+            ..where((t) => t.chatId.equals(c.id) & t.leftAt.isNull() & t.personId.equals(s.person.id).not()))
+          .map((m) => m.personId)
+          .get()
+        ..retainWhere(withApp.contains);
+    }
+    if (others.isEmpty) return (delivered: null, read: null, alone: true);
+    final rows = {
+      for (final r in await (db.select(db.chatReads)..where((t) => t.chatId.equals(c.id))).get()) r.personId: r
+    };
+    DateTime? least(DateTime? Function(ChatRead) f) {
+      DateTime? out;
+      for (final p in others.toSet()) {
+        final r = rows[p];
+        final v = r == null ? null : f(r);
+        if (v == null) return null;
+        if (out == null || v.isBefore(out)) out = v;
+      }
+      return out;
+    }
+
+    return (delivered: least((r) => r.deliveredAt ?? r.readAt), read: least((r) => r.readAt), alone: false);
+  }
+
+  /// Fondo propio de una conversación, solo en este dispositivo:
+  /// «color:AARRGGBB» o «foto:ruta». null = el de siempre.
+  Stream<String?> watchChatBackground(String chatId) =>
+      _watch([db.settings], () => sync.setting('chat_fondo:$chatId'));
+
+  Future<void> setChatBackgroundColor(String chatId, int? argb) => argb == null
+      ? (db.delete(db.settings)..where((t) => t.name.equals('chat_fondo:$chatId'))).go()
+      : sync.setSetting('chat_fondo:$chatId', 'color:${argb.toRadixString(16)}');
+
+  Future<void> setChatBackgroundPhoto(String chatId, String sourcePath) async {
+    // Fuera del archivo familiar: el fondo no se comparte con nadie.
+    final dir = Directory(pth.join(pth.dirname(await files.baseDir()), 'fondos'));
+    await dir.create(recursive: true);
+    // Nombre nuevo cada vez: así la imagen no se queda en la caché.
+    final target =
+        pth.join(dir.path, '$chatId-${DateTime.now().millisecondsSinceEpoch}${pth.extension(sourcePath)}');
+    await File(sourcePath).copy(target);
+    final old = await sync.setting('chat_fondo:$chatId');
+    await sync.setSetting('chat_fondo:$chatId', 'foto:$target');
+    if (old != null && old.startsWith('foto:')) {
+      final f = File(old.substring(5));
+      if (await f.exists()) await f.delete();
+    }
+  }
+
+  /// Reenvía un mensaje (texto, foto, nota de voz o documento) a otras
+  /// conversaciones. La foto y los archivos no se copian: se comparten.
+  Future<void> forwardMessage(Session s, String messageId, Set<String> chatIds) async {
+    final m = await (db.select(db.chatMessages)..where((t) => t.id.equals(messageId))).getSingle();
+    final now = DateTime.now();
+    await db.transaction(() async {
+      for (final chatId in chatIds) {
+        await db.into(db.chatMessages).insert(ChatMessagesCompanion.insert(
+              id: newId(),
+              chatId: chatId,
+              authorMembershipId: s.membership.id,
+              body: m.body,
+              mediaId: Value(m.mediaId),
+              audioPath: Value(m.audioPath),
+              audioSeconds: Value(m.audioSeconds),
+              filePath: Value(m.filePath),
+              fileName: Value(m.fileName),
+              forwarded: const Value(true),
+              createdAt: now,
+            ));
+      }
+    });
+  }
 
   Future<List<ChatSummary>> _loadChats(Session s) async {
     await _ensureFamilyChat(s);
+    await markChatsDelivered(s);
     final chats = await (db.select(db.chats)..where((t) => t.familyId.equals(s.family.id) & t.deletedAt.isNull())).get();
     final out = <ChatSummary>[];
     for (final c in chats) {
@@ -2803,7 +3048,8 @@ class AppRepository {
   static const chatWindow = 300;
 
   Stream<ChatDetail?> watchChat(Session s, String chatId, {int limit = chatWindow}) =>
-      _watch([db.chats, db.chatMembers, db.chatMessages, db.chatReactions, db.persons, db.mediaFiles], () async {
+      _watch([db.chats, db.chatMembers, db.chatMessages, db.chatReactions, db.chatReads, db.persons, db.mediaFiles],
+          () async {
         final c = await (db.select(db.chats)..where((t) => t.id.equals(chatId))).getSingleOrNull();
         if (c == null || c.deletedAt != null) return null;
         // Solo los últimos mensajes, y todo lo demás en pocas consultas
@@ -2869,7 +3115,7 @@ class AppRepository {
                   ..where(db.chatMembers.chatId.equals(c.id) & db.chatMembers.leftAt.isNull()))
                 .map((r) => r.readTable(db.persons))
                 .get();
-        return ChatDetail(c, lines, members);
+        return ChatDetail(c, lines, members, receipts: await _receipts(s, c));
       });
 
   Future<String> createGroup(Session s, {required String title, required String emoji, required Set<String> personIds}) async {
@@ -2936,7 +3182,7 @@ class AppRepository {
           replyToId: Value(replyToId),
           createdAt: DateTime.now(),
         ));
-    await markChatRead(chatId);
+    await markChatRead(chatId, s: s);
   }
 
   /// Reacciona a un mensaje. La misma reacción otra vez la quita; otra
@@ -2970,7 +3216,7 @@ class AppRepository {
           replyToId: Value(replyToId),
           createdAt: DateTime.now(),
         ));
-    await markChatRead(chatId);
+    await markChatRead(chatId, s: s);
   }
 
   /// Documento (PDF, Word, hoja de cálculo…). El texto «📎 nombre» es para
@@ -2988,7 +3234,7 @@ class AppRepository {
           replyToId: Value(replyToId),
           createdAt: DateTime.now(),
         ));
-    await markChatRead(chatId);
+    await markChatRead(chatId, s: s);
   }
 
   Future<void> deleteMessage(String id) => (db.update(db.chatMessages)..where((t) => t.id.equals(id)))
@@ -3094,6 +3340,19 @@ class AppRepository {
   }
 }
 
+/// Nombre de un parentesco según el género de la persona: «Tío», «Tía» o
+/// «Tío o tía» si no se sabe. [role] es la forma en masculino.
+String kinshipName(String role, String? gender) {
+  const feminine = {
+    'Abuelo': 'Abuela', 'Padre': 'Madre', 'Hermano': 'Hermana', 'Tío': 'Tía', 'Primo': 'Prima',
+    'Hijo': 'Hija', 'Nieto': 'Nieta', 'Sobrino': 'Sobrina', 'Pareja': 'Pareja',
+  };
+  final f = feminine[role] ?? role;
+  if (gender == 'F') return f;
+  if (gender == 'M' || f == role) return role;
+  return '$role o ${f.toLowerCase()}';
+}
+
 class TreeData {
   const TreeData(this.persons, this.relationships);
   final Map<String, Person> persons;
@@ -3126,6 +3385,32 @@ class TreeData {
       pending.addAll(found);
     }
     out.remove(id);
+    return _ids(out);
+  }
+
+  /// Tíos: hermanos de los padres y sus parejas (sin los propios padres).
+  List<Person> auntsUnclesOf(String id) {
+    final parents = {for (final p in parentsOf(id)) p.id};
+    final out = <String>{};
+    for (final p in parents) {
+      for (final s in siblingsOf(p)) {
+        out.add(s.id);
+        out.addAll(partnersOf(s.id).map((x) => x.id));
+      }
+    }
+    out.removeAll(parents);
+    out.remove(id);
+    return _ids(out);
+  }
+
+  /// Primos: hijos de los tíos (sin los hermanos ni uno mismo).
+  List<Person> cousinsOf(String id) {
+    final skip = {id, ...siblingsOf(id).map((p) => p.id)};
+    final out = <String>{
+      for (final t in auntsUnclesOf(id))
+        for (final c in childrenOf(t.id))
+          if (!skip.contains(c.id)) c.id,
+    };
     return _ids(out);
   }
 
@@ -3280,7 +3565,10 @@ class CapsuleView {
 }
 
 
-enum ActivityKind { post, comment, event, eventChanged, attendance, joined, tagged, mention, claim }
+enum ActivityKind {
+  post, comment, event, eventChanged, attendance, joined, tagged, mention, claim,
+  capsule, album, list, birthday, question, reaction,
+}
 
 /// Una novedad de la bandeja: «Ana ha comentado tu publicación».
 class ActivityItem {
@@ -3322,10 +3610,23 @@ class ChatSummary {
 }
 
 class ChatDetail {
-  const ChatDetail(this.chat, this.lines, this.members);
+  const ChatDetail(this.chat, this.lines, this.members,
+      {this.receipts = (delivered: null, read: null, alone: true)});
   final Chat chat;
   final List<ChatLine> lines;
   final List<Person> members;
+
+  /// Hasta cuándo ha llegado y han leído todos los demás.
+  final ({DateTime? delivered, DateTime? read, bool alone}) receipts;
+
+  /// 1 = enviado, 2 = ha llegado a todos, 3 = lo han visto todos.
+  int ticksFor(ChatMessage m) {
+    if (receipts.alone) return 1;
+    bool upTo(DateTime? t) => t != null && !t.isBefore(m.createdAt);
+    if (upTo(receipts.read)) return 3;
+    if (upTo(receipts.delivered)) return 2;
+    return 1;
+  }
 }
 
 String fmtWeekdayShort(DateTime d) => const ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'][d.weekday - 1];

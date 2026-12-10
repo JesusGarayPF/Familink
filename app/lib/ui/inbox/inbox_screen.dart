@@ -4,6 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../calendar/event_detail_screen.dart';
+import '../memories/album_screen.dart';
+import '../lists/list_screen.dart';
+import '../question/question_screen.dart';
+import '../capsules/capsules_tab.dart';
 import '../common.dart';
 import '../icons.dart';
 import '../design.dart';
@@ -58,9 +62,18 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     final page = switch (a.kind) {
       ActivityKind.post || ActivityKind.comment || ActivityKind.tagged || ActivityKind.mention =>
         PostDetailScreen(postId: id),
-      ActivityKind.joined => PersonScreen(personId: id),
+      ActivityKind.reaction => PostDetailScreen(postId: id),
+      ActivityKind.joined || ActivityKind.birthday => PersonScreen(personId: id),
+      ActivityKind.album => AlbumScreen(albumId: id),
+      ActivityKind.list => ListScreen(listId: id),
+      ActivityKind.question => QuestionScreen(questionId: id),
+      ActivityKind.capsule => null,
       _ => EventDetailScreen(eventId: id),
     };
+    if (page == null) {
+      openCapsule(context, id);
+      return;
+    }
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
 
@@ -230,11 +243,16 @@ class _Notice extends StatelessWidget {
 /// notificación»): eventos en azul, familia en salvia, reacciones y
 /// comentarios en neutro.
 (IconData, Color) noticeBadge(ActivityKind k) => switch (k) {
-      ActivityKind.post => (PhosphorIconsRegular.images, const Color(0xFF8C6E5A)),
-      ActivityKind.comment || ActivityKind.mention => (PhosphorIconsRegular.chatCircle, const Color(0xFF1C1C1A)),
-      ActivityKind.tagged => (Icons.sell_outlined, const Color(0xFF8C6E5A)),
-      ActivityKind.event || ActivityKind.eventChanged || ActivityKind.attendance =>
-        (PhosphorIconsRegular.calendarBlank, const Color(0xFF5B7A99)),
+      ActivityKind.capsule => (PhosphorIconsRegular.hourglassSimple, const Color(0xFFB0707F)),
+      ActivityKind.post || ActivityKind.album || ActivityKind.tagged =>
+        (PhosphorIconsRegular.images, const Color(0xFF8C6E5A)),
       ActivityKind.joined => (PhosphorIconsRegular.userPlus, const Color(0xFF557564)),
       ActivityKind.claim => (PhosphorIconsRegular.usersThree, const Color(0xFF557564)),
+      ActivityKind.list => (PhosphorIconsRegular.listChecks, const Color(0xFF4E8A8C)),
+      ActivityKind.event || ActivityKind.eventChanged || ActivityKind.attendance =>
+        (PhosphorIconsRegular.calendarBlank, const Color(0xFF5B7A99)),
+      ActivityKind.birthday => (PhosphorIconsRegular.cake, const Color(0xFF5B7A99)),
+      ActivityKind.question => (PhosphorIconsRegular.question, const Color(0xFF8A78B5)),
+      ActivityKind.reaction => (PhosphorIconsRegular.smiley, const Color(0xFF1C1C1A)),
+      ActivityKind.comment || ActivityKind.mention => (PhosphorIconsRegular.chatCircle, const Color(0xFF1C1C1A)),
     };

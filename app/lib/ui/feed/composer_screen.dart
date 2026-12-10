@@ -72,7 +72,9 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
         );
     if (!mounted) return;
     Navigator.pop(context);
-    showMessage(context, 'Publicado');
+    // Un recuerdo antiguo también queda en su sitio de la línea de tiempo.
+    final old = _memoryDate.year < DateTime.now().year;
+    showMessage(context, old ? 'Publicado · Lo encontrarás también en ${_memoryDate.year}' : 'Publicado');
   }
 
   @override

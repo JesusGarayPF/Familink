@@ -15,6 +15,7 @@ import '../memories/photo_viewer.dart';
 import '../memory_date.dart';
 import '../share_text.dart';
 import 'post_detail_screen.dart';
+import 'comments_sheet.dart';
 import 'reactions.dart';
 
 class PostCard extends ConsumerWidget {
@@ -123,28 +124,35 @@ class PostCard extends ConsumerWidget {
                 ),
               ),
             ),
-          if (view.tagged.isNotEmpty)
+          // «😍❤️👏 6 ······ 4 comentarios»: los dos abren la hoja de
+          // comentarios y reacciones.
+          if (view.reactionCounts.isNotEmpty || view.comments > 0)
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 6,
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+              child: Row(
                 children: [
-                  for (final person in view.tagged)
-                    ActionChip(
-                      avatar: PersonAvatar(person, radius: 11),
-                      label: Text(displayName(person)),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => Navigator.push(
-                          context, MaterialPageRoute(builder: (_) => PersonScreen(personId: person.id))),
+                  if (view.reactionCounts.isNotEmpty)
+                    TextButton(
+                      style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                      onPressed: () => showCommentsSheet(context, p.id),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        for (final e in (view.reactionCounts.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(3))
+                          ReactionGlyph(e.key, size: 16),
+                        const SizedBox(width: 6),
+                        Text('${view.reactionCounts.values.fold<int>(0, (a, b) => a + b)}',
+                            style: TextStyle(fontSize: 15, color: pal.cardText)),
+                      ]),
+                    ),
+                  const Spacer(),
+                  if (view.comments > 0)
+                    TextButton(
+                      style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                      onPressed: () => showCommentsSheet(context, p.id),
+                      child: Text('${view.comments} ${view.comments == 1 ? 'comentario' : 'comentarios'}',
+                          style: TextStyle(fontSize: 15, color: pal.cardText)),
                     ),
                 ],
               ),
-            ),
-          if (view.reactionCounts.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-              child: Align(alignment: Alignment.centerLeft, child: ReactionSummary(view)),
             ),
           // Reaccionar · Comentar · Compartir · Guardar. La letra de esta fila
           // no pasa de un tamaño para que quepan los cuatro en el móvil.
@@ -163,7 +171,7 @@ class PostCard extends ConsumerWidget {
                       label: 'Comentar',
                       count: view.comments,
                       tooltip: view.comments == 0 ? null : '${view.comments} comentarios',
-                      onTap: openDetail,
+                      onTap: () => showCommentsSheet(context, p.id, write: true),
                     ),
                   ),
                   Expanded(

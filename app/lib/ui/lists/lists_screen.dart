@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../theme.dart' show Brand;
 import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
@@ -143,7 +144,6 @@ class ListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final progress = s.total == 0 ? 0.0 : s.done / s.total;
     return Card(
       margin: margin,
@@ -158,7 +158,7 @@ class ListCard extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [scheme.primary, scheme.tertiary]),
+                  gradient: const LinearGradient(colors: [Brand.sage, Color(0xFF3F5A4B)]),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(Icons.checklist, color: Colors.white),

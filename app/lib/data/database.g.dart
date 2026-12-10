@@ -3,6 +3,324 @@
 part of 'database.dart';
 
 // ignore_for_file: type=lint
+class $ChatReadsTable extends ChatReads
+    with TableInfo<$ChatReadsTable, ChatRead> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ChatReadsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _chatIdMeta = const VerificationMeta('chatId');
+  @override
+  late final GeneratedColumn<String> chatId = GeneratedColumn<String>(
+    'chat_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _personIdMeta = const VerificationMeta(
+    'personId',
+  );
+  @override
+  late final GeneratedColumn<String> personId = GeneratedColumn<String>(
+    'person_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deliveredAtMeta = const VerificationMeta(
+    'deliveredAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deliveredAt = GeneratedColumn<DateTime>(
+    'delivered_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _readAtMeta = const VerificationMeta('readAt');
+  @override
+  late final GeneratedColumn<DateTime> readAt = GeneratedColumn<DateTime>(
+    'read_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [chatId, personId, deliveredAt, readAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'chat_reads';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ChatRead> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('chat_id')) {
+      context.handle(
+        _chatIdMeta,
+        chatId.isAcceptableOrUnknown(data['chat_id']!, _chatIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_chatIdMeta);
+    }
+    if (data.containsKey('person_id')) {
+      context.handle(
+        _personIdMeta,
+        personId.isAcceptableOrUnknown(data['person_id']!, _personIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_personIdMeta);
+    }
+    if (data.containsKey('delivered_at')) {
+      context.handle(
+        _deliveredAtMeta,
+        deliveredAt.isAcceptableOrUnknown(
+          data['delivered_at']!,
+          _deliveredAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('read_at')) {
+      context.handle(
+        _readAtMeta,
+        readAt.isAcceptableOrUnknown(data['read_at']!, _readAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {chatId, personId};
+  @override
+  ChatRead map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ChatRead(
+      chatId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}chat_id'],
+      )!,
+      personId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}person_id'],
+      )!,
+      deliveredAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}delivered_at'],
+      ),
+      readAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}read_at'],
+      ),
+    );
+  }
+
+  @override
+  $ChatReadsTable createAlias(String alias) {
+    return $ChatReadsTable(attachedDatabase, alias);
+  }
+}
+
+class ChatRead extends DataClass implements Insertable<ChatRead> {
+  final String chatId;
+  final String personId;
+  final DateTime? deliveredAt;
+  final DateTime? readAt;
+  const ChatRead({
+    required this.chatId,
+    required this.personId,
+    this.deliveredAt,
+    this.readAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['chat_id'] = Variable<String>(chatId);
+    map['person_id'] = Variable<String>(personId);
+    if (!nullToAbsent || deliveredAt != null) {
+      map['delivered_at'] = Variable<DateTime>(deliveredAt);
+    }
+    if (!nullToAbsent || readAt != null) {
+      map['read_at'] = Variable<DateTime>(readAt);
+    }
+    return map;
+  }
+
+  ChatReadsCompanion toCompanion(bool nullToAbsent) {
+    return ChatReadsCompanion(
+      chatId: Value(chatId),
+      personId: Value(personId),
+      deliveredAt: deliveredAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deliveredAt),
+      readAt: readAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(readAt),
+    );
+  }
+
+  factory ChatRead.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ChatRead(
+      chatId: serializer.fromJson<String>(json['chatId']),
+      personId: serializer.fromJson<String>(json['personId']),
+      deliveredAt: serializer.fromJson<DateTime?>(json['deliveredAt']),
+      readAt: serializer.fromJson<DateTime?>(json['readAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'chatId': serializer.toJson<String>(chatId),
+      'personId': serializer.toJson<String>(personId),
+      'deliveredAt': serializer.toJson<DateTime?>(deliveredAt),
+      'readAt': serializer.toJson<DateTime?>(readAt),
+    };
+  }
+
+  ChatRead copyWith({
+    String? chatId,
+    String? personId,
+    Value<DateTime?> deliveredAt = const Value.absent(),
+    Value<DateTime?> readAt = const Value.absent(),
+  }) => ChatRead(
+    chatId: chatId ?? this.chatId,
+    personId: personId ?? this.personId,
+    deliveredAt: deliveredAt.present ? deliveredAt.value : this.deliveredAt,
+    readAt: readAt.present ? readAt.value : this.readAt,
+  );
+  ChatRead copyWithCompanion(ChatReadsCompanion data) {
+    return ChatRead(
+      chatId: data.chatId.present ? data.chatId.value : this.chatId,
+      personId: data.personId.present ? data.personId.value : this.personId,
+      deliveredAt: data.deliveredAt.present
+          ? data.deliveredAt.value
+          : this.deliveredAt,
+      readAt: data.readAt.present ? data.readAt.value : this.readAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChatRead(')
+          ..write('chatId: $chatId, ')
+          ..write('personId: $personId, ')
+          ..write('deliveredAt: $deliveredAt, ')
+          ..write('readAt: $readAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(chatId, personId, deliveredAt, readAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ChatRead &&
+          other.chatId == this.chatId &&
+          other.personId == this.personId &&
+          other.deliveredAt == this.deliveredAt &&
+          other.readAt == this.readAt);
+}
+
+class ChatReadsCompanion extends UpdateCompanion<ChatRead> {
+  final Value<String> chatId;
+  final Value<String> personId;
+  final Value<DateTime?> deliveredAt;
+  final Value<DateTime?> readAt;
+  final Value<int> rowid;
+  const ChatReadsCompanion({
+    this.chatId = const Value.absent(),
+    this.personId = const Value.absent(),
+    this.deliveredAt = const Value.absent(),
+    this.readAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ChatReadsCompanion.insert({
+    required String chatId,
+    required String personId,
+    this.deliveredAt = const Value.absent(),
+    this.readAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : chatId = Value(chatId),
+       personId = Value(personId);
+  static Insertable<ChatRead> custom({
+    Expression<String>? chatId,
+    Expression<String>? personId,
+    Expression<DateTime>? deliveredAt,
+    Expression<DateTime>? readAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (chatId != null) 'chat_id': chatId,
+      if (personId != null) 'person_id': personId,
+      if (deliveredAt != null) 'delivered_at': deliveredAt,
+      if (readAt != null) 'read_at': readAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ChatReadsCompanion copyWith({
+    Value<String>? chatId,
+    Value<String>? personId,
+    Value<DateTime?>? deliveredAt,
+    Value<DateTime?>? readAt,
+    Value<int>? rowid,
+  }) {
+    return ChatReadsCompanion(
+      chatId: chatId ?? this.chatId,
+      personId: personId ?? this.personId,
+      deliveredAt: deliveredAt ?? this.deliveredAt,
+      readAt: readAt ?? this.readAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (chatId.present) {
+      map['chat_id'] = Variable<String>(chatId.value);
+    }
+    if (personId.present) {
+      map['person_id'] = Variable<String>(personId.value);
+    }
+    if (deliveredAt.present) {
+      map['delivered_at'] = Variable<DateTime>(deliveredAt.value);
+    }
+    if (readAt.present) {
+      map['read_at'] = Variable<DateTime>(readAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChatReadsCompanion(')
+          ..write('chatId: $chatId, ')
+          ..write('personId: $personId, ')
+          ..write('deliveredAt: $deliveredAt, ')
+          ..write('readAt: $readAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $PersonClaimsTable extends PersonClaims
     with TableInfo<$PersonClaimsTable, PersonClaim> {
   @override
@@ -3590,6 +3908,17 @@ class $PersonsTable extends Persons with TableInfo<$PersonsTable, Person> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _givenNameMeta = const VerificationMeta(
+    'givenName',
+  );
+  @override
+  late final GeneratedColumn<String> givenName = GeneratedColumn<String>(
+    'given_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _notesMeta = const VerificationMeta('notes');
   @override
   late final GeneratedColumn<String> notes = GeneratedColumn<String>(
@@ -3621,6 +3950,7 @@ class $PersonsTable extends Persons with TableInfo<$PersonsTable, Person> {
     treeOnly,
     createdAt,
     gender,
+    givenName,
     notes,
     grampsRef,
   ];
@@ -3693,6 +4023,12 @@ class $PersonsTable extends Persons with TableInfo<$PersonsTable, Person> {
         gender.isAcceptableOrUnknown(data['gender']!, _genderMeta),
       );
     }
+    if (data.containsKey('given_name')) {
+      context.handle(
+        _givenNameMeta,
+        givenName.isAcceptableOrUnknown(data['given_name']!, _givenNameMeta),
+      );
+    }
     if (data.containsKey('notes')) {
       context.handle(
         _notesMeta,
@@ -3750,6 +4086,10 @@ class $PersonsTable extends Persons with TableInfo<$PersonsTable, Person> {
         DriftSqlType.string,
         data['${effectivePrefix}gender'],
       ),
+      givenName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}given_name'],
+      ),
       notes: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}notes'],
@@ -3783,6 +4123,10 @@ class Person extends DataClass implements Insertable<Person> {
   /// 'M', 'F' o null (sin dato). Lo usa el árbol para decir padre/madre.
   final String? gender;
 
+  /// El nombre de pila, si se escribió aparte de los apellidos ([name] es
+  /// siempre el nombre completo).
+  final String? givenName;
+
   /// Notas de la historia familiar (p. ej. importadas de Gramps).
   final String? notes;
 
@@ -3799,6 +4143,7 @@ class Person extends DataClass implements Insertable<Person> {
     required this.treeOnly,
     required this.createdAt,
     this.gender,
+    this.givenName,
     this.notes,
     this.grampsRef,
   });
@@ -3821,6 +4166,9 @@ class Person extends DataClass implements Insertable<Person> {
     map['created_at'] = Variable<DateTime>(createdAt);
     if (!nullToAbsent || gender != null) {
       map['gender'] = Variable<String>(gender);
+    }
+    if (!nullToAbsent || givenName != null) {
+      map['given_name'] = Variable<String>(givenName);
     }
     if (!nullToAbsent || notes != null) {
       map['notes'] = Variable<String>(notes);
@@ -3850,6 +4198,9 @@ class Person extends DataClass implements Insertable<Person> {
       gender: gender == null && nullToAbsent
           ? const Value.absent()
           : Value(gender),
+      givenName: givenName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(givenName),
       notes: notes == null && nullToAbsent
           ? const Value.absent()
           : Value(notes),
@@ -3874,6 +4225,7 @@ class Person extends DataClass implements Insertable<Person> {
       treeOnly: serializer.fromJson<bool>(json['treeOnly']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       gender: serializer.fromJson<String?>(json['gender']),
+      givenName: serializer.fromJson<String?>(json['givenName']),
       notes: serializer.fromJson<String?>(json['notes']),
       grampsRef: serializer.fromJson<String?>(json['grampsRef']),
     );
@@ -3891,6 +4243,7 @@ class Person extends DataClass implements Insertable<Person> {
       'treeOnly': serializer.toJson<bool>(treeOnly),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'gender': serializer.toJson<String?>(gender),
+      'givenName': serializer.toJson<String?>(givenName),
       'notes': serializer.toJson<String?>(notes),
       'grampsRef': serializer.toJson<String?>(grampsRef),
     };
@@ -3906,6 +4259,7 @@ class Person extends DataClass implements Insertable<Person> {
     bool? treeOnly,
     DateTime? createdAt,
     Value<String?> gender = const Value.absent(),
+    Value<String?> givenName = const Value.absent(),
     Value<String?> notes = const Value.absent(),
     Value<String?> grampsRef = const Value.absent(),
   }) => Person(
@@ -3918,6 +4272,7 @@ class Person extends DataClass implements Insertable<Person> {
     treeOnly: treeOnly ?? this.treeOnly,
     createdAt: createdAt ?? this.createdAt,
     gender: gender.present ? gender.value : this.gender,
+    givenName: givenName.present ? givenName.value : this.givenName,
     notes: notes.present ? notes.value : this.notes,
     grampsRef: grampsRef.present ? grampsRef.value : this.grampsRef,
   );
@@ -3932,6 +4287,7 @@ class Person extends DataClass implements Insertable<Person> {
       treeOnly: data.treeOnly.present ? data.treeOnly.value : this.treeOnly,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       gender: data.gender.present ? data.gender.value : this.gender,
+      givenName: data.givenName.present ? data.givenName.value : this.givenName,
       notes: data.notes.present ? data.notes.value : this.notes,
       grampsRef: data.grampsRef.present ? data.grampsRef.value : this.grampsRef,
     );
@@ -3949,6 +4305,7 @@ class Person extends DataClass implements Insertable<Person> {
           ..write('treeOnly: $treeOnly, ')
           ..write('createdAt: $createdAt, ')
           ..write('gender: $gender, ')
+          ..write('givenName: $givenName, ')
           ..write('notes: $notes, ')
           ..write('grampsRef: $grampsRef')
           ..write(')'))
@@ -3966,6 +4323,7 @@ class Person extends DataClass implements Insertable<Person> {
     treeOnly,
     createdAt,
     gender,
+    givenName,
     notes,
     grampsRef,
   );
@@ -3982,6 +4340,7 @@ class Person extends DataClass implements Insertable<Person> {
           other.treeOnly == this.treeOnly &&
           other.createdAt == this.createdAt &&
           other.gender == this.gender &&
+          other.givenName == this.givenName &&
           other.notes == this.notes &&
           other.grampsRef == this.grampsRef);
 }
@@ -3996,6 +4355,7 @@ class PersonsCompanion extends UpdateCompanion<Person> {
   final Value<bool> treeOnly;
   final Value<DateTime> createdAt;
   final Value<String?> gender;
+  final Value<String?> givenName;
   final Value<String?> notes;
   final Value<String?> grampsRef;
   final Value<int> rowid;
@@ -4009,6 +4369,7 @@ class PersonsCompanion extends UpdateCompanion<Person> {
     this.treeOnly = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.gender = const Value.absent(),
+    this.givenName = const Value.absent(),
     this.notes = const Value.absent(),
     this.grampsRef = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -4023,6 +4384,7 @@ class PersonsCompanion extends UpdateCompanion<Person> {
     this.treeOnly = const Value.absent(),
     required DateTime createdAt,
     this.gender = const Value.absent(),
+    this.givenName = const Value.absent(),
     this.notes = const Value.absent(),
     this.grampsRef = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -4039,6 +4401,7 @@ class PersonsCompanion extends UpdateCompanion<Person> {
     Expression<bool>? treeOnly,
     Expression<DateTime>? createdAt,
     Expression<String>? gender,
+    Expression<String>? givenName,
     Expression<String>? notes,
     Expression<String>? grampsRef,
     Expression<int>? rowid,
@@ -4053,6 +4416,7 @@ class PersonsCompanion extends UpdateCompanion<Person> {
       if (treeOnly != null) 'tree_only': treeOnly,
       if (createdAt != null) 'created_at': createdAt,
       if (gender != null) 'gender': gender,
+      if (givenName != null) 'given_name': givenName,
       if (notes != null) 'notes': notes,
       if (grampsRef != null) 'gramps_ref': grampsRef,
       if (rowid != null) 'rowid': rowid,
@@ -4069,6 +4433,7 @@ class PersonsCompanion extends UpdateCompanion<Person> {
     Value<bool>? treeOnly,
     Value<DateTime>? createdAt,
     Value<String?>? gender,
+    Value<String?>? givenName,
     Value<String?>? notes,
     Value<String?>? grampsRef,
     Value<int>? rowid,
@@ -4083,6 +4448,7 @@ class PersonsCompanion extends UpdateCompanion<Person> {
       treeOnly: treeOnly ?? this.treeOnly,
       createdAt: createdAt ?? this.createdAt,
       gender: gender ?? this.gender,
+      givenName: givenName ?? this.givenName,
       notes: notes ?? this.notes,
       grampsRef: grampsRef ?? this.grampsRef,
       rowid: rowid ?? this.rowid,
@@ -4119,6 +4485,9 @@ class PersonsCompanion extends UpdateCompanion<Person> {
     if (gender.present) {
       map['gender'] = Variable<String>(gender.value);
     }
+    if (givenName.present) {
+      map['given_name'] = Variable<String>(givenName.value);
+    }
     if (notes.present) {
       map['notes'] = Variable<String>(notes.value);
     }
@@ -4143,6 +4512,7 @@ class PersonsCompanion extends UpdateCompanion<Person> {
           ..write('treeOnly: $treeOnly, ')
           ..write('createdAt: $createdAt, ')
           ..write('gender: $gender, ')
+          ..write('givenName: $givenName, ')
           ..write('notes: $notes, ')
           ..write('grampsRef: $grampsRef, ')
           ..write('rowid: $rowid')
@@ -18704,6 +19074,21 @@ class $ChatMessagesTable extends ChatMessages
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _forwardedMeta = const VerificationMeta(
+    'forwarded',
+  );
+  @override
+  late final GeneratedColumn<bool> forwarded = GeneratedColumn<bool>(
+    'forwarded',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("forwarded" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -18718,6 +19103,7 @@ class $ChatMessagesTable extends ChatMessages
     fileName,
     createdAt,
     deletedAt,
+    forwarded,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -18816,6 +19202,12 @@ class $ChatMessagesTable extends ChatMessages
         deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
       );
     }
+    if (data.containsKey('forwarded')) {
+      context.handle(
+        _forwardedMeta,
+        forwarded.isAcceptableOrUnknown(data['forwarded']!, _forwardedMeta),
+      );
+    }
     return context;
   }
 
@@ -18873,6 +19265,10 @@ class $ChatMessagesTable extends ChatMessages
         DriftSqlType.dateTime,
         data['${effectivePrefix}deleted_at'],
       ),
+      forwarded: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}forwarded'],
+      )!,
     );
   }
 
@@ -18895,6 +19291,7 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
   final String? fileName;
   final DateTime createdAt;
   final DateTime? deletedAt;
+  final bool forwarded;
   const ChatMessage({
     required this.id,
     required this.chatId,
@@ -18908,6 +19305,7 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
     this.fileName,
     required this.createdAt,
     this.deletedAt,
+    required this.forwarded,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -18938,6 +19336,7 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
     }
+    map['forwarded'] = Variable<bool>(forwarded);
     return map;
   }
 
@@ -18969,6 +19368,7 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      forwarded: Value(forwarded),
     );
   }
 
@@ -18992,6 +19392,7 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
       fileName: serializer.fromJson<String?>(json['fileName']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      forwarded: serializer.fromJson<bool>(json['forwarded']),
     );
   }
   @override
@@ -19010,6 +19411,7 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
       'fileName': serializer.toJson<String?>(fileName),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'forwarded': serializer.toJson<bool>(forwarded),
     };
   }
 
@@ -19026,6 +19428,7 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
     Value<String?> fileName = const Value.absent(),
     DateTime? createdAt,
     Value<DateTime?> deletedAt = const Value.absent(),
+    bool? forwarded,
   }) => ChatMessage(
     id: id ?? this.id,
     chatId: chatId ?? this.chatId,
@@ -19039,6 +19442,7 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
     fileName: fileName.present ? fileName.value : this.fileName,
     createdAt: createdAt ?? this.createdAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    forwarded: forwarded ?? this.forwarded,
   );
   ChatMessage copyWithCompanion(ChatMessagesCompanion data) {
     return ChatMessage(
@@ -19058,6 +19462,7 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
       fileName: data.fileName.present ? data.fileName.value : this.fileName,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      forwarded: data.forwarded.present ? data.forwarded.value : this.forwarded,
     );
   }
 
@@ -19075,7 +19480,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
           ..write('filePath: $filePath, ')
           ..write('fileName: $fileName, ')
           ..write('createdAt: $createdAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('forwarded: $forwarded')
           ..write(')'))
         .toString();
   }
@@ -19094,6 +19500,7 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
     fileName,
     createdAt,
     deletedAt,
+    forwarded,
   );
   @override
   bool operator ==(Object other) =>
@@ -19110,7 +19517,8 @@ class ChatMessage extends DataClass implements Insertable<ChatMessage> {
           other.filePath == this.filePath &&
           other.fileName == this.fileName &&
           other.createdAt == this.createdAt &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.forwarded == this.forwarded);
 }
 
 class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
@@ -19126,6 +19534,7 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
   final Value<String?> fileName;
   final Value<DateTime> createdAt;
   final Value<DateTime?> deletedAt;
+  final Value<bool> forwarded;
   final Value<int> rowid;
   const ChatMessagesCompanion({
     this.id = const Value.absent(),
@@ -19140,6 +19549,7 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
     this.fileName = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.forwarded = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ChatMessagesCompanion.insert({
@@ -19155,6 +19565,7 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
     this.fileName = const Value.absent(),
     required DateTime createdAt,
     this.deletedAt = const Value.absent(),
+    this.forwarded = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        chatId = Value(chatId),
@@ -19174,6 +19585,7 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
     Expression<String>? fileName,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? deletedAt,
+    Expression<bool>? forwarded,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -19190,6 +19602,7 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
       if (fileName != null) 'file_name': fileName,
       if (createdAt != null) 'created_at': createdAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (forwarded != null) 'forwarded': forwarded,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -19207,6 +19620,7 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
     Value<String?>? fileName,
     Value<DateTime>? createdAt,
     Value<DateTime?>? deletedAt,
+    Value<bool>? forwarded,
     Value<int>? rowid,
   }) {
     return ChatMessagesCompanion(
@@ -19222,6 +19636,7 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
       fileName: fileName ?? this.fileName,
       createdAt: createdAt ?? this.createdAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      forwarded: forwarded ?? this.forwarded,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -19265,6 +19680,9 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
     }
+    if (forwarded.present) {
+      map['forwarded'] = Variable<bool>(forwarded.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -19286,6 +19704,7 @@ class ChatMessagesCompanion extends UpdateCompanion<ChatMessage> {
           ..write('fileName: $fileName, ')
           ..write('createdAt: $createdAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('forwarded: $forwarded, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -20091,6 +20510,7 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
+  late final $ChatReadsTable chatReads = $ChatReadsTable(this);
   late final $PersonClaimsTable personClaims = $PersonClaimsTable(this);
   late final $PersonFactsTable personFacts = $PersonFactsTable(this);
   late final $PersonLocationsTable personLocations = $PersonLocationsTable(
@@ -20160,6 +20580,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
+    chatReads,
     personClaims,
     personFacts,
     personLocations,
@@ -20211,6 +20632,190 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   ];
 }
 
+typedef $$ChatReadsTableCreateCompanionBuilder = ChatReadsCompanion Function({
+  required String chatId,
+  required String personId,
+  Value<DateTime?> deliveredAt,
+  Value<DateTime?> readAt,
+  Value<int> rowid,
+});
+typedef $$ChatReadsTableUpdateCompanionBuilder = ChatReadsCompanion Function({
+  Value<String> chatId,
+  Value<String> personId,
+  Value<DateTime?> deliveredAt,
+  Value<DateTime?> readAt,
+  Value<int> rowid,
+});
+
+class $$ChatReadsTableFilterComposer
+    extends Composer<_$AppDatabase, $ChatReadsTable> {
+  $$ChatReadsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get chatId => $composableBuilder(
+    column: $table.chatId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get personId => $composableBuilder(
+    column: $table.personId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deliveredAt => $composableBuilder(
+    column: $table.deliveredAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get readAt => $composableBuilder(
+    column: $table.readAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ChatReadsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ChatReadsTable> {
+  $$ChatReadsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get chatId => $composableBuilder(
+    column: $table.chatId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get personId => $composableBuilder(
+    column: $table.personId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deliveredAt => $composableBuilder(
+    column: $table.deliveredAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get readAt => $composableBuilder(
+    column: $table.readAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ChatReadsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ChatReadsTable> {
+  $$ChatReadsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get chatId =>
+      $composableBuilder(column: $table.chatId, builder: (column) => column);
+
+  GeneratedColumn<String> get personId =>
+      $composableBuilder(column: $table.personId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deliveredAt => $composableBuilder(
+    column: $table.deliveredAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get readAt =>
+      $composableBuilder(column: $table.readAt, builder: (column) => column);
+}
+
+class $$ChatReadsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ChatReadsTable,
+          ChatRead,
+          $$ChatReadsTableFilterComposer,
+          $$ChatReadsTableOrderingComposer,
+          $$ChatReadsTableAnnotationComposer,
+          $$ChatReadsTableCreateCompanionBuilder,
+          $$ChatReadsTableUpdateCompanionBuilder,
+          (ChatRead, BaseReferences<_$AppDatabase, $ChatReadsTable, ChatRead>),
+          ChatRead,
+          PrefetchHooks Function()
+        > {
+  $$ChatReadsTableTableManager(_$AppDatabase db, $ChatReadsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ChatReadsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ChatReadsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ChatReadsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> chatId = const Value.absent(),
+                Value<String> personId = const Value.absent(),
+                Value<DateTime?> deliveredAt = const Value.absent(),
+                Value<DateTime?> readAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ChatReadsCompanion(
+                chatId: chatId,
+                personId: personId,
+                deliveredAt: deliveredAt,
+                readAt: readAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String chatId,
+                required String personId,
+                Value<DateTime?> deliveredAt = const Value.absent(),
+                Value<DateTime?> readAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ChatReadsCompanion.insert(
+                chatId: chatId,
+                personId: personId,
+                deliveredAt: deliveredAt,
+                readAt: readAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ChatReadsTable, ChatRead>(table),
+                  BaseReferences<_$AppDatabase, $ChatReadsTable, ChatRead>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ChatReadsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ChatReadsTable,
+      ChatRead,
+      $$ChatReadsTableFilterComposer,
+      $$ChatReadsTableOrderingComposer,
+      $$ChatReadsTableAnnotationComposer,
+      $$ChatReadsTableCreateCompanionBuilder,
+      $$ChatReadsTableUpdateCompanionBuilder,
+      (ChatRead, BaseReferences<_$AppDatabase, $ChatReadsTable, ChatRead>),
+      ChatRead,
+      PrefetchHooks Function()
+    >;
 typedef $$PersonClaimsTableCreateCompanionBuilder =
     PersonClaimsCompanion Function({
       required String id,
@@ -22172,6 +22777,7 @@ typedef $$PersonsTableCreateCompanionBuilder = PersonsCompanion Function({
   Value<bool> treeOnly,
   required DateTime createdAt,
   Value<String?> gender,
+  Value<String?> givenName,
   Value<String?> notes,
   Value<String?> grampsRef,
   Value<int> rowid,
@@ -22186,6 +22792,7 @@ typedef $$PersonsTableUpdateCompanionBuilder = PersonsCompanion Function({
   Value<bool> treeOnly,
   Value<DateTime> createdAt,
   Value<String?> gender,
+  Value<String?> givenName,
   Value<String?> notes,
   Value<String?> grampsRef,
   Value<int> rowid,
@@ -22242,6 +22849,11 @@ class $$PersonsTableFilterComposer
 
   ColumnFilters<String> get gender => $composableBuilder(
     column: $table.gender,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get givenName => $composableBuilder(
+    column: $table.givenName,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -22310,6 +22922,11 @@ class $$PersonsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get givenName => $composableBuilder(
+    column: $table.givenName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get notes => $composableBuilder(
     column: $table.notes,
     builder: (column) => ColumnOrderings(column),
@@ -22357,6 +22974,9 @@ class $$PersonsTableAnnotationComposer
   GeneratedColumn<String> get gender =>
       $composableBuilder(column: $table.gender, builder: (column) => column);
 
+  GeneratedColumn<String> get givenName =>
+      $composableBuilder(column: $table.givenName, builder: (column) => column);
+
   GeneratedColumn<String> get notes =>
       $composableBuilder(column: $table.notes, builder: (column) => column);
 
@@ -22401,6 +23021,7 @@ class $$PersonsTableTableManager
                 Value<bool> treeOnly = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String?> gender = const Value.absent(),
+                Value<String?> givenName = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 Value<String?> grampsRef = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -22414,6 +23035,7 @@ class $$PersonsTableTableManager
                 treeOnly: treeOnly,
                 createdAt: createdAt,
                 gender: gender,
+                givenName: givenName,
                 notes: notes,
                 grampsRef: grampsRef,
                 rowid: rowid,
@@ -22429,6 +23051,7 @@ class $$PersonsTableTableManager
                 Value<bool> treeOnly = const Value.absent(),
                 required DateTime createdAt,
                 Value<String?> gender = const Value.absent(),
+                Value<String?> givenName = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 Value<String?> grampsRef = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -22442,6 +23065,7 @@ class $$PersonsTableTableManager
                 treeOnly: treeOnly,
                 createdAt: createdAt,
                 gender: gender,
+                givenName: givenName,
                 notes: notes,
                 grampsRef: grampsRef,
                 rowid: rowid,
@@ -30326,6 +30950,7 @@ typedef $$ChatMessagesTableCreateCompanionBuilder =
       Value<String?> fileName,
       required DateTime createdAt,
       Value<DateTime?> deletedAt,
+      Value<bool> forwarded,
       Value<int> rowid,
     });
 typedef $$ChatMessagesTableUpdateCompanionBuilder =
@@ -30342,6 +30967,7 @@ typedef $$ChatMessagesTableUpdateCompanionBuilder =
       Value<String?> fileName,
       Value<DateTime> createdAt,
       Value<DateTime?> deletedAt,
+      Value<bool> forwarded,
       Value<int> rowid,
     });
 
@@ -30411,6 +31037,11 @@ class $$ChatMessagesTableFilterComposer
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get forwarded => $composableBuilder(
+    column: $table.forwarded,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -30483,6 +31114,11 @@ class $$ChatMessagesTableOrderingComposer
     column: $table.deletedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get forwarded => $composableBuilder(
+    column: $table.forwarded,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ChatMessagesTableAnnotationComposer
@@ -30533,6 +31169,9 @@ class $$ChatMessagesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get forwarded =>
+      $composableBuilder(column: $table.forwarded, builder: (column) => column);
 }
 
 class $$ChatMessagesTableTableManager
@@ -30578,6 +31217,7 @@ class $$ChatMessagesTableTableManager
                 Value<String?> fileName = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<bool> forwarded = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ChatMessagesCompanion(
                 id: id,
@@ -30592,6 +31232,7 @@ class $$ChatMessagesTableTableManager
                 fileName: fileName,
                 createdAt: createdAt,
                 deletedAt: deletedAt,
+                forwarded: forwarded,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -30608,6 +31249,7 @@ class $$ChatMessagesTableTableManager
                 Value<String?> fileName = const Value.absent(),
                 required DateTime createdAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<bool> forwarded = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ChatMessagesCompanion.insert(
                 id: id,
@@ -30622,6 +31264,7 @@ class $$ChatMessagesTableTableManager
                 fileName: fileName,
                 createdAt: createdAt,
                 deletedAt: deletedAt,
+                forwarded: forwarded,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -31166,6 +31809,8 @@ typedef $$SettingsTableProcessedTableManager =
 class $AppDatabaseManager {
   final _$AppDatabase _db;
   $AppDatabaseManager(this._db);
+  $$ChatReadsTableTableManager get chatReads =>
+      $$ChatReadsTableTableManager(_db, _db.chatReads);
   $$PersonClaimsTableTableManager get personClaims =>
       $$PersonClaimsTableTableManager(_db, _db.personClaims);
   $$PersonFactsTableTableManager get personFacts =>
