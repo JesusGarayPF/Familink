@@ -398,6 +398,64 @@ class _WishesTile extends ConsumerWidget {
   }
 }
 
+/// Lo que se sabe de su vida (nacimiento, boda, entierro…) y sus notas,
+/// normalmente importado de un árbol de Gramps.
+class _FamilyHistory extends ConsumerWidget {
+  const _FamilyHistory({required this.person});
+  final Person person;
+
+  static const _labels = {
+    'birth': ('Nacimiento', Icons.child_friendly_outlined),
+    'baptism': ('Bautizo', Icons.water_drop_outlined),
+    'marriage': ('Boda', Icons.favorite_border),
+    'divorce': ('Divorcio', Icons.heart_broken_outlined),
+    'death': ('Fallecimiento', Icons.local_florist_outlined),
+    'burial': ('Entierro', Icons.park_outlined),
+    'emigration': ('Emigró', Icons.flight_takeoff),
+    'immigration': ('Llegó', Icons.flight_land),
+    'engagement': ('Compromiso', Icons.diamond_outlined),
+    'occupation': ('Oficio', Icons.work_outline),
+    'residence': ('Vivió en', Icons.home_outlined),
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tree = ref.watch(treeProvider).value;
+    return StreamBuilder<List<PersonFact>>(
+      stream: ref.watch(repoProvider).watchFacts(person.id),
+      builder: (context, snap) {
+        final facts = snap.data ?? const <PersonFact>[];
+        final notes = person.notes?.trim() ?? '';
+        if (facts.isEmpty && notes.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SectionTitle('Su historia en el árbol'),
+            for (final f in facts)
+              ListTile(
+                leading: Icon(_labels[f.kind]?.$2 ?? Icons.history_edu_outlined),
+                title: Text([
+                  _labels[f.kind]?.$1 ?? f.kind,
+                  if (f.withPersonId != null && tree?.persons[f.withPersonId] != null)
+                    'con ${tree!.persons[f.withPersonId]!.name}',
+                  if (f.dateText != null) '· ${f.dateText}',
+                ].join(' ')),
+                subtitle: f.place == null && f.description == null
+                    ? null
+                    : Text([if (f.place != null) f.place!, if (f.description != null) f.description!].join('\n')),
+              ),
+            if (notes.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Text(notes, style: Theme.of(context).textTheme.bodyLarge),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _Details extends ConsumerWidget {
   const _Details({required this.pv, required this.isMe});
   final PersonView pv;
@@ -423,6 +481,7 @@ class _Details extends ConsumerWidget {
           leading: const Icon(Icons.event_available_outlined),
           title: Text('En la familia desde el ${fmtDay(pv.membership.joinedAt)}'),
         ),
+        _FamilyHistory(person: p),
         if (session.isAdmin && !isMe && pv.hasAccount)
           SwitchListTile(
             secondary: const Icon(Icons.admin_panel_settings_outlined),

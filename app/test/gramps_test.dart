@@ -1,0 +1,124 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:red_familiar/data/database.dart';
+import 'package:red_familiar/data/gramps.dart';
+
+import 'features_test.dart' show Fam;
+
+const _sample = '''<?xml version="1.0" encoding="UTF-8"?>
+<database xmlns="http://gramps-project.org/xml/1.7.1/">
+  <events>
+    <event handle="_e1" id="E1"><type>Birth</type><dateval val="1934-06-27"/><place hlink="_p1"/></event>
+    <event handle="_e2" id="E2"><type>Death</type><dateval val="2019-01-27"/></event>
+    <event handle="_e3" id="E3"><type>Birth</type><dateval val="1680" type="about"/></event>
+    <event handle="_e4" id="E4"><type>Marriage</type><dateval val="1958-05"/><place hlink="_p1"/></event>
+    <event handle="_e5" id="E5"><type>Birth</type><dateval val="1960-02-03"/></event>
+  </events>
+  <people>
+    <person handle="_a" id="I1"><gender>F</gender>
+      <name type="Birth Name"><first>Rosario</first><surname>Ferrer</surname><surname prim="0">Lluch</surname></name>
+      <eventref hlink="_e1" role="Primary"/><eventref hlink="_e2" role="Primary"/><noteref hlink="_n1"/></person>
+    <person handle="_b" id="I2"><gender>M</gender>
+      <name type="Birth Name"><first>Tomás</first><surname prefix="de">Valverde</surname></name>
+      <eventref hlink="_e3" role="Primary"/></person>
+    <person handle="_c" id="I3"><gender>M</gender>
+      <name type="Birth Name"><first>Daniel</first><surname>Robles</surname><surname>Ferrer</surname></name>
+      <eventref hlink="_e5" role="Primary"/></person>
+    <person handle="_d" id="I4"><gender>M</gender>
+      <name type="Birth Name"><first>Luis</first><surname>Soler</surname></name></person>
+    <person handle="_e" id="I5"><gender>M</gender>
+      <name type="Birth Name"><first>Luis</first><surname>Soler</surname></name></person>
+  </people>
+  <families>
+    <family handle="_f1" id="F1"><rel type="Married"/><father hlink="_b"/><mother hlink="_a"/>
+      <eventref hlink="_e4" role="Family"/><childref hlink="_c"/></family>
+  </families>
+  <places>
+    <placeobj handle="_p1" id="P1" type="City"><pname value="Alcoy"/><placeref hlink="_p2"/></placeobj>
+    <placeobj handle="_p2" id="P2" type="Country"><pname value="España"/></placeobj>
+  </places>
+  <notes><note handle="_n1" id="N1" type="Person Note"><text>Le encantaba coser.</text></note></notes>
+</database>''';
+
+void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+
+  test('Gramps: lee personas, fechas, lugares, notas y familias (también en gzip)', () {
+    final g = parseGramps(grampsText(gzip.encode(utf8.encode(_sample))));
+    final v = g.persons['_a']!;
+    expect(v.name, 'Rosario Ferrer Lluch');
+    expect(v.gender, 'F');
+    expect(v.birth, DateTime(1934, 6, 27));
+    expect(v.deceased, isTrue);
+    expect(v.notes, ['Le encantaba coser.']);
+    expect(v.facts.first.place, 'Alcoy, España');
+    expect(v.facts.first.dateText, '27 jun 1934');
+    final gab = g.persons['_b']!;
+    expect(gab.name, 'Tomás de Valverde');
+    expect(gab.facts.single.dateText, 'hacia 1680');
+    expect(gab.birth, isNull, reason: 'una fecha aproximada no inventa cumpleaños');
+    expect(g.families.single.facts.single.dateText, 'may 1958');
+    expect(g.families.single.children, ['_c']);
+  });
+
+  test('Gramps: importar solo añade; completa a quien ya está sin cambiar sus datos', () async {
+    final f = await Fam.create(); // «Daniel», sin apellidos
+    await (f.db.update(f.db.persons)..where((t) => t.id.equals(f.s.person.id)))
+        .write(const PersonsCompanion(name: Value('Daniel Robles')));
+    final rosario = await f.addPerson('Rosario Ferrer');
+    await (f.db.update(f.db.persons)..where((t) => t.id.equals(rosario)))
+        .write(const PersonsCompanion(notes: Value('Lo que ya había')));
+    final pepe = await f.addPerson('Luis Soler');
+    final before = (await f.db.select(f.db.persons).get()).length;
+
+    final g = parseGramps(_sample);
+    final r = await f.repo.importGramps(f.s, g);
+    expect(r.matched, 2, reason: 'Daniel y Rosario ya estaban');
+    expect(r.created, 3, reason: 'Tomás y los dos Luis Soler (repetidos en el archivo, no se adivina)');
+
+    final all = await f.db.select(f.db.persons).get();
+    expect(all.length, before + 3, reason: 'nadie se borra');
+    final v = all.firstWhere((p) => p.id == rosario);
+    expect(v.name, 'Rosario Ferrer', reason: 'el nombre de la app no se cambia');
+    expect(v.notes, 'Lo que ya había', reason: 'lo que ya había no se pisa');
+    expect(v.birthDate, DateTime(1934, 6, 27));
+    expect(v.deceased, isTrue);
+    expect(v.gender, 'F');
+    expect(all.firstWhere((p) => p.id == pepe).grampsRef, isNull);
+    final me = all.firstWhere((p) => p.id == f.s.person.id);
+    expect(me.birthDate, DateTime(1960, 2, 3));
+
+    final facts = await f.repo.watchFacts(rosario).first;
+    expect(facts.map((x) => x.kind), containsAll(['birth', 'death', 'marriage']));
+    final tree = await f.repo.watchTree(f.s.family.id).first;
+    expect(tree.parentsOf(f.s.person.id).length, 2);
+
+    // Volver a importar no duplica nada.
+    final again = await f.repo.importGramps(f.s, g);
+    expect(again.created, 0);
+    expect(again.matched, 5);
+    expect(again.facts, 0);
+    expect((await f.db.select(f.db.persons).get()).length, before + 3);
+    await f.close();
+  });
+
+  final real = File('../arbol-real.gramps');
+  test('Gramps: el árbol Árbol real completo', () async {
+    final g = parseGramps(grampsText(await real.readAsBytes()));
+    expect(g.persons.length, 406);
+    expect(g.families.length, 133);
+    expect(g.persons.values.where((p) => p.name.isEmpty), isEmpty);
+    final f = await Fam.create();
+    final r = await f.repo.importGramps(f.s, g);
+    expect(r.created + r.matched, 406);
+    final again = await f.repo.importGramps(f.s, g);
+    expect(again.created, 0);
+    expect(again.facts, 0);
+    // ignore: avoid_print
+    print('Árbol real: ${r.created} nuevas, ${r.matched} ya estaban, ${r.links} parentescos, ${r.facts} hechos');
+    await f.close();
+  }, skip: real.existsSync() ? false : 'El archivo de la familia no está en el repositorio');
+}

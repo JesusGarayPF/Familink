@@ -3,6 +3,634 @@
 part of 'database.dart';
 
 // ignore_for_file: type=lint
+class $PersonFactsTable extends PersonFacts
+    with TableInfo<$PersonFactsTable, PersonFact> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PersonFactsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _personIdMeta = const VerificationMeta(
+    'personId',
+  );
+  @override
+  late final GeneratedColumn<String> personId = GeneratedColumn<String>(
+    'person_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dateTextMeta = const VerificationMeta(
+    'dateText',
+  );
+  @override
+  late final GeneratedColumn<String> dateText = GeneratedColumn<String>(
+    'date_text',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sortDateMeta = const VerificationMeta(
+    'sortDate',
+  );
+  @override
+  late final GeneratedColumn<String> sortDate = GeneratedColumn<String>(
+    'sort_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _placeMeta = const VerificationMeta('place');
+  @override
+  late final GeneratedColumn<String> place = GeneratedColumn<String>(
+    'place',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _withPersonIdMeta = const VerificationMeta(
+    'withPersonId',
+  );
+  @override
+  late final GeneratedColumn<String> withPersonId = GeneratedColumn<String>(
+    'with_person_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    personId,
+    kind,
+    dateText,
+    sortDate,
+    place,
+    description,
+    withPersonId,
+    createdAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'person_facts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PersonFact> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('person_id')) {
+      context.handle(
+        _personIdMeta,
+        personId.isAcceptableOrUnknown(data['person_id']!, _personIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_personIdMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('date_text')) {
+      context.handle(
+        _dateTextMeta,
+        dateText.isAcceptableOrUnknown(data['date_text']!, _dateTextMeta),
+      );
+    }
+    if (data.containsKey('sort_date')) {
+      context.handle(
+        _sortDateMeta,
+        sortDate.isAcceptableOrUnknown(data['sort_date']!, _sortDateMeta),
+      );
+    }
+    if (data.containsKey('place')) {
+      context.handle(
+        _placeMeta,
+        place.isAcceptableOrUnknown(data['place']!, _placeMeta),
+      );
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('with_person_id')) {
+      context.handle(
+        _withPersonIdMeta,
+        withPersonId.isAcceptableOrUnknown(
+          data['with_person_id']!,
+          _withPersonIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PersonFact map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PersonFact(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      personId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}person_id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      dateText: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}date_text'],
+      ),
+      sortDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sort_date'],
+      ),
+      place: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}place'],
+      ),
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      ),
+      withPersonId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}with_person_id'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $PersonFactsTable createAlias(String alias) {
+    return $PersonFactsTable(attachedDatabase, alias);
+  }
+}
+
+class PersonFact extends DataClass implements Insertable<PersonFact> {
+  final String id;
+  final String personId;
+
+  /// birth, baptism, marriage, divorce, death, burial, emigration u otro
+  /// texto libre (el tipo tal como venía).
+  final String kind;
+
+  /// Fecha legible («10 ene 1644», «hacia 1680») y otra para ordenar
+  /// («1644-01-10»).
+  final String? dateText;
+  final String? sortDate;
+  final String? place;
+  final String? description;
+
+  /// Con quién (en una boda, la pareja).
+  final String? withPersonId;
+  final DateTime createdAt;
+  final DateTime? deletedAt;
+  const PersonFact({
+    required this.id,
+    required this.personId,
+    required this.kind,
+    this.dateText,
+    this.sortDate,
+    this.place,
+    this.description,
+    this.withPersonId,
+    required this.createdAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['person_id'] = Variable<String>(personId);
+    map['kind'] = Variable<String>(kind);
+    if (!nullToAbsent || dateText != null) {
+      map['date_text'] = Variable<String>(dateText);
+    }
+    if (!nullToAbsent || sortDate != null) {
+      map['sort_date'] = Variable<String>(sortDate);
+    }
+    if (!nullToAbsent || place != null) {
+      map['place'] = Variable<String>(place);
+    }
+    if (!nullToAbsent || description != null) {
+      map['description'] = Variable<String>(description);
+    }
+    if (!nullToAbsent || withPersonId != null) {
+      map['with_person_id'] = Variable<String>(withPersonId);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  PersonFactsCompanion toCompanion(bool nullToAbsent) {
+    return PersonFactsCompanion(
+      id: Value(id),
+      personId: Value(personId),
+      kind: Value(kind),
+      dateText: dateText == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dateText),
+      sortDate: sortDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sortDate),
+      place: place == null && nullToAbsent
+          ? const Value.absent()
+          : Value(place),
+      description: description == null && nullToAbsent
+          ? const Value.absent()
+          : Value(description),
+      withPersonId: withPersonId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(withPersonId),
+      createdAt: Value(createdAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory PersonFact.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PersonFact(
+      id: serializer.fromJson<String>(json['id']),
+      personId: serializer.fromJson<String>(json['personId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      dateText: serializer.fromJson<String?>(json['dateText']),
+      sortDate: serializer.fromJson<String?>(json['sortDate']),
+      place: serializer.fromJson<String?>(json['place']),
+      description: serializer.fromJson<String?>(json['description']),
+      withPersonId: serializer.fromJson<String?>(json['withPersonId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'personId': serializer.toJson<String>(personId),
+      'kind': serializer.toJson<String>(kind),
+      'dateText': serializer.toJson<String?>(dateText),
+      'sortDate': serializer.toJson<String?>(sortDate),
+      'place': serializer.toJson<String?>(place),
+      'description': serializer.toJson<String?>(description),
+      'withPersonId': serializer.toJson<String?>(withPersonId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  PersonFact copyWith({
+    String? id,
+    String? personId,
+    String? kind,
+    Value<String?> dateText = const Value.absent(),
+    Value<String?> sortDate = const Value.absent(),
+    Value<String?> place = const Value.absent(),
+    Value<String?> description = const Value.absent(),
+    Value<String?> withPersonId = const Value.absent(),
+    DateTime? createdAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => PersonFact(
+    id: id ?? this.id,
+    personId: personId ?? this.personId,
+    kind: kind ?? this.kind,
+    dateText: dateText.present ? dateText.value : this.dateText,
+    sortDate: sortDate.present ? sortDate.value : this.sortDate,
+    place: place.present ? place.value : this.place,
+    description: description.present ? description.value : this.description,
+    withPersonId: withPersonId.present ? withPersonId.value : this.withPersonId,
+    createdAt: createdAt ?? this.createdAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  PersonFact copyWithCompanion(PersonFactsCompanion data) {
+    return PersonFact(
+      id: data.id.present ? data.id.value : this.id,
+      personId: data.personId.present ? data.personId.value : this.personId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      dateText: data.dateText.present ? data.dateText.value : this.dateText,
+      sortDate: data.sortDate.present ? data.sortDate.value : this.sortDate,
+      place: data.place.present ? data.place.value : this.place,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      withPersonId: data.withPersonId.present
+          ? data.withPersonId.value
+          : this.withPersonId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PersonFact(')
+          ..write('id: $id, ')
+          ..write('personId: $personId, ')
+          ..write('kind: $kind, ')
+          ..write('dateText: $dateText, ')
+          ..write('sortDate: $sortDate, ')
+          ..write('place: $place, ')
+          ..write('description: $description, ')
+          ..write('withPersonId: $withPersonId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    personId,
+    kind,
+    dateText,
+    sortDate,
+    place,
+    description,
+    withPersonId,
+    createdAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PersonFact &&
+          other.id == this.id &&
+          other.personId == this.personId &&
+          other.kind == this.kind &&
+          other.dateText == this.dateText &&
+          other.sortDate == this.sortDate &&
+          other.place == this.place &&
+          other.description == this.description &&
+          other.withPersonId == this.withPersonId &&
+          other.createdAt == this.createdAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class PersonFactsCompanion extends UpdateCompanion<PersonFact> {
+  final Value<String> id;
+  final Value<String> personId;
+  final Value<String> kind;
+  final Value<String?> dateText;
+  final Value<String?> sortDate;
+  final Value<String?> place;
+  final Value<String?> description;
+  final Value<String?> withPersonId;
+  final Value<DateTime> createdAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const PersonFactsCompanion({
+    this.id = const Value.absent(),
+    this.personId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.dateText = const Value.absent(),
+    this.sortDate = const Value.absent(),
+    this.place = const Value.absent(),
+    this.description = const Value.absent(),
+    this.withPersonId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PersonFactsCompanion.insert({
+    required String id,
+    required String personId,
+    required String kind,
+    this.dateText = const Value.absent(),
+    this.sortDate = const Value.absent(),
+    this.place = const Value.absent(),
+    this.description = const Value.absent(),
+    this.withPersonId = const Value.absent(),
+    required DateTime createdAt,
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       personId = Value(personId),
+       kind = Value(kind),
+       createdAt = Value(createdAt);
+  static Insertable<PersonFact> custom({
+    Expression<String>? id,
+    Expression<String>? personId,
+    Expression<String>? kind,
+    Expression<String>? dateText,
+    Expression<String>? sortDate,
+    Expression<String>? place,
+    Expression<String>? description,
+    Expression<String>? withPersonId,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (personId != null) 'person_id': personId,
+      if (kind != null) 'kind': kind,
+      if (dateText != null) 'date_text': dateText,
+      if (sortDate != null) 'sort_date': sortDate,
+      if (place != null) 'place': place,
+      if (description != null) 'description': description,
+      if (withPersonId != null) 'with_person_id': withPersonId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PersonFactsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? personId,
+    Value<String>? kind,
+    Value<String?>? dateText,
+    Value<String?>? sortDate,
+    Value<String?>? place,
+    Value<String?>? description,
+    Value<String?>? withPersonId,
+    Value<DateTime>? createdAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return PersonFactsCompanion(
+      id: id ?? this.id,
+      personId: personId ?? this.personId,
+      kind: kind ?? this.kind,
+      dateText: dateText ?? this.dateText,
+      sortDate: sortDate ?? this.sortDate,
+      place: place ?? this.place,
+      description: description ?? this.description,
+      withPersonId: withPersonId ?? this.withPersonId,
+      createdAt: createdAt ?? this.createdAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (personId.present) {
+      map['person_id'] = Variable<String>(personId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (dateText.present) {
+      map['date_text'] = Variable<String>(dateText.value);
+    }
+    if (sortDate.present) {
+      map['sort_date'] = Variable<String>(sortDate.value);
+    }
+    if (place.present) {
+      map['place'] = Variable<String>(place.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (withPersonId.present) {
+      map['with_person_id'] = Variable<String>(withPersonId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PersonFactsCompanion(')
+          ..write('id: $id, ')
+          ..write('personId: $personId, ')
+          ..write('kind: $kind, ')
+          ..write('dateText: $dateText, ')
+          ..write('sortDate: $sortDate, ')
+          ..write('place: $place, ')
+          ..write('description: $description, ')
+          ..write('withPersonId: $withPersonId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $PersonLocationsTable extends PersonLocations
     with TableInfo<$PersonLocationsTable, PersonLocation> {
   @override
@@ -2418,6 +3046,35 @@ class $PersonsTable extends Persons with TableInfo<$PersonsTable, Person> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _genderMeta = const VerificationMeta('gender');
+  @override
+  late final GeneratedColumn<String> gender = GeneratedColumn<String>(
+    'gender',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+    'notes',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _grampsRefMeta = const VerificationMeta(
+    'grampsRef',
+  );
+  @override
+  late final GeneratedColumn<String> grampsRef = GeneratedColumn<String>(
+    'gramps_ref',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2428,6 +3085,9 @@ class $PersonsTable extends Persons with TableInfo<$PersonsTable, Person> {
     photoPath,
     treeOnly,
     createdAt,
+    gender,
+    notes,
+    grampsRef,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2492,6 +3152,24 @@ class $PersonsTable extends Persons with TableInfo<$PersonsTable, Person> {
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('gender')) {
+      context.handle(
+        _genderMeta,
+        gender.isAcceptableOrUnknown(data['gender']!, _genderMeta),
+      );
+    }
+    if (data.containsKey('notes')) {
+      context.handle(
+        _notesMeta,
+        notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
+      );
+    }
+    if (data.containsKey('gramps_ref')) {
+      context.handle(
+        _grampsRefMeta,
+        grampsRef.isAcceptableOrUnknown(data['gramps_ref']!, _grampsRefMeta),
+      );
+    }
     return context;
   }
 
@@ -2533,6 +3211,18 @@ class $PersonsTable extends Persons with TableInfo<$PersonsTable, Person> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      gender: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}gender'],
+      ),
+      notes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notes'],
+      ),
+      grampsRef: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}gramps_ref'],
+      ),
     );
   }
 
@@ -2554,6 +3244,16 @@ class Person extends DataClass implements Insertable<Person> {
   /// no sale en el carrusel, ni en la lista de Familia, ni en avisos.
   final bool treeOnly;
   final DateTime createdAt;
+
+  /// 'M', 'F' o null (sin dato). Lo usa el árbol para decir padre/madre.
+  final String? gender;
+
+  /// Notas de la historia familiar (p. ej. importadas de Gramps).
+  final String? notes;
+
+  /// Identificador de la persona en Gramps: al volver a importar el mismo
+  /// árbol se reconoce a cada uno aunque haya cambiado el nombre.
+  final String? grampsRef;
   const Person({
     required this.id,
     required this.name,
@@ -2563,6 +3263,9 @@ class Person extends DataClass implements Insertable<Person> {
     this.photoPath,
     required this.treeOnly,
     required this.createdAt,
+    this.gender,
+    this.notes,
+    this.grampsRef,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2581,6 +3284,15 @@ class Person extends DataClass implements Insertable<Person> {
     }
     map['tree_only'] = Variable<bool>(treeOnly);
     map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || gender != null) {
+      map['gender'] = Variable<String>(gender);
+    }
+    if (!nullToAbsent || notes != null) {
+      map['notes'] = Variable<String>(notes);
+    }
+    if (!nullToAbsent || grampsRef != null) {
+      map['gramps_ref'] = Variable<String>(grampsRef);
+    }
     return map;
   }
 
@@ -2600,6 +3312,15 @@ class Person extends DataClass implements Insertable<Person> {
           : Value(photoPath),
       treeOnly: Value(treeOnly),
       createdAt: Value(createdAt),
+      gender: gender == null && nullToAbsent
+          ? const Value.absent()
+          : Value(gender),
+      notes: notes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notes),
+      grampsRef: grampsRef == null && nullToAbsent
+          ? const Value.absent()
+          : Value(grampsRef),
     );
   }
 
@@ -2617,6 +3338,9 @@ class Person extends DataClass implements Insertable<Person> {
       photoPath: serializer.fromJson<String?>(json['photoPath']),
       treeOnly: serializer.fromJson<bool>(json['treeOnly']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      gender: serializer.fromJson<String?>(json['gender']),
+      notes: serializer.fromJson<String?>(json['notes']),
+      grampsRef: serializer.fromJson<String?>(json['grampsRef']),
     );
   }
   @override
@@ -2631,6 +3355,9 @@ class Person extends DataClass implements Insertable<Person> {
       'photoPath': serializer.toJson<String?>(photoPath),
       'treeOnly': serializer.toJson<bool>(treeOnly),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'gender': serializer.toJson<String?>(gender),
+      'notes': serializer.toJson<String?>(notes),
+      'grampsRef': serializer.toJson<String?>(grampsRef),
     };
   }
 
@@ -2643,6 +3370,9 @@ class Person extends DataClass implements Insertable<Person> {
     Value<String?> photoPath = const Value.absent(),
     bool? treeOnly,
     DateTime? createdAt,
+    Value<String?> gender = const Value.absent(),
+    Value<String?> notes = const Value.absent(),
+    Value<String?> grampsRef = const Value.absent(),
   }) => Person(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -2652,6 +3382,9 @@ class Person extends DataClass implements Insertable<Person> {
     photoPath: photoPath.present ? photoPath.value : this.photoPath,
     treeOnly: treeOnly ?? this.treeOnly,
     createdAt: createdAt ?? this.createdAt,
+    gender: gender.present ? gender.value : this.gender,
+    notes: notes.present ? notes.value : this.notes,
+    grampsRef: grampsRef.present ? grampsRef.value : this.grampsRef,
   );
   Person copyWithCompanion(PersonsCompanion data) {
     return Person(
@@ -2663,6 +3396,9 @@ class Person extends DataClass implements Insertable<Person> {
       photoPath: data.photoPath.present ? data.photoPath.value : this.photoPath,
       treeOnly: data.treeOnly.present ? data.treeOnly.value : this.treeOnly,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      gender: data.gender.present ? data.gender.value : this.gender,
+      notes: data.notes.present ? data.notes.value : this.notes,
+      grampsRef: data.grampsRef.present ? data.grampsRef.value : this.grampsRef,
     );
   }
 
@@ -2676,7 +3412,10 @@ class Person extends DataClass implements Insertable<Person> {
           ..write('deceased: $deceased, ')
           ..write('photoPath: $photoPath, ')
           ..write('treeOnly: $treeOnly, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('gender: $gender, ')
+          ..write('notes: $notes, ')
+          ..write('grampsRef: $grampsRef')
           ..write(')'))
         .toString();
   }
@@ -2691,6 +3430,9 @@ class Person extends DataClass implements Insertable<Person> {
     photoPath,
     treeOnly,
     createdAt,
+    gender,
+    notes,
+    grampsRef,
   );
   @override
   bool operator ==(Object other) =>
@@ -2703,7 +3445,10 @@ class Person extends DataClass implements Insertable<Person> {
           other.deceased == this.deceased &&
           other.photoPath == this.photoPath &&
           other.treeOnly == this.treeOnly &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.gender == this.gender &&
+          other.notes == this.notes &&
+          other.grampsRef == this.grampsRef);
 }
 
 class PersonsCompanion extends UpdateCompanion<Person> {
@@ -2715,6 +3460,9 @@ class PersonsCompanion extends UpdateCompanion<Person> {
   final Value<String?> photoPath;
   final Value<bool> treeOnly;
   final Value<DateTime> createdAt;
+  final Value<String?> gender;
+  final Value<String?> notes;
+  final Value<String?> grampsRef;
   final Value<int> rowid;
   const PersonsCompanion({
     this.id = const Value.absent(),
@@ -2725,6 +3473,9 @@ class PersonsCompanion extends UpdateCompanion<Person> {
     this.photoPath = const Value.absent(),
     this.treeOnly = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.gender = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.grampsRef = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PersonsCompanion.insert({
@@ -2736,6 +3487,9 @@ class PersonsCompanion extends UpdateCompanion<Person> {
     this.photoPath = const Value.absent(),
     this.treeOnly = const Value.absent(),
     required DateTime createdAt,
+    this.gender = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.grampsRef = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -2749,6 +3503,9 @@ class PersonsCompanion extends UpdateCompanion<Person> {
     Expression<String>? photoPath,
     Expression<bool>? treeOnly,
     Expression<DateTime>? createdAt,
+    Expression<String>? gender,
+    Expression<String>? notes,
+    Expression<String>? grampsRef,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2760,6 +3517,9 @@ class PersonsCompanion extends UpdateCompanion<Person> {
       if (photoPath != null) 'photo_path': photoPath,
       if (treeOnly != null) 'tree_only': treeOnly,
       if (createdAt != null) 'created_at': createdAt,
+      if (gender != null) 'gender': gender,
+      if (notes != null) 'notes': notes,
+      if (grampsRef != null) 'gramps_ref': grampsRef,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2773,6 +3533,9 @@ class PersonsCompanion extends UpdateCompanion<Person> {
     Value<String?>? photoPath,
     Value<bool>? treeOnly,
     Value<DateTime>? createdAt,
+    Value<String?>? gender,
+    Value<String?>? notes,
+    Value<String?>? grampsRef,
     Value<int>? rowid,
   }) {
     return PersonsCompanion(
@@ -2784,6 +3547,9 @@ class PersonsCompanion extends UpdateCompanion<Person> {
       photoPath: photoPath ?? this.photoPath,
       treeOnly: treeOnly ?? this.treeOnly,
       createdAt: createdAt ?? this.createdAt,
+      gender: gender ?? this.gender,
+      notes: notes ?? this.notes,
+      grampsRef: grampsRef ?? this.grampsRef,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2815,6 +3581,15 @@ class PersonsCompanion extends UpdateCompanion<Person> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (gender.present) {
+      map['gender'] = Variable<String>(gender.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
+    if (grampsRef.present) {
+      map['gramps_ref'] = Variable<String>(grampsRef.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2832,6 +3607,9 @@ class PersonsCompanion extends UpdateCompanion<Person> {
           ..write('photoPath: $photoPath, ')
           ..write('treeOnly: $treeOnly, ')
           ..write('createdAt: $createdAt, ')
+          ..write('gender: $gender, ')
+          ..write('notes: $notes, ')
+          ..write('grampsRef: $grampsRef, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -18778,6 +19556,7 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
+  late final $PersonFactsTable personFacts = $PersonFactsTable(this);
   late final $PersonLocationsTable personLocations = $PersonLocationsTable(
     this,
   );
@@ -18845,6 +19624,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
+    personFacts,
     personLocations,
     commentReactions,
     stickers,
@@ -18894,6 +19674,314 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   ];
 }
 
+typedef $$PersonFactsTableCreateCompanionBuilder =
+    PersonFactsCompanion Function({
+      required String id,
+      required String personId,
+      required String kind,
+      Value<String?> dateText,
+      Value<String?> sortDate,
+      Value<String?> place,
+      Value<String?> description,
+      Value<String?> withPersonId,
+      required DateTime createdAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$PersonFactsTableUpdateCompanionBuilder =
+    PersonFactsCompanion Function({
+      Value<String> id,
+      Value<String> personId,
+      Value<String> kind,
+      Value<String?> dateText,
+      Value<String?> sortDate,
+      Value<String?> place,
+      Value<String?> description,
+      Value<String?> withPersonId,
+      Value<DateTime> createdAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+
+class $$PersonFactsTableFilterComposer
+    extends Composer<_$AppDatabase, $PersonFactsTable> {
+  $$PersonFactsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get personId => $composableBuilder(
+    column: $table.personId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dateText => $composableBuilder(
+    column: $table.dateText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sortDate => $composableBuilder(
+    column: $table.sortDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get place => $composableBuilder(
+    column: $table.place,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get withPersonId => $composableBuilder(
+    column: $table.withPersonId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PersonFactsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PersonFactsTable> {
+  $$PersonFactsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get personId => $composableBuilder(
+    column: $table.personId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dateText => $composableBuilder(
+    column: $table.dateText,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sortDate => $composableBuilder(
+    column: $table.sortDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get place => $composableBuilder(
+    column: $table.place,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get withPersonId => $composableBuilder(
+    column: $table.withPersonId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PersonFactsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PersonFactsTable> {
+  $$PersonFactsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get personId =>
+      $composableBuilder(column: $table.personId, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get dateText =>
+      $composableBuilder(column: $table.dateText, builder: (column) => column);
+
+  GeneratedColumn<String> get sortDate =>
+      $composableBuilder(column: $table.sortDate, builder: (column) => column);
+
+  GeneratedColumn<String> get place =>
+      $composableBuilder(column: $table.place, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get withPersonId => $composableBuilder(
+    column: $table.withPersonId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$PersonFactsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PersonFactsTable,
+          PersonFact,
+          $$PersonFactsTableFilterComposer,
+          $$PersonFactsTableOrderingComposer,
+          $$PersonFactsTableAnnotationComposer,
+          $$PersonFactsTableCreateCompanionBuilder,
+          $$PersonFactsTableUpdateCompanionBuilder,
+          (
+            PersonFact,
+            BaseReferences<_$AppDatabase, $PersonFactsTable, PersonFact>,
+          ),
+          PersonFact,
+          PrefetchHooks Function()
+        > {
+  $$PersonFactsTableTableManager(_$AppDatabase db, $PersonFactsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PersonFactsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PersonFactsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PersonFactsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> personId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String?> dateText = const Value.absent(),
+                Value<String?> sortDate = const Value.absent(),
+                Value<String?> place = const Value.absent(),
+                Value<String?> description = const Value.absent(),
+                Value<String?> withPersonId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PersonFactsCompanion(
+                id: id,
+                personId: personId,
+                kind: kind,
+                dateText: dateText,
+                sortDate: sortDate,
+                place: place,
+                description: description,
+                withPersonId: withPersonId,
+                createdAt: createdAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String personId,
+                required String kind,
+                Value<String?> dateText = const Value.absent(),
+                Value<String?> sortDate = const Value.absent(),
+                Value<String?> place = const Value.absent(),
+                Value<String?> description = const Value.absent(),
+                Value<String?> withPersonId = const Value.absent(),
+                required DateTime createdAt,
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PersonFactsCompanion.insert(
+                id: id,
+                personId: personId,
+                kind: kind,
+                dateText: dateText,
+                sortDate: sortDate,
+                place: place,
+                description: description,
+                withPersonId: withPersonId,
+                createdAt: createdAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PersonFactsTable, PersonFact>(table),
+                  BaseReferences<_$AppDatabase, $PersonFactsTable, PersonFact>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PersonFactsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PersonFactsTable,
+      PersonFact,
+      $$PersonFactsTableFilterComposer,
+      $$PersonFactsTableOrderingComposer,
+      $$PersonFactsTableAnnotationComposer,
+      $$PersonFactsTableCreateCompanionBuilder,
+      $$PersonFactsTableUpdateCompanionBuilder,
+      (
+        PersonFact,
+        BaseReferences<_$AppDatabase, $PersonFactsTable, PersonFact>,
+      ),
+      PersonFact,
+      PrefetchHooks Function()
+    >;
 typedef $$PersonLocationsTableCreateCompanionBuilder =
     PersonLocationsCompanion Function({
       required String personId,
@@ -20276,6 +21364,9 @@ typedef $$PersonsTableCreateCompanionBuilder = PersonsCompanion Function({
   Value<String?> photoPath,
   Value<bool> treeOnly,
   required DateTime createdAt,
+  Value<String?> gender,
+  Value<String?> notes,
+  Value<String?> grampsRef,
   Value<int> rowid,
 });
 typedef $$PersonsTableUpdateCompanionBuilder = PersonsCompanion Function({
@@ -20287,6 +21378,9 @@ typedef $$PersonsTableUpdateCompanionBuilder = PersonsCompanion Function({
   Value<String?> photoPath,
   Value<bool> treeOnly,
   Value<DateTime> createdAt,
+  Value<String?> gender,
+  Value<String?> notes,
+  Value<String?> grampsRef,
   Value<int> rowid,
 });
 
@@ -20336,6 +21430,21 @@ class $$PersonsTableFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get gender => $composableBuilder(
+    column: $table.gender,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get grampsRef => $composableBuilder(
+    column: $table.grampsRef,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -20388,6 +21497,21 @@ class $$PersonsTableOrderingComposer
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get gender => $composableBuilder(
+    column: $table.gender,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get grampsRef => $composableBuilder(
+    column: $table.grampsRef,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PersonsTableAnnotationComposer
@@ -20422,6 +21546,15 @@ class $$PersonsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get gender =>
+      $composableBuilder(column: $table.gender, builder: (column) => column);
+
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
+
+  GeneratedColumn<String> get grampsRef =>
+      $composableBuilder(column: $table.grampsRef, builder: (column) => column);
 }
 
 class $$PersonsTableTableManager
@@ -20460,6 +21593,9 @@ class $$PersonsTableTableManager
                 Value<String?> photoPath = const Value.absent(),
                 Value<bool> treeOnly = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> gender = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
+                Value<String?> grampsRef = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PersonsCompanion(
                 id: id,
@@ -20470,6 +21606,9 @@ class $$PersonsTableTableManager
                 photoPath: photoPath,
                 treeOnly: treeOnly,
                 createdAt: createdAt,
+                gender: gender,
+                notes: notes,
+                grampsRef: grampsRef,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -20482,6 +21621,9 @@ class $$PersonsTableTableManager
                 Value<String?> photoPath = const Value.absent(),
                 Value<bool> treeOnly = const Value.absent(),
                 required DateTime createdAt,
+                Value<String?> gender = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
+                Value<String?> grampsRef = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PersonsCompanion.insert(
                 id: id,
@@ -20492,6 +21634,9 @@ class $$PersonsTableTableManager
                 photoPath: photoPath,
                 treeOnly: treeOnly,
                 createdAt: createdAt,
+                gender: gender,
+                notes: notes,
+                grampsRef: grampsRef,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -29214,6 +30359,8 @@ typedef $$SettingsTableProcessedTableManager =
 class $AppDatabaseManager {
   final _$AppDatabase _db;
   $AppDatabaseManager(this._db);
+  $$PersonFactsTableTableManager get personFacts =>
+      $$PersonFactsTableTableManager(_db, _db.personFacts);
   $$PersonLocationsTableTableManager get personLocations =>
       $$PersonLocationsTableTableManager(_db, _db.personLocations);
   $$CommentReactionsTableTableManager get commentReactions =>

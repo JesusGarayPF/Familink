@@ -27,6 +27,13 @@ Avisos más rápidos
 - [ ] Android: Ajustes → «Avisos al instante» (encendido de serie). Queda un aviso fijo pequeño «Familink está pendiente de la familia». Con la app cerrada, un mensaje del PC tiene que llegar en un minuto como mucho.
 - [ ] Al apagarlo desaparece el aviso fijo y se vuelve al ritmo de ~15 minutos.
 
+Árbol desde Gramps
+- [ ] Árbol → botón de importar → elige el archivo .gramps de tu padre. Pide confirmación con el número de personas y dice que no borra nada.
+- [ ] Quien ya estaba (mismo nombre, o el nombre de la app contenido en el de Gramps, con fecha de nacimiento compatible) conserva su nombre y sus datos; solo gana lo que le faltaba.
+- [ ] Ficha de una persona importada → «Su historia en el árbol»: nacimiento, boda (con quién), fallecimiento, entierro… con fecha y lugar, y sus notas.
+- [ ] Importar el mismo archivo otra vez no duplica a nadie.
+- [ ] Ojo: alguien de la app con un solo nombre («Jesús») no se reconoce y aparece repetido en el árbol; mejor poner nombre y apellido antes de importar.
+
 Lo demás
 - [ ] Inicio → tarjeta de Recuerdos como en Figma (miniatura, «UN DÍA COMO HOY · año», título). Si aún no hay un año de fotos, enseña la primera foto subida. Ajustes → «Recuerdos en Inicio»: cada día / semana / mes.
 - [ ] Los botones de nuevo álbum, voz, cápsula y plan quedan por encima de la barra de abajo y se pueden pulsar; el final de las listas no queda tapado.

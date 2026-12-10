@@ -36,6 +36,44 @@ class Persons extends Table {
   BoolColumn get treeOnly => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime()();
 
+  /// 'M', 'F' o null (sin dato). Lo usa el árbol para decir padre/madre.
+  TextColumn get gender => text().nullable()();
+
+  /// Notas de la historia familiar (p. ej. importadas de Gramps).
+  TextColumn get notes => text().nullable()();
+
+  /// Identificador de la persona en Gramps: al volver a importar el mismo
+  /// árbol se reconoce a cada uno aunque haya cambiado el nombre.
+  TextColumn get grampsRef => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Hechos de la vida de una persona para el árbol: nacimiento, bautizo,
+/// boda, fallecimiento, entierro… La fecha va como texto porque en
+/// genealogía muchas son incompletas («hacia 1680», «marzo de 1901»).
+@DataClassName('PersonFact')
+class PersonFacts extends Table {
+  TextColumn get id => text()();
+  TextColumn get personId => text()();
+
+  /// birth, baptism, marriage, divorce, death, burial, emigration u otro
+  /// texto libre (el tipo tal como venía).
+  TextColumn get kind => text()();
+
+  /// Fecha legible («10 ene 1644», «hacia 1680») y otra para ordenar
+  /// («1644-01-10»).
+  TextColumn get dateText => text().nullable()();
+  TextColumn get sortDate => text().nullable()();
+  TextColumn get place => text().nullable()();
+  TextColumn get description => text().nullable()();
+
+  /// Con quién (en una boda, la pareja).
+  TextColumn get withPersonId => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -665,6 +703,7 @@ class Settings extends Table {
 }
 
 @DriftDatabase(tables: [
+  PersonFacts,
   PersonLocations,
   CommentReactions,
   Stickers,
@@ -751,7 +790,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 17;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -829,6 +868,12 @@ class AppDatabase extends _$AppDatabase {
             await _createTable(m, personLocations);
             await _createTable(m, eventDateOptions);
             await _createTable(m, eventDateVotes);
+          }
+          if (from < 17) {
+            await _addColumn(m, persons, persons.gender);
+            await _addColumn(m, persons, persons.notes);
+            await _addColumn(m, persons, persons.grampsRef);
+            await _createTable(m, personFacts);
           }
         },
         beforeOpen: (_) async {

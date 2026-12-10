@@ -15,6 +15,7 @@ import '../sync/invite.dart';
 import '../sync/sync_store.dart';
 import 'database.dart';
 import 'file_store.dart';
+import 'gramps.dart';
 import 'mentions.dart';
 import 'gedcom.dart';
 import 'santa_draw.dart';
@@ -2168,6 +2169,164 @@ class AppRepository {
 
   /// Importa un archivo GEDCOM. Reutiliza a quien ya está en la familia
   /// (mismo nombre completo) y crea al resto solo en el árbol.
+  /// Importa un árbol de Gramps sin quitar nada: a quien ya está se le
+  /// completan los datos que le falten (nunca se cambia lo que hay), los
+  /// demás se añaden al árbol y los parentescos se suman a los existentes.
+  ///
+  /// Para reconocer a alguien: primero su identificador de Gramps (si ya se
+  /// importó antes); si no, el nombre (completo, o el de la app contenido en
+  /// el de Gramps: «Ana Robles» en «Ana Robles Prieto») con una fecha de
+  /// nacimiento compatible, y solo si hay un único candidato.
+  Future<GrampsImportResult> importGramps(Session s, GrampsTree g) async {
+    final tree = await watchTree(s.family.id).first;
+    final persons = {
+      for (final p in await (db.select(db.persons)..where((t) => t.id.isIn(tree.persons.keys))).get()) p.id: p,
+    };
+    List<String> tokens(String x) => _plain(x).split(' ').where((t) => t.isNotEmpty && t != 'de' && t != 'del' && t != 'la' && t != 'y').toList();
+    final fileNameCount = <String, int>{};
+    for (final gp in g.persons.values) {
+      fileNameCount.update(_plain(gp.name), (v) => v + 1, ifAbsent: () => 1);
+    }
+    final idOf = <String, String>{};
+    final taken = <String>{};
+    final byRef = {for (final p in persons.values) if (p.grampsRef != null) p.grampsRef!: p.id};
+    var created = 0, enriched = 0, matched = 0, links = 0, facts = 0;
+
+    bool compatible(Person p, GrampsPerson gp, {required bool strict}) {
+      final a = p.birthDate, b = gp.birth;
+      if (a != null && b != null) return a.year == b.year && a.month == b.month && a.day == b.day;
+      return !strict;
+    }
+
+    String? findExisting(GrampsPerson gp) {
+      final ref = byRef[gp.handle];
+      if (ref != null && !taken.contains(ref)) return ref;
+      final want = tokens(gp.name);
+      if (want.isEmpty) return null;
+      final repeatedInFile = (fileNameCount[_plain(gp.name)] ?? 0) > 1;
+      final candidates = <Person>[];
+      for (final p in persons.values) {
+        if (taken.contains(p.id) || (p.grampsRef != null && p.grampsRef != gp.handle)) continue;
+        final have = tokens(p.name);
+        final nick = p.nickname == null ? const <String>[] : tokens(p.nickname!);
+        bool fits(List<String> mine) =>
+            mine.length >= 2 && mine.first == want.first && mine.every(want.contains);
+        if (!(fits(have) || fits(nick))) continue;
+        if (compatible(p, gp, strict: repeatedInFile)) candidates.add(p);
+      }
+      if (candidates.length != 1) return null;
+      // Si el nombre de la app es corto y en el archivo hay otro con quien
+      // también encaja, mejor no arriesgarse.
+      final c = candidates.single;
+      final others = g.persons.values.where((o) =>
+          o != gp && tokens(c.name).every(tokens(o.name).contains) && tokens(o.name).first == tokens(c.name).first);
+      if (others.isNotEmpty && !compatible(c, gp, strict: true)) return null;
+      return c.id;
+    }
+
+    await db.transaction(() async {
+      for (final gp in g.persons.values) {
+        if (gp.name.isEmpty) continue;
+        final existing = findExisting(gp);
+        if (existing != null) {
+          taken.add(existing);
+          idOf[gp.handle] = existing;
+          matched++;
+          final p = persons[existing]!;
+          final update = PersonsCompanion(
+            birthDate: p.birthDate == null && gp.birth != null ? Value(gp.birth) : const Value.absent(),
+            deceased: !p.deceased && gp.deceased ? const Value(true) : const Value.absent(),
+            gender: p.gender == null && gp.gender != null ? Value(gp.gender) : const Value.absent(),
+            notes: (p.notes ?? '').isEmpty && gp.notes.isNotEmpty ? Value(gp.notes.join('\n\n')) : const Value.absent(),
+            grampsRef: p.grampsRef == null ? Value(gp.handle) : const Value.absent(),
+          );
+          if (update.toColumns(false).isNotEmpty) {
+            await (db.update(db.persons)..where((t) => t.id.equals(existing))).write(update);
+            if (update.toColumns(false).keys.any((k) => k != 'gramps_ref')) enriched++;
+          }
+        } else {
+          final id = await addTreePerson(s, name: gp.name, birthDate: gp.birth, deceased: gp.deceased);
+          await (db.update(db.persons)..where((t) => t.id.equals(id))).write(PersonsCompanion(
+                gender: Value(gp.gender),
+                notes: Value(gp.notes.isEmpty ? null : gp.notes.join('\n\n')),
+                grampsRef: Value(gp.handle),
+              ));
+          idOf[gp.handle] = id;
+          taken.add(id);
+          created++;
+        }
+      }
+
+      // Hechos: cada uno con un id fijo, así reimportar no los duplica.
+      final now = DateTime.now();
+      Future<void> addFact(String personId, String key, GrampsFact f, {String? withId}) async {
+        final factId = 'gramps:$key:$personId';
+        if (await (db.select(db.personFacts)..where((t) => t.id.equals(factId))).getSingleOrNull() != null) return;
+        await db.into(db.personFacts).insert(
+              PersonFactsCompanion.insert(
+                id: factId,
+                personId: personId,
+                kind: f.kind,
+                dateText: Value(f.dateText),
+                sortDate: Value(f.sortDate),
+                place: Value(f.place),
+                description: Value(f.description),
+                withPersonId: Value(withId),
+                createdAt: now,
+              ),
+            );
+        facts++;
+      }
+
+      for (final gp in g.persons.values) {
+        final id = idOf[gp.handle];
+        if (id == null) continue;
+        for (final (i, f) in gp.facts.indexed) {
+          await addFact(id, '${gp.handle}:$i', f);
+        }
+      }
+      for (final fam in g.families) {
+        final parents = [fam.father, fam.mother].map((h) => idOf[h]).whereType<String>().toList();
+        if (parents.length == 2) {
+          await addRelationship(s, parents[0], parents[1], 'partner');
+          links++;
+          for (final (i, f) in fam.facts.indexed) {
+            await addFact(parents[0], '${fam.handle}:$i', f, withId: parents[1]);
+            await addFact(parents[1], '${fam.handle}:$i', f, withId: parents[0]);
+          }
+        }
+        for (final c in fam.children) {
+          final child = idOf[c];
+          if (child == null) continue;
+          for (final parent in parents) {
+            await addRelationship(s, parent, child, 'parent');
+            links++;
+          }
+        }
+      }
+    });
+    await _audit(s.membership.id, 'importar_gramps', '$created/$matched');
+    return GrampsImportResult(created: created, matched: matched, enriched: enriched, links: links, facts: facts);
+  }
+
+  static String _plain(String x) => x
+      .toLowerCase()
+      .replaceAll(RegExp('[áàä]'), 'a')
+      .replaceAll(RegExp('[éèë]'), 'e')
+      .replaceAll(RegExp('[íìï]'), 'i')
+      .replaceAll(RegExp('[óòö]'), 'o')
+      .replaceAll(RegExp('[úùü]'), 'u')
+      .replaceAll(RegExp(r'[^a-zñç0-9 ]'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
+  Stream<List<PersonFact>> watchFacts(String personId) => _watch([db.personFacts], () {
+        return (db.select(db.personFacts)
+              ..where((t) => t.personId.equals(personId) & t.deletedAt.isNull())
+              ..orderBy([(t) => OrderingTerm.asc(t.sortDate)]))
+            .get();
+      });
+
   Future<GedcomImportResult> importGedcom(Session s, String content) async {
     final ged = parseGedcom(content);
     final tree = await watchTree(s.family.id).first;
@@ -2783,6 +2942,16 @@ class TreeData {
   Relationship? between(String a, String b) => relationships
       .where((r) => (r.personA == a && r.personB == b) || (r.personA == b && r.personB == a))
       .firstOrNull;
+}
+
+class GrampsImportResult {
+  const GrampsImportResult(
+      {required this.created, required this.matched, required this.enriched, required this.links, required this.facts});
+  final int created; // personas nuevas en el árbol
+  final int matched; // ya estaban
+  final int enriched; // de las que estaban, cuántas ganaron datos
+  final int links; // parentescos revisados (los repetidos no se duplican)
+  final int facts; // hechos nuevos (nacimientos, bodas, entierros…)
 }
 
 class GedcomImportResult {

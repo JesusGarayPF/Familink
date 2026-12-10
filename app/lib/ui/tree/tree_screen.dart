@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
+import '../../data/gramps.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
@@ -37,12 +38,37 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
 
   Future<void> _import() async {
     final picked = await FilePicker.pickFile(
-      dialogTitle: 'Elige el archivo del árbol (.ged)',
+      dialogTitle: 'Elige el archivo del árbol (.gramps o .ged)',
       type: FileType.custom,
-      allowedExtensions: const ['ged'],
+      allowedExtensions: const ['gramps', 'ged'],
     );
     if (picked == null) return;
     final bytes = await picked.readAsBytes();
+    final s0 = ref.read(sessionProvider).requireValue!;
+    if (looksLikeGramps(bytes)) {
+      GrampsTree g;
+      try {
+        g = parseGramps(grampsText(bytes));
+      } catch (e) {
+        if (mounted) showMessage(context, 'No se ha podido leer el archivo de Gramps: $e');
+        return;
+      }
+      if (!mounted) return;
+      final ok = await confirmAction(
+        context,
+        title: 'Importar ${g.persons.length} personas',
+        message: 'No se borra ni se cambia nada de lo que ya hay: a quien ya está se le añaden los datos '
+            'que le falten (fechas, lugares, notas) y el resto entra en el árbol.',
+        action: 'Importar',
+      );
+      if (!ok) return;
+      final r = await ref.read(repoProvider).importGramps(s0, g);
+      if (mounted) {
+        showMessage(context,
+            'Importado: ${r.created} personas nuevas, ${r.matched} ya estaban (${r.enriched} con datos nuevos), ${r.facts} fechas y lugares.');
+      }
+      return;
+    }
     String text;
     try {
       text = utf8.decode(bytes);
@@ -299,7 +325,7 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
               onPressed: () => _recenter(session.person.id),
             ),
           if (session.isAdmin)
-            IconButton(tooltip: 'Importar un archivo GEDCOM', icon: const Icon(Icons.upload_file), onPressed: _import),
+            IconButton(tooltip: 'Importar un árbol (Gramps o GEDCOM)', icon: const Icon(Icons.upload_file), onPressed: _import),
         ],
       ),
       body: ref.watch(treeProvider).ui((tree) {
