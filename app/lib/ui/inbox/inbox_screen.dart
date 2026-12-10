@@ -5,10 +5,13 @@ import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../calendar/event_detail_screen.dart';
 import '../common.dart';
+import '../icons.dart';
+import '../design.dart';
 import '../family/person_screen.dart';
+import '../tree/claim.dart';
 import '../feed/post_detail_screen.dart';
 
-/// Campana con el número de novedades sin mirar.
+/// Campana con el número de avisos sin leer.
 class InboxButton extends ConsumerWidget {
   const InboxButton({super.key});
 
@@ -16,9 +19,10 @@ class InboxButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final items = ref.watch(activityProvider).value ?? const <ActivityItem>[];
     final seen = ref.watch(inboxSeenProvider).value;
-    final unseen = seen == null ? 0 : items.where((a) => a.at.isAfter(seen)).length;
+    final read = ref.watch(readNoticesProvider).value ?? const <String>{};
+    final unseen = items.where((a) => isUnread(a, seen, read)).length;
     return HeaderButton(
-      tooltip: 'Novedades',
+      tooltip: unseen > 0 ? 'Notificaciones, tienes avisos nuevos' : 'Notificaciones',
       icon: unseen > 0 ? Icons.notifications_active_outlined : Icons.notifications_none,
       count: unseen,
       onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InboxScreen())),
@@ -26,9 +30,10 @@ class InboxButton extends ConsumerWidget {
   }
 }
 
-/// Novedades del último mes: lo que han hecho otros y te afecta. Es lo
-/// mismo que llega como aviso, pero aquí se puede repasar con calma (y en
-/// el ordenador, donde los avisos del sistema pasan más desapercibidos).
+/// Notificaciones (Figma, «Wireframe · Notificaciones»): lo que han hecho
+/// otros y te afecta, agrupado por Hoy · Ayer · Esta semana · Anteriores.
+/// Las no leídas, con fondo ámbar suave y punto. Al abrir una, se marca
+/// como leída; «Marcar como leídas» las marca todas.
 class InboxScreen extends ConsumerStatefulWidget {
   const InboxScreen({super.key});
 
@@ -37,20 +42,19 @@ class InboxScreen extends ConsumerStatefulWidget {
 }
 
 class _InboxScreenState extends ConsumerState<InboxScreen> {
-  DateTime? _seenBefore;
-
-  @override
-  void initState() {
-    super.initState();
-    // Se recuerda qué era nuevo al entrar, para resaltarlo, y se marca
-    // todo como visto.
-    _seenBefore = ref.read(inboxSeenProvider).value;
-    ref.read(repoProvider).markInboxSeen();
-  }
-
   void _open(ActivityItem a) {
+    ref.read(repoProvider).markNoticeRead(a.key);
     final id = a.targetId;
     if (id == null) return;
+    if (a.kind == ActivityKind.claim) {
+      final c = (ref.read(pendingClaimsProvider).value ?? const []).where((c) => c.id == id).firstOrNull;
+      if (c == null) {
+        showMessage(context, 'Ya está resuelta');
+      } else {
+        decideClaim(context, ref, c);
+      }
+      return;
+    }
     final page = switch (a.kind) {
       ActivityKind.post || ActivityKind.comment || ActivityKind.tagged || ActivityKind.mention =>
         PostDetailScreen(postId: id),
@@ -60,60 +64,177 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
 
+  static String _group(DateTime at) {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final days = today.difference(DateUtils.dateOnly(at)).inDays;
+    if (days <= 0) return 'HOY';
+    if (days == 1) return 'AYER';
+    if (days < 7) return 'ESTA SEMANA';
+    return 'ANTERIORES';
+  }
+
+  /// «hace 2 h», «ayer, 20:15», «mar 8», «3 dic».
+  static String _when(DateTime at) {
+    final now = DateTime.now();
+    final days = DateUtils.dateOnly(now).difference(DateUtils.dateOnly(at)).inDays;
+    if (days <= 0) {
+      final m = now.difference(at).inMinutes;
+      if (m < 1) return 'ahora';
+      if (m < 60) return 'hace $m min';
+      return 'hace ${m ~/ 60} h';
+    }
+    if (days == 1) return 'ayer, ${fmtTime(at)}';
+    if (days < 7) return '${fmtWeekday(at).substring(0, 3).toLowerCase()} ${at.day}';
+    return '${at.day} ${fmtMonthShort(at).toLowerCase()}';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final k = Tokens.of(context);
+    final seen = ref.watch(inboxSeenProvider).value;
+    final read = ref.watch(readNoticesProvider).value ?? const <String>{};
+    final items = ref.watch(activityProvider).value;
+    final anyUnread = (items ?? const <ActivityItem>[]).any((a) => isUnread(a, seen, read));
     return Scaffold(
-      appBar: AppBar(title: const Text('Novedades')),
+      appBar: AppBar(
+        title: const Text('Notificaciones'),
+        actions: [
+          if (anyUnread)
+            TextButton(
+              onPressed: () => ref.read(repoProvider).markInboxSeen(),
+              child: const Text('Marcar como leídas'),
+            ),
+        ],
+      ),
       body: ref.watch(activityProvider).ui((items) {
         if (items.isEmpty) {
           return const EmptyState(
             icon: Icons.notifications_none,
-            title: 'Nada nuevo',
-            message: 'Aquí verás cuando alguien comente lo tuyo, proponga un plan o se apunte a los tuyos.',
+            title: 'Todavía no hay notificaciones',
+            message: 'Aquí verás cuando alguien reaccione o comente lo tuyo, se una a la familia o cree algo nuevo.',
           );
         }
-        return ListView.separated(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          itemCount: items.length,
-          separatorBuilder: (_, __) => const Divider(height: 1, indent: 72),
-          itemBuilder: (context, i) {
-            final a = items[i];
-            final fresh = _seenBefore != null && a.at.isAfter(_seenBefore!);
-            return ListTile(
-              tileColor: fresh ? scheme.primaryContainer.withValues(alpha: 0.35) : null,
-              leading: Badge(
-                backgroundColor: scheme.surface,
-                offset: const Offset(4, 4),
-                alignment: Alignment.bottomRight,
-                label: Icon(_icon(a.kind), size: 14, color: scheme.primary),
-                child: PersonAvatar(a.who),
-              ),
-              title: Text.rich(TextSpan(children: [
-                TextSpan(text: displayName(a.who), style: const TextStyle(fontWeight: FontWeight.w700)),
-                TextSpan(text: ' ${a.text}'),
-              ])),
-              subtitle: Text(
-                [if (a.detail != null) a.detail!, fmtRelative(a.at)].join('\n'),
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-              ),
-              onTap: () => _open(a),
-            );
-          },
-        );
+        final rows = <Widget>[];
+        String? last;
+        for (final a in items) {
+          final g = _group(a.at);
+          if (g != last) {
+            rows.add(Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+              child: Text(g, style: mono(12, k.textSoft, letterSpacing: 0.9)),
+            ));
+            last = g;
+          }
+          rows.add(_Notice(a, unread: isUnread(a, seen, read), when: _when(a.at), onTap: () => _open(a)));
+        }
+        return ListView(padding: const EdgeInsets.only(bottom: 120), children: rows);
       }),
     );
   }
-
-  static IconData _icon(ActivityKind k) => switch (k) {
-        ActivityKind.post => Icons.photo,
-        ActivityKind.comment => Icons.chat_bubble,
-        ActivityKind.event => Icons.event,
-        ActivityKind.eventChanged => Icons.edit_calendar,
-        ActivityKind.attendance => Icons.how_to_reg,
-        ActivityKind.joined => Icons.waving_hand_outlined,
-        ActivityKind.tagged => Icons.sell_outlined,
-        ActivityKind.mention => Icons.alternate_email,
-      };
 }
+
+/// Un aviso: avatar con la insignia del tipo, texto y cuándo.
+class _Notice extends StatelessWidget {
+  const _Notice(this.a, {required this.unread, required this.when, required this.onTap});
+  final ActivityItem a;
+  final bool unread;
+  final String when;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    final (icon, color) = noticeBadge(a.kind);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      child: Semantics(
+        button: true,
+        label: '${unread ? 'Sin leer. ' : ''}${displayName(a.who)} ${a.text}. $when',
+        excludeSemantics: true,
+        child: Material(
+          color: unread ? k.amberSoft : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        PersonAvatar(a.who, radius: 22),
+                        Positioned(
+                          right: -2,
+                          bottom: -2,
+                          child: Container(
+                            width: 22,
+                            height: 22,
+                            decoration: BoxDecoration(
+                              color: color,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 2),
+                            ),
+                            child: Icon(icon, size: 12, color: Colors.white),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text.rich(
+                          TextSpan(children: [
+                            TextSpan(text: displayName(a.who), style: const TextStyle(fontWeight: FontWeight.w600)),
+                            TextSpan(text: ' ${a.text}'),
+                          ]),
+                          style: TextStyle(fontSize: 16, height: 1.3, color: k.text),
+                        ),
+                        if (a.detail != null) ...[
+                          const SizedBox(height: 2),
+                          Text(a.detail!,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 14, color: k.textSoft)),
+                        ],
+                        const SizedBox(height: 4),
+                        Text(when, style: mono(12, k.textSoft)),
+                      ],
+                    ),
+                  ),
+                  if (unread)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8, top: 4),
+                      child: Container(
+                          width: 8, height: 8, decoration: BoxDecoration(color: k.amber, shape: BoxShape.circle)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Insignia de cada tipo con el color de su función (Figma, «Insignia de
+/// notificación»): eventos en azul, familia en salvia, reacciones y
+/// comentarios en neutro.
+(IconData, Color) noticeBadge(ActivityKind k) => switch (k) {
+      ActivityKind.post => (PhosphorIconsRegular.images, const Color(0xFF8C6E5A)),
+      ActivityKind.comment || ActivityKind.mention => (PhosphorIconsRegular.chatCircle, const Color(0xFF1C1C1A)),
+      ActivityKind.tagged => (Icons.sell_outlined, const Color(0xFF8C6E5A)),
+      ActivityKind.event || ActivityKind.eventChanged || ActivityKind.attendance =>
+        (PhosphorIconsRegular.calendarBlank, const Color(0xFF5B7A99)),
+      ActivityKind.joined => (PhosphorIconsRegular.userPlus, const Color(0xFF557564)),
+      ActivityKind.claim => (PhosphorIconsRegular.usersThree, const Color(0xFF557564)),
+    };

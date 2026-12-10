@@ -112,10 +112,9 @@ class PostCard extends ConsumerWidget {
               onTap: openDetail,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                child: Text(
+                child: MoreText(
                   p.body,
-                  maxLines: 6,
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: hasPhotos ? 3 : 6,
                   style: TextStyle(
                     fontSize: hasPhotos ? 16 : 20,
                     height: hasPhotos ? 1.25 : 1.3,
@@ -181,14 +180,9 @@ class PostCard extends ConsumerWidget {
                     child: PostAction(
                       icon: Icon(saved ? PhosphorIconsFill.bookmarkSimple : PhosphorIconsRegular.bookmarkSimple),
                       label: saved ? 'Guardada' : 'Guardar',
-                      tooltip: saved ? 'Quitar de mis guardadas' : 'Guardar en mi perfil para verla luego',
+                      tooltip: saved ? 'Quitar de mis guardadas' : 'Guardar en el móvil o en Familink',
                       selected: saved,
-                      onTap: () async {
-                        await ref.read(repoProvider).setSaved(session.person.id, p.id, !saved);
-                        if (context.mounted && !saved) {
-                          showMessage(context, 'Guardada en tu perfil, en «Guardadas»');
-                        }
-                      },
+                      onTap: () => saveSheet(context, ref, view, saved: saved),
                     ),
                   ),
                 ],
@@ -342,4 +336,101 @@ class PhotoGrid extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// Texto que se corta a [maxLines] líneas con «Ver más» para leerlo entero
+/// ahí mismo (6 líneas en un mensaje, 3 en el pie de una foto).
+class MoreText extends StatefulWidget {
+  const MoreText(this.text, {super.key, required this.maxLines, required this.style});
+  final String text;
+  final int maxLines;
+  final TextStyle style;
+
+  @override
+  State<MoreText> createState() => _MoreTextState();
+}
+
+class _MoreTextState extends State<MoreText> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_open) return Text(widget.text, style: widget.style);
+    return LayoutBuilder(builder: (context, box) {
+      final painter = TextPainter(
+        text: TextSpan(text: widget.text, style: widget.style),
+        maxLines: widget.maxLines,
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout(maxWidth: box.maxWidth);
+      final cut = painter.didExceedMaxLines;
+      painter.dispose();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(widget.text, maxLines: widget.maxLines, overflow: TextOverflow.ellipsis, style: widget.style),
+          if (cut)
+            TextButton(
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(48, 40),
+                foregroundColor: widget.style.color,
+                textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
+              onPressed: () => setState(() => _open = true),
+              child: const Text('Ver más'),
+            ),
+        ],
+      );
+    });
+  }
+}
+
+
+/// Hoja «Guardar» (Figma, «Hoja Guardar foto»): en el móvil (las fotos a
+/// la galería) o en Familink (en «Guardadas» de tu perfil). Sin fotos, va
+/// directo a Familink.
+Future<void> saveSheet(BuildContext context, WidgetRef ref, PostView view, {required bool saved}) async {
+  final me = ref.read(sessionProvider).requireValue!.person.id;
+  Future<void> toFamilink() async {
+    await ref.read(repoProvider).setSaved(me, view.post.id, !saved);
+    if (context.mounted) showMessage(context, saved ? 'Quitada de «Guardadas»' : 'Guardada en tu perfil, en «Guardadas»');
+  }
+
+  if (view.media.isEmpty) return toFamilink();
+  final choice = await showModalBottomSheet<String>(
+    context: context,
+    builder: (sheet) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Text(view.media.length == 1 ? 'Guardar foto' : 'Guardar fotos',
+                  style: Theme.of(sheet).textTheme.titleLarge),
+            ),
+            ListTile(
+              leading: const Icon(PhosphorIconsRegular.trayArrowDown),
+              title: const Text('En mi móvil'),
+              subtitle: const Text('Se guarda en la galería'),
+              onTap: () => Navigator.pop(sheet, 'movil'),
+            ),
+            ListTile(
+              leading: Icon(saved ? PhosphorIconsFill.bookmarkSimple : PhosphorIconsRegular.bookmarkSimple),
+              title: Text(saved ? 'Quitar de Familink' : 'En Familink'),
+              subtitle: Text(saved ? 'Ya está en «Guardadas» de tu perfil' : 'En «Guardadas» de tu perfil'),
+              onTap: () => Navigator.pop(sheet, 'familink'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (!context.mounted) return;
+  if (choice == 'movil') await downloadMedia(context, view.media);
+  if (choice == 'familink') await toFamilink();
 }

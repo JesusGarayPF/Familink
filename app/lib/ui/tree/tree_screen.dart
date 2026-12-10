@@ -11,6 +11,7 @@ import '../../data/repository.dart';
 import '../common.dart';
 import '../family/person_screen.dart';
 import '../sync/invite_sheet.dart';
+import 'claim.dart';
 
 String _years(Person p) {
   final b = p.birthDate?.year;
@@ -244,6 +245,8 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
   Future<void> _personSheet(TreeData tree, Person p) async {
     final s = ref.read(sessionProvider).requireValue!;
     final rel = tree.between(_center, p.id);
+    final claims = (ref.read(pendingClaimsProvider).value ?? const <PersonClaim>[]).where((c) => c.personId == p.id);
+    final myClaim = claims.any((c) => c.claimantId == s.person.id);
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -294,6 +297,45 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
                 onChanged: (v) {
                   ref.read(repoProvider).setTreeOnly(p.id, !v);
                   Navigator.pop(sheet);
+                },
+              ),
+            if (p.treeOnly && p.id != s.person.id && !myClaim)
+              ListTile(
+                leading: const Icon(Icons.how_to_reg_outlined),
+                title: const Text('Soy yo, reclamar ficha'),
+                subtitle: Text(s.isAdmin
+                    ? 'Se une con tu ficha sin perder nada'
+                    : 'Un administrador lo revisa y se une con tu ficha'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  askClaim(context, ref, p);
+                },
+              ),
+            if (myClaim)
+              const ListTile(
+                leading: Icon(Icons.hourglass_top),
+                title: Text('Has dicho que eres tú'),
+                subtitle: Text('Falta que lo apruebe un administrador'),
+              ),
+            if (s.isAdmin)
+              for (final c in claims.where((c) => c.claimantId != s.person.id))
+                ListTile(
+                  leading: const Icon(Icons.fact_check_outlined),
+                  title: Text('${tree.persons[c.claimantId] == null ? 'Alguien' : displayName(tree.persons[c.claimantId]!)} dice que es esta persona'),
+                  subtitle: const Text('Revisar y aprobar'),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    decideClaim(context, ref, c);
+                  },
+                ),
+            if (s.isAdmin)
+              ListTile(
+                leading: const Icon(Icons.merge_type),
+                title: const Text('Es la misma persona que…'),
+                subtitle: const Text('Unir con otra ficha repetida'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  mergeWithPicker(context, ref, p);
                 },
               ),
             if (rel != null)

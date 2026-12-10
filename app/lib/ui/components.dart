@@ -192,7 +192,7 @@ const changeShownFor = Duration(days: 14);
 
 /// Tarjeta de evento (componente «Evento»). Variantes:
 /// - fecha fija o por votar («● Fecha por decidir», «Votar fecha»);
-/// - sin aviso, modificado (lo de antes tachado y «NUEVA FECHA») o
+/// - sin aviso, modificado («HA CAMBIADO», lo nuevo y detrás lo de antes tachado) o
 ///   cancelado («CANCELADO», tachado, nota de quien lo cancela y sin RSVP);
 /// - grande o pequeña (solo recordatorio de «Voy» los 2 días previos).
 /// Se usa en Inicio (sobre el fondo, en cristal) y en Calendario.
@@ -271,21 +271,21 @@ class EventCard extends ConsumerWidget {
         children: [
           Icon(PhosphorIconsRegular.mapPin, size: 16, color: soft),
           const SizedBox(width: 4),
-          if (newPlace && e.previousLocation!.isNotEmpty) ...[
-            Flexible(
-              child: Text(e.previousLocation!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: mono(13, k.textMuted).copyWith(decoration: struck)),
-            ),
-            const SizedBox(width: 6),
-          ],
           Flexible(
             child: Text(now.isEmpty ? 'Sin sitio' : now,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: newPlace ? mono(13, text, weight: FontWeight.w500) : mono(13, soft)),
           ),
+          if (newPlace && e.previousLocation!.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(e.previousLocation!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: mono(13, k.textMuted).copyWith(decoration: struck)),
+            ),
+          ],
         ],
       );
     }
@@ -332,30 +332,32 @@ class EventCard extends ConsumerWidget {
             Text(e.title, style: title),
             const SizedBox(height: 4),
             place(),
-          ] else if (newDate) ...[
-            Text(planDay(e.previousStartsAt!), style: mono(13, k.textMuted).copyWith(decoration: struck)),
-            const SizedBox(height: 8),
+          ] else if (newDate || newPlace) ...[
+            // «Ha cambiado» (Figma, Evento · Modificado): lo nuevo primero y,
+            // detrás, lo de antes tachado; la fecha y el sitio por separado.
             Align(
               alignment: Alignment.centerLeft,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(color: k.amberSoft, borderRadius: BorderRadius.circular(999)),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('● NUEVA FECHA', style: mono(10, k.onAmberSoft, weight: FontWeight.w500, letterSpacing: 0.4)),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(planWhen(e.startsAt, allDay: e.allDay),
-                          style: mono(13, k.text, weight: FontWeight.w500)),
-                    ),
-                  ],
-                ),
+                child: Text('● HA CAMBIADO', style: mono(10, k.onAmberSoft, weight: FontWeight.w500, letterSpacing: 0.4)),
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(planWhen(e.startsAt, allDay: e.allDay),
+                    style: newDate ? mono(13, text, weight: FontWeight.w500) : mono(13, text)),
+                if (newDate)
+                  Text(planWhen(e.previousStartsAt!, allDay: e.allDay),
+                      style: mono(13, k.textMuted).copyWith(decoration: struck)),
+              ],
+            ),
+            const SizedBox(height: 4),
             Text(e.title, style: title),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             place(),
           ] else ...[
             Text(planWhen(e.startsAt, allDay: e.allDay), style: mono(13, text)),

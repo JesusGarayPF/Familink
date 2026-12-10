@@ -771,7 +771,7 @@ class FloatingNav extends StatelessWidget {
               ),
               Transform.translate(
                 offset: const Offset(0, -12),
-                child: Text('Subir', maxLines: 1, softWrap: false, style: TextStyle(fontSize: 13, color: p.navText)),
+                child: Text('Crear', maxLines: 1, softWrap: false, style: TextStyle(fontSize: 13, color: p.navText)),
               ),
             ],
           ),

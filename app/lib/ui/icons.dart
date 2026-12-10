@@ -10,6 +10,7 @@ abstract final class PhosphorIconsBold {
 }
 
 abstract final class PhosphorIconsFill {
+  static const images = IconData(0xe836, fontFamily: 'PhosphorFill');
   static const bookmarkSimple = IconData(0xe0ea, fontFamily: 'PhosphorFill');
   static const brain = IconData(0xe74e, fontFamily: 'PhosphorFill');
   static const calendarBlank = IconData(0xe10a, fontFamily: 'PhosphorFill');
@@ -18,6 +19,16 @@ abstract final class PhosphorIconsFill {
 }
 
 abstract final class PhosphorIconsRegular {
+  static const calendarCheck = IconData(0xe712, fontFamily: 'PhosphorRegular');
+  static const hourglassSimple = IconData(0xe2ba, fontFamily: 'PhosphorRegular');
+  static const trayArrowDown = IconData(0xe010, fontFamily: 'PhosphorRegular');
+  static const images = IconData(0xe836, fontFamily: 'PhosphorRegular');
+  static const userPlus = IconData(0xe4d0, fontFamily: 'PhosphorRegular');
+  static const usersThree = IconData(0xe68e, fontFamily: 'PhosphorRegular');
+  static const listChecks = IconData(0xeadc, fontFamily: 'PhosphorRegular');
+  static const question = IconData(0xe3e8, fontFamily: 'PhosphorRegular');
+  static const heart = IconData(0xe2a8, fontFamily: 'PhosphorRegular');
+  static const arrowLeft = IconData(0xe058, fontFamily: 'PhosphorRegular');
   static const bell = IconData(0xe0ce, fontFamily: 'PhosphorRegular');
   static const bookmarkSimple = IconData(0xe0ea, fontFamily: 'PhosphorRegular');
   static const brain = IconData(0xe74e, fontFamily: 'PhosphorRegular');

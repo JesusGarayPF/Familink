@@ -5,6 +5,7 @@ import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:red_familiar/data/database.dart';
 import 'package:red_familiar/data/gramps.dart';
+import 'package:red_familiar/data/repository.dart';
 
 import 'features_test.dart' show Fam;
 
@@ -102,6 +103,66 @@ void main() {
     expect(again.matched, 5);
     expect(again.facts, 0);
     expect((await f.db.select(f.db.persons).get()).length, before + 3);
+    await f.close();
+  });
+
+  test('Soy yo: la ficha importada se une a la mía sin perder nada y reimportar no duplica', () async {
+    final f = await Fam.create(); // «Daniel», sin apellidos: el importador no le reconoce
+    final g = parseGramps(_sample);
+    final r = await f.repo.importGramps(f.s, g);
+    expect(r.matched, 0);
+    var tree = await f.repo.watchTree(f.s.family.id).first;
+    final dup = tree.persons.values.firstWhere((p) => p.name == 'Daniel Robles Ferrer');
+    expect(tree.parentsOf(f.s.person.id), isEmpty);
+
+    // Otro miembro (no admin) reclama una ficha: queda pendiente.
+    final ana = await f.addPerson('Ana');
+    final anaP = await (f.db.select(f.db.persons)..where((t) => t.id.equals(ana))).getSingle();
+    final anaM = await (f.db.select(f.db.memberships)..where((t) => t.personId.equals(ana))).getSingle();
+    final anaS = Session(f.s.family, anaM, anaP);
+    final luis = tree.persons.values.firstWhere((p) => p.name == 'Tomás de Valverde');
+    expect(await f.repo.claimPerson(anaS, luis.id), isFalse);
+    expect((await f.repo.watchPendingClaims(f.s.family.id).first).single.claimantId, ana);
+    final act = await f.repo.loadActivity(f.s, DateTime(2000));
+    expect(act.where((a) => a.kind == ActivityKind.claim), hasLength(1), reason: 'el admin lo ve en Novedades');
+    // El admin lo rechaza: no se une nada.
+    await f.repo.decideClaim(f.s, (await f.repo.watchPendingClaims(f.s.family.id).first).single, approve: false);
+    expect(await f.repo.watchPendingClaims(f.s.family.id).first, isEmpty);
+    expect((await f.repo.watchTree(f.s.family.id).first).persons.containsKey(luis.id), isTrue);
+
+    // Yo (admin) digo «Soy yo» sobre mi ficha repetida: se une al momento.
+    expect(await f.repo.claimPerson(f.s, dup.id), isTrue);
+    tree = await f.repo.watchTree(f.s.family.id).first;
+    expect(tree.persons.containsKey(dup.id), isFalse, reason: 'la repetida sale del árbol');
+    expect(tree.parentsOf(f.s.person.id).map((p) => p.name).toSet(), {'Tomás de Valverde', 'Rosario Ferrer Lluch'});
+    final me = await (f.db.select(f.db.persons)..where((t) => t.id.equals(f.s.person.id))).getSingle();
+    expect(me.name, 'Daniel', reason: 'lo mío no cambia');
+    expect(me.birthDate, DateTime(1960, 2, 3));
+    expect(me.gender, 'M');
+    expect(me.grampsRef, '_c');
+    expect((await f.repo.watchFacts(f.s.person.id).first).map((x) => x.kind), contains('birth'));
+    expect(await (f.db.select(f.db.persons)..where((t) => t.id.equals(dup.id))).getSingleOrNull(), isNotNull,
+        reason: 'la fila no se borra');
+
+    // Reimportar ya me reconoce: ni personas ni hechos nuevos.
+    final before = (await f.db.select(f.db.persons).get()).length;
+    final again = await f.repo.importGramps(f.s, g);
+    expect(again.created, 0);
+    expect(again.facts, 0);
+    expect((await f.db.select(f.db.persons).get()).length, before);
+    await f.close();
+  });
+
+  test('Unir dos fichas repetidas: quitan parentescos duplicados', () async {
+    final f = await Fam.create();
+    final a = await f.repo.addTreePerson(f.s, name: 'Luis Soler');
+    final b = await f.repo.addTreePerson(f.s, name: 'Luis Soler Pla');
+    await f.repo.addRelationship(f.s, a, f.s.person.id, 'parent');
+    await f.repo.addRelationship(f.s, b, f.s.person.id, 'parent');
+    await f.repo.mergePersons(f.s, keepId: a, goneId: b);
+    final tree = await f.repo.watchTree(f.s.family.id).first;
+    expect(tree.parentsOf(f.s.person.id).map((p) => p.id), [a]);
+    expect(tree.relationships.where((r) => r.personB == f.s.person.id), hasLength(1));
     await f.close();
   });
 

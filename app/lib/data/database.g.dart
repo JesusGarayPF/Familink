@@ -3,6 +3,541 @@
 part of 'database.dart';
 
 // ignore_for_file: type=lint
+class $PersonClaimsTable extends PersonClaims
+    with TableInfo<$PersonClaimsTable, PersonClaim> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PersonClaimsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _familyIdMeta = const VerificationMeta(
+    'familyId',
+  );
+  @override
+  late final GeneratedColumn<String> familyId = GeneratedColumn<String>(
+    'family_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _personIdMeta = const VerificationMeta(
+    'personId',
+  );
+  @override
+  late final GeneratedColumn<String> personId = GeneratedColumn<String>(
+    'person_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _claimantIdMeta = const VerificationMeta(
+    'claimantId',
+  );
+  @override
+  late final GeneratedColumn<String> claimantId = GeneratedColumn<String>(
+    'claimant_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _decidedAtMeta = const VerificationMeta(
+    'decidedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> decidedAt = GeneratedColumn<DateTime>(
+    'decided_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _decidedByMembershipIdMeta =
+      const VerificationMeta('decidedByMembershipId');
+  @override
+  late final GeneratedColumn<String> decidedByMembershipId =
+      GeneratedColumn<String>(
+        'decided_by_membership_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    familyId,
+    personId,
+    claimantId,
+    createdAt,
+    status,
+    decidedAt,
+    decidedByMembershipId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'person_claims';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PersonClaim> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('family_id')) {
+      context.handle(
+        _familyIdMeta,
+        familyId.isAcceptableOrUnknown(data['family_id']!, _familyIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_familyIdMeta);
+    }
+    if (data.containsKey('person_id')) {
+      context.handle(
+        _personIdMeta,
+        personId.isAcceptableOrUnknown(data['person_id']!, _personIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_personIdMeta);
+    }
+    if (data.containsKey('claimant_id')) {
+      context.handle(
+        _claimantIdMeta,
+        claimantId.isAcceptableOrUnknown(data['claimant_id']!, _claimantIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_claimantIdMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('decided_at')) {
+      context.handle(
+        _decidedAtMeta,
+        decidedAt.isAcceptableOrUnknown(data['decided_at']!, _decidedAtMeta),
+      );
+    }
+    if (data.containsKey('decided_by_membership_id')) {
+      context.handle(
+        _decidedByMembershipIdMeta,
+        decidedByMembershipId.isAcceptableOrUnknown(
+          data['decided_by_membership_id']!,
+          _decidedByMembershipIdMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PersonClaim map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PersonClaim(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      familyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}family_id'],
+      )!,
+      personId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}person_id'],
+      )!,
+      claimantId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}claimant_id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      decidedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}decided_at'],
+      ),
+      decidedByMembershipId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}decided_by_membership_id'],
+      ),
+    );
+  }
+
+  @override
+  $PersonClaimsTable createAlias(String alias) {
+    return $PersonClaimsTable(attachedDatabase, alias);
+  }
+}
+
+class PersonClaim extends DataClass implements Insertable<PersonClaim> {
+  final String id;
+  final String familyId;
+
+  /// La ficha del árbol que se reclama.
+  final String personId;
+
+  /// Quien la reclama (su ficha de la app).
+  final String claimantId;
+  final DateTime createdAt;
+
+  /// 'pendiente', 'aprobada' o 'rechazada'.
+  final String status;
+  final DateTime? decidedAt;
+  final String? decidedByMembershipId;
+  const PersonClaim({
+    required this.id,
+    required this.familyId,
+    required this.personId,
+    required this.claimantId,
+    required this.createdAt,
+    required this.status,
+    this.decidedAt,
+    this.decidedByMembershipId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['family_id'] = Variable<String>(familyId);
+    map['person_id'] = Variable<String>(personId);
+    map['claimant_id'] = Variable<String>(claimantId);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || decidedAt != null) {
+      map['decided_at'] = Variable<DateTime>(decidedAt);
+    }
+    if (!nullToAbsent || decidedByMembershipId != null) {
+      map['decided_by_membership_id'] = Variable<String>(decidedByMembershipId);
+    }
+    return map;
+  }
+
+  PersonClaimsCompanion toCompanion(bool nullToAbsent) {
+    return PersonClaimsCompanion(
+      id: Value(id),
+      familyId: Value(familyId),
+      personId: Value(personId),
+      claimantId: Value(claimantId),
+      createdAt: Value(createdAt),
+      status: Value(status),
+      decidedAt: decidedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(decidedAt),
+      decidedByMembershipId: decidedByMembershipId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(decidedByMembershipId),
+    );
+  }
+
+  factory PersonClaim.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PersonClaim(
+      id: serializer.fromJson<String>(json['id']),
+      familyId: serializer.fromJson<String>(json['familyId']),
+      personId: serializer.fromJson<String>(json['personId']),
+      claimantId: serializer.fromJson<String>(json['claimantId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      status: serializer.fromJson<String>(json['status']),
+      decidedAt: serializer.fromJson<DateTime?>(json['decidedAt']),
+      decidedByMembershipId: serializer.fromJson<String?>(
+        json['decidedByMembershipId'],
+      ),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'familyId': serializer.toJson<String>(familyId),
+      'personId': serializer.toJson<String>(personId),
+      'claimantId': serializer.toJson<String>(claimantId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'status': serializer.toJson<String>(status),
+      'decidedAt': serializer.toJson<DateTime?>(decidedAt),
+      'decidedByMembershipId': serializer.toJson<String?>(
+        decidedByMembershipId,
+      ),
+    };
+  }
+
+  PersonClaim copyWith({
+    String? id,
+    String? familyId,
+    String? personId,
+    String? claimantId,
+    DateTime? createdAt,
+    String? status,
+    Value<DateTime?> decidedAt = const Value.absent(),
+    Value<String?> decidedByMembershipId = const Value.absent(),
+  }) => PersonClaim(
+    id: id ?? this.id,
+    familyId: familyId ?? this.familyId,
+    personId: personId ?? this.personId,
+    claimantId: claimantId ?? this.claimantId,
+    createdAt: createdAt ?? this.createdAt,
+    status: status ?? this.status,
+    decidedAt: decidedAt.present ? decidedAt.value : this.decidedAt,
+    decidedByMembershipId: decidedByMembershipId.present
+        ? decidedByMembershipId.value
+        : this.decidedByMembershipId,
+  );
+  PersonClaim copyWithCompanion(PersonClaimsCompanion data) {
+    return PersonClaim(
+      id: data.id.present ? data.id.value : this.id,
+      familyId: data.familyId.present ? data.familyId.value : this.familyId,
+      personId: data.personId.present ? data.personId.value : this.personId,
+      claimantId: data.claimantId.present
+          ? data.claimantId.value
+          : this.claimantId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      status: data.status.present ? data.status.value : this.status,
+      decidedAt: data.decidedAt.present ? data.decidedAt.value : this.decidedAt,
+      decidedByMembershipId: data.decidedByMembershipId.present
+          ? data.decidedByMembershipId.value
+          : this.decidedByMembershipId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PersonClaim(')
+          ..write('id: $id, ')
+          ..write('familyId: $familyId, ')
+          ..write('personId: $personId, ')
+          ..write('claimantId: $claimantId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('status: $status, ')
+          ..write('decidedAt: $decidedAt, ')
+          ..write('decidedByMembershipId: $decidedByMembershipId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    familyId,
+    personId,
+    claimantId,
+    createdAt,
+    status,
+    decidedAt,
+    decidedByMembershipId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PersonClaim &&
+          other.id == this.id &&
+          other.familyId == this.familyId &&
+          other.personId == this.personId &&
+          other.claimantId == this.claimantId &&
+          other.createdAt == this.createdAt &&
+          other.status == this.status &&
+          other.decidedAt == this.decidedAt &&
+          other.decidedByMembershipId == this.decidedByMembershipId);
+}
+
+class PersonClaimsCompanion extends UpdateCompanion<PersonClaim> {
+  final Value<String> id;
+  final Value<String> familyId;
+  final Value<String> personId;
+  final Value<String> claimantId;
+  final Value<DateTime> createdAt;
+  final Value<String> status;
+  final Value<DateTime?> decidedAt;
+  final Value<String?> decidedByMembershipId;
+  final Value<int> rowid;
+  const PersonClaimsCompanion({
+    this.id = const Value.absent(),
+    this.familyId = const Value.absent(),
+    this.personId = const Value.absent(),
+    this.claimantId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.status = const Value.absent(),
+    this.decidedAt = const Value.absent(),
+    this.decidedByMembershipId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PersonClaimsCompanion.insert({
+    required String id,
+    required String familyId,
+    required String personId,
+    required String claimantId,
+    required DateTime createdAt,
+    required String status,
+    this.decidedAt = const Value.absent(),
+    this.decidedByMembershipId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       familyId = Value(familyId),
+       personId = Value(personId),
+       claimantId = Value(claimantId),
+       createdAt = Value(createdAt),
+       status = Value(status);
+  static Insertable<PersonClaim> custom({
+    Expression<String>? id,
+    Expression<String>? familyId,
+    Expression<String>? personId,
+    Expression<String>? claimantId,
+    Expression<DateTime>? createdAt,
+    Expression<String>? status,
+    Expression<DateTime>? decidedAt,
+    Expression<String>? decidedByMembershipId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (familyId != null) 'family_id': familyId,
+      if (personId != null) 'person_id': personId,
+      if (claimantId != null) 'claimant_id': claimantId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (status != null) 'status': status,
+      if (decidedAt != null) 'decided_at': decidedAt,
+      if (decidedByMembershipId != null)
+        'decided_by_membership_id': decidedByMembershipId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PersonClaimsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? familyId,
+    Value<String>? personId,
+    Value<String>? claimantId,
+    Value<DateTime>? createdAt,
+    Value<String>? status,
+    Value<DateTime?>? decidedAt,
+    Value<String?>? decidedByMembershipId,
+    Value<int>? rowid,
+  }) {
+    return PersonClaimsCompanion(
+      id: id ?? this.id,
+      familyId: familyId ?? this.familyId,
+      personId: personId ?? this.personId,
+      claimantId: claimantId ?? this.claimantId,
+      createdAt: createdAt ?? this.createdAt,
+      status: status ?? this.status,
+      decidedAt: decidedAt ?? this.decidedAt,
+      decidedByMembershipId:
+          decidedByMembershipId ?? this.decidedByMembershipId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (familyId.present) {
+      map['family_id'] = Variable<String>(familyId.value);
+    }
+    if (personId.present) {
+      map['person_id'] = Variable<String>(personId.value);
+    }
+    if (claimantId.present) {
+      map['claimant_id'] = Variable<String>(claimantId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (decidedAt.present) {
+      map['decided_at'] = Variable<DateTime>(decidedAt.value);
+    }
+    if (decidedByMembershipId.present) {
+      map['decided_by_membership_id'] = Variable<String>(
+        decidedByMembershipId.value,
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PersonClaimsCompanion(')
+          ..write('id: $id, ')
+          ..write('familyId: $familyId, ')
+          ..write('personId: $personId, ')
+          ..write('claimantId: $claimantId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('status: $status, ')
+          ..write('decidedAt: $decidedAt, ')
+          ..write('decidedByMembershipId: $decidedByMembershipId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $PersonFactsTable extends PersonFacts
     with TableInfo<$PersonFactsTable, PersonFact> {
   @override
@@ -19556,6 +20091,7 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
+  late final $PersonClaimsTable personClaims = $PersonClaimsTable(this);
   late final $PersonFactsTable personFacts = $PersonFactsTable(this);
   late final $PersonLocationsTable personLocations = $PersonLocationsTable(
     this,
@@ -19624,6 +20160,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
+    personClaims,
     personFacts,
     personLocations,
     commentReactions,
@@ -19674,6 +20211,276 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   ];
 }
 
+typedef $$PersonClaimsTableCreateCompanionBuilder =
+    PersonClaimsCompanion Function({
+      required String id,
+      required String familyId,
+      required String personId,
+      required String claimantId,
+      required DateTime createdAt,
+      required String status,
+      Value<DateTime?> decidedAt,
+      Value<String?> decidedByMembershipId,
+      Value<int> rowid,
+    });
+typedef $$PersonClaimsTableUpdateCompanionBuilder =
+    PersonClaimsCompanion Function({
+      Value<String> id,
+      Value<String> familyId,
+      Value<String> personId,
+      Value<String> claimantId,
+      Value<DateTime> createdAt,
+      Value<String> status,
+      Value<DateTime?> decidedAt,
+      Value<String?> decidedByMembershipId,
+      Value<int> rowid,
+    });
+
+class $$PersonClaimsTableFilterComposer
+    extends Composer<_$AppDatabase, $PersonClaimsTable> {
+  $$PersonClaimsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get familyId => $composableBuilder(
+    column: $table.familyId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get personId => $composableBuilder(
+    column: $table.personId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get claimantId => $composableBuilder(
+    column: $table.claimantId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get decidedAt => $composableBuilder(
+    column: $table.decidedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get decidedByMembershipId => $composableBuilder(
+    column: $table.decidedByMembershipId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PersonClaimsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PersonClaimsTable> {
+  $$PersonClaimsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get familyId => $composableBuilder(
+    column: $table.familyId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get personId => $composableBuilder(
+    column: $table.personId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get claimantId => $composableBuilder(
+    column: $table.claimantId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get decidedAt => $composableBuilder(
+    column: $table.decidedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get decidedByMembershipId => $composableBuilder(
+    column: $table.decidedByMembershipId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PersonClaimsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PersonClaimsTable> {
+  $$PersonClaimsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get familyId =>
+      $composableBuilder(column: $table.familyId, builder: (column) => column);
+
+  GeneratedColumn<String> get personId =>
+      $composableBuilder(column: $table.personId, builder: (column) => column);
+
+  GeneratedColumn<String> get claimantId => $composableBuilder(
+    column: $table.claimantId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get decidedAt =>
+      $composableBuilder(column: $table.decidedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get decidedByMembershipId => $composableBuilder(
+    column: $table.decidedByMembershipId,
+    builder: (column) => column,
+  );
+}
+
+class $$PersonClaimsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PersonClaimsTable,
+          PersonClaim,
+          $$PersonClaimsTableFilterComposer,
+          $$PersonClaimsTableOrderingComposer,
+          $$PersonClaimsTableAnnotationComposer,
+          $$PersonClaimsTableCreateCompanionBuilder,
+          $$PersonClaimsTableUpdateCompanionBuilder,
+          (
+            PersonClaim,
+            BaseReferences<_$AppDatabase, $PersonClaimsTable, PersonClaim>,
+          ),
+          PersonClaim,
+          PrefetchHooks Function()
+        > {
+  $$PersonClaimsTableTableManager(_$AppDatabase db, $PersonClaimsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PersonClaimsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PersonClaimsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PersonClaimsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> familyId = const Value.absent(),
+                Value<String> personId = const Value.absent(),
+                Value<String> claimantId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<DateTime?> decidedAt = const Value.absent(),
+                Value<String?> decidedByMembershipId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PersonClaimsCompanion(
+                id: id,
+                familyId: familyId,
+                personId: personId,
+                claimantId: claimantId,
+                createdAt: createdAt,
+                status: status,
+                decidedAt: decidedAt,
+                decidedByMembershipId: decidedByMembershipId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String familyId,
+                required String personId,
+                required String claimantId,
+                required DateTime createdAt,
+                required String status,
+                Value<DateTime?> decidedAt = const Value.absent(),
+                Value<String?> decidedByMembershipId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PersonClaimsCompanion.insert(
+                id: id,
+                familyId: familyId,
+                personId: personId,
+                claimantId: claimantId,
+                createdAt: createdAt,
+                status: status,
+                decidedAt: decidedAt,
+                decidedByMembershipId: decidedByMembershipId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PersonClaimsTable, PersonClaim>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PersonClaimsTable,
+                    PersonClaim
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PersonClaimsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PersonClaimsTable,
+      PersonClaim,
+      $$PersonClaimsTableFilterComposer,
+      $$PersonClaimsTableOrderingComposer,
+      $$PersonClaimsTableAnnotationComposer,
+      $$PersonClaimsTableCreateCompanionBuilder,
+      $$PersonClaimsTableUpdateCompanionBuilder,
+      (
+        PersonClaim,
+        BaseReferences<_$AppDatabase, $PersonClaimsTable, PersonClaim>,
+      ),
+      PersonClaim,
+      PrefetchHooks Function()
+    >;
 typedef $$PersonFactsTableCreateCompanionBuilder =
     PersonFactsCompanion Function({
       required String id,
@@ -30359,6 +31166,8 @@ typedef $$SettingsTableProcessedTableManager =
 class $AppDatabaseManager {
   final _$AppDatabase _db;
   $AppDatabaseManager(this._db);
+  $$PersonClaimsTableTableManager get personClaims =>
+      $$PersonClaimsTableTableManager(_db, _db.personClaims);
   $$PersonFactsTableTableManager get personFacts =>
       $$PersonFactsTableTableManager(_db, _db.personFacts);
   $$PersonLocationsTableTableManager get personLocations =>

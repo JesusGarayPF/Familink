@@ -78,6 +78,30 @@ class PersonFacts extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// «Soy yo»: alguien dice que una ficha del árbol es la suya. Un admin lo
+/// aprueba y las dos fichas se unen sin perder nada (ver
+/// `Repository.mergePersons`).
+@DataClassName('PersonClaim')
+class PersonClaims extends Table {
+  TextColumn get id => text()();
+  TextColumn get familyId => text()();
+
+  /// La ficha del árbol que se reclama.
+  TextColumn get personId => text()();
+
+  /// Quien la reclama (su ficha de la app).
+  TextColumn get claimantId => text()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  /// 'pendiente', 'aprobada' o 'rechazada'.
+  TextColumn get status => text()();
+  DateTimeColumn get decidedAt => dateTime().nullable()();
+  TextColumn get decidedByMembershipId => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Datos personales restringidos: solo los ven la propia persona, sus
 /// tutores y los admins.
 @DataClassName('PrivateDetail')
@@ -703,6 +727,7 @@ class Settings extends Table {
 }
 
 @DriftDatabase(tables: [
+  PersonClaims,
   PersonFacts,
   PersonLocations,
   CommentReactions,
@@ -790,7 +815,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 17;
+  int get schemaVersion => 18;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -875,6 +900,7 @@ class AppDatabase extends _$AppDatabase {
             await _addColumn(m, persons, persons.grampsRef);
             await _createTable(m, personFacts);
           }
+          if (from < 18) await _createTable(m, personClaims);
         },
         beforeOpen: (_) async {
           // Para abrir un chat largo sin leer todos sus mensajes.

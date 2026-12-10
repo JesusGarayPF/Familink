@@ -54,7 +54,7 @@ class NotifyController {
       final on = switch (a.kind) {
         ActivityKind.comment => prefs.comments,
         ActivityKind.post => prefs.posts,
-        ActivityKind.joined || ActivityKind.tagged || ActivityKind.mention => true,
+        ActivityKind.joined || ActivityKind.tagged || ActivityKind.mention || ActivityKind.claim => true,
         _ => prefs.plans,
       };
       seen.add(a.key);

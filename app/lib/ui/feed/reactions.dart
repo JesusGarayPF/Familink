@@ -160,8 +160,9 @@ Future<void> showReactors(BuildContext context, WidgetRef ref, String postId) as
   );
 }
 
-/// Botón de reacción: tocar da (o quita) la principal; mantener pulsado
-/// abre las de la familia. Icono arriba y texto debajo, como los demás
+/// Botón de reacción (Figma, «Botón reaccionar»): tocar abre la bandeja
+/// con las reacciones de la familia; con una puesta, el botón dice cuál
+/// («Me encanta»). Mantener pulsado da (o quita) la principal. Icono arriba y texto debajo, como los demás
 /// botones de la publicación.
 class ReactionButton extends ConsumerWidget {
   const ReactionButton(this.view, {super.key});
@@ -172,9 +173,11 @@ class ReactionButton extends ConsumerWidget {
     final session = ref.watch(sessionProvider).requireValue!;
     final mine = view.myReaction;
     final main = mainReaction(ref);
+    final kinds = ref.watch(reactionKindsProvider).value ?? const <ReactionKind>[];
+    final name = mine == null ? null : kinds.where((k) => k.emoji == mine).firstOrNull?.label;
     return PostAction(
-      tooltip: 'Mantén pulsado para elegir reacción',
-      label: mine == null ? 'Reaccionar' : 'Tu reacción',
+      tooltip: mine == null ? 'Elegir reacción' : 'Cambiar o quitar tu reacción',
+      label: mine == null ? 'Reaccionar' : (name ?? 'Tu reacción'),
       selected: mine != null,
       count: view.reactionCounts.values.fold<int>(0, (a, b) => a + b),
       icon: AnimatedSwitcher(
@@ -185,8 +188,8 @@ class ReactionButton extends ConsumerWidget {
             ? const Icon(PhosphorIconsRegular.smiley, key: ValueKey('none'))
             : ReactionGlyph(mine, key: ValueKey(mine)),
       ),
-      onTap: () => ref.read(repoProvider).react(view.post.id, session.membership.id, mine ?? main),
-      onLongPress: () => pickReaction(context, ref, view),
+      onTap: () => pickReaction(context, ref, view),
+      onLongPress: () => ref.read(repoProvider).react(view.post.id, session.membership.id, mine ?? main),
     );
   }
 }

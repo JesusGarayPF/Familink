@@ -70,7 +70,7 @@ void main() {
     final db = open(file);
     await expectComplete(db);
     final v = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(v.data.values.single, 17);
+    expect(v.data.values.single, 18);
     await db.close();
     await dir.delete(recursive: true);
   });

@@ -2134,6 +2134,146 @@ class AppRepository {
   Future<void> removeRelationship(String id) => (db.update(db.relationships)..where((t) => t.id.equals(id)))
       .write(RelationshipsCompanion(deletedAt: Value(DateTime.now())));
 
+  // ------------------------------------------------- «Soy yo» y unir fichas
+
+  /// Peticiones «Soy yo» sin decidir de la familia.
+  Stream<List<PersonClaim>> watchPendingClaims(String familyId) => _watch(
+        [db.personClaims],
+        () => (db.select(db.personClaims)
+              ..where((t) => t.familyId.equals(familyId) & t.status.equals('pendiente'))
+              ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+            .get(),
+      );
+
+  /// Quien entra en la app dice que una ficha del árbol (p. ej. importada
+  /// de Gramps) es la suya. Si es admin se unen al momento; si no, queda
+  /// pendiente hasta que un admin lo apruebe. Devuelve si ya se han unido.
+  Future<bool> claimPerson(Session s, String personId) async {
+    if (personId == s.person.id) return false;
+    if (s.isAdmin) {
+      await mergePersons(s, keepId: s.person.id, goneId: personId);
+      return true;
+    }
+    final already = await (db.select(db.personClaims)
+          ..where((t) =>
+              t.personId.equals(personId) & t.claimantId.equals(s.person.id) & t.status.equals('pendiente')))
+        .get();
+    if (already.isEmpty) {
+      await db.into(db.personClaims).insert(PersonClaimsCompanion.insert(
+            id: newId(),
+            familyId: s.family.id,
+            personId: personId,
+            claimantId: s.person.id,
+            createdAt: DateTime.now(),
+            status: 'pendiente',
+          ));
+    }
+    return false;
+  }
+
+  /// Un admin aprueba o rechaza un «Soy yo».
+  Future<void> decideClaim(Session s, PersonClaim c, {required bool approve}) async {
+    if (!s.isAdmin) return;
+    if (approve) await mergePersons(s, keepId: c.claimantId, goneId: c.personId);
+    await (db.update(db.personClaims)..where((t) => t.id.equals(c.id))).write(PersonClaimsCompanion(
+          status: Value(approve ? 'aprobada' : 'rechazada'),
+          decidedAt: Value(DateTime.now()),
+          decidedByMembershipId: Value(s.membership.id),
+        ));
+  }
+
+  /// Une dos fichas que son la misma persona sin perder nada: [goneId]
+  /// pasa todo a [keepId] (parentescos, historia, etiquetas, fotos en las
+  /// que sale…) y le completa los datos que le falten; después sale del
+  /// árbol. Lo que [keepId] ya tenía no se cambia.
+  Future<void> mergePersons(Session s, {required String keepId, required String goneId}) async {
+    if (!s.isAdmin || keepId == goneId) return;
+    final keep = await (db.select(db.persons)..where((t) => t.id.equals(keepId))).getSingleOrNull();
+    final gone = await (db.select(db.persons)..where((t) => t.id.equals(goneId))).getSingleOrNull();
+    if (keep == null || gone == null) return;
+    Future<Membership?> membershipOf(String id) => (db.select(db.memberships)
+          ..where((t) => t.personId.equals(id) & t.familyId.equals(s.family.id) & t.leftAt.isNull()))
+        .getSingleOrNull();
+    final keepM = await membershipOf(keepId);
+    final goneM = await membershipOf(goneId);
+    // Solo se une una ficha sin cuenta: a quien ya usa la app no se le
+    // quita la suya.
+    final goneUser = await (db.select(db.users)..where((t) => t.personId.equals(goneId))).getSingleOrNull();
+    if (goneUser != null) return;
+    String? both(String? a, String? b) => (a ?? '').isEmpty
+        ? b
+        : (b ?? '').isEmpty || a!.contains(b!)
+            ? a
+            : '$a\n\n$b';
+
+    await db.transaction(() async {
+      await (db.update(db.persons)..where((t) => t.id.equals(keepId))).write(PersonsCompanion(
+            nickname: keep.nickname == null && gone.nickname != null ? Value(gone.nickname) : const Value.absent(),
+            birthDate: keep.birthDate == null && gone.birthDate != null ? Value(gone.birthDate) : const Value.absent(),
+            photoPath: keep.photoPath == null && gone.photoPath != null ? Value(gone.photoPath) : const Value.absent(),
+            gender: keep.gender == null && gone.gender != null ? Value(gone.gender) : const Value.absent(),
+            notes: both(keep.notes, gone.notes) != keep.notes ? Value(both(keep.notes, gone.notes)) : const Value.absent(),
+            grampsRef: keep.grampsRef == null && gone.grampsRef != null ? Value(gone.grampsRef) : const Value.absent(),
+          ));
+      if (keep.grampsRef == null && gone.grampsRef != null) {
+        await (db.update(db.persons)..where((t) => t.id.equals(goneId)))
+            .write(const PersonsCompanion(grampsRef: Value(null)));
+      }
+
+      // Todo lo que apuntaba a la ficha que se va pasa a la que queda.
+      // Columnas de persona: person_id, *_person_id, person_a/b,
+      // guardian_id y ward_id; de membresía: membership_id y
+      // *_membership_id. Si choca con algo que ya tenía (p. ej. la misma
+      // etiqueta en la misma foto), se queda lo suyo.
+      const personCols = {'person_a', 'person_b', 'guardian_id', 'ward_id', 'claimant_id'};
+      for (final t in db.allTables) {
+        final table = t.actualTableName;
+        if (table == 'persons' || table == 'memberships' || table == 'users' || table == 'person_claims') continue;
+        for (final c in t.$columns) {
+          final col = c.name;
+          final isPerson = col == 'person_id' || col.endsWith('_person_id') || personCols.contains(col);
+          final isMembership = col == 'membership_id' || col.endsWith('_membership_id');
+          if (isPerson) {
+            await db.customUpdate('UPDATE OR IGNORE $table SET $col = ? WHERE $col = ?',
+                variables: [Variable(keepId), Variable(goneId)], updates: {t});
+          } else if (isMembership && keepM != null && goneM != null) {
+            await db.customUpdate('UPDATE OR IGNORE $table SET $col = ? WHERE $col = ?',
+                variables: [Variable(keepM.id), Variable(goneM.id)], updates: {t});
+          }
+        }
+      }
+
+      // Parentescos repetidos o consigo mismo tras unir: se quitan.
+      final rels = await (db.select(db.relationships)
+            ..where((t) =>
+                t.familyId.equals(s.family.id) &
+                t.deletedAt.isNull() &
+                (t.personA.equals(keepId) | t.personB.equals(keepId)))
+            ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+          .get();
+      final seen = <String>{};
+      for (final r in rels) {
+        final pair = r.kind == 'parent' ? '${r.personA}>${r.personB}' : ([r.personA, r.personB]..sort()).join('-');
+        if (r.personA == r.personB || !seen.add('${r.kind}:$pair')) {
+          await removeRelationship(r.id);
+        }
+      }
+
+      // Sale del árbol y de la familia (la fila se conserva).
+      if (goneM != null) {
+        await (db.update(db.memberships)..where((t) => t.id.equals(goneM.id)))
+            .write(MembershipsCompanion(leftAt: Value(DateTime.now())));
+      }
+      // Otras peticiones sobre la misma ficha quedan resueltas.
+      await (db.update(db.personClaims)..where((t) => t.personId.equals(goneId) & t.status.equals('pendiente')))
+          .write(PersonClaimsCompanion(
+              status: const Value('aprobada'),
+              decidedAt: Value(DateTime.now()),
+              decidedByMembershipId: Value(s.membership.id)));
+    });
+    await _audit(s.membership.id, 'unir_fichas', '$goneId>$keepId');
+  }
+
   /// Un admin quita a alguien de la familia de la app. Lo que publicó se
   /// conserva (con su nombre). Si está enlazado en el árbol, sigue en el
   /// árbol como persona sin cuenta; si no, desaparece de la familia.
@@ -2261,7 +2401,12 @@ class AppRepository {
       final now = DateTime.now();
       Future<void> addFact(String personId, String key, GrampsFact f, {String? withId}) async {
         final factId = 'gramps:$key:$personId';
-        if (await (db.select(db.personFacts)..where((t) => t.id.equals(factId))).getSingleOrNull() != null) return;
+        // Ya está (también si su ficha se unió a otra y el id dice la vieja).
+        final dup = await (db.select(db.personFacts)
+              ..where((t) => t.id.equals(factId) | (t.id.like('gramps:$key:%') & t.personId.equals(personId)))
+              ..limit(1))
+            .getSingleOrNull();
+        if (dup != null) return;
         await db.into(db.personFacts).insert(
               PersonFactsCompanion.insert(
                 id: factId,
@@ -2500,12 +2645,27 @@ class AppRepository {
       }
     }
 
+    if (s.isAdmin) {
+      final claims = await (db.select(db.personClaims)
+            ..where((t) =>
+                t.familyId.equals(s.family.id) & t.status.equals('pendiente') & t.createdAt.isBiggerThanValue(since)))
+          .get();
+      for (final c in claims) {
+        final who = await (db.select(db.persons)..where((t) => t.id.equals(c.claimantId))).getSingleOrNull();
+        final tree = await (db.select(db.persons)..where((t) => t.id.equals(c.personId))).getSingleOrNull();
+        if (who == null || tree == null) continue;
+        out.add(ActivityItem('reclama:${c.id}', ActivityKind.claim, c.createdAt, who,
+            'dice que es «${tree.name}» en el árbol',
+            detail: 'Compruébalo y apruébalo para unir las dos fichas', targetId: c.id));
+      }
+    }
+
     out.sort((a, b) => b.at.compareTo(a.at));
     return out.take(limit).toList();
   }
 
   Stream<List<ActivityItem>> watchActivity(Session s) => _watch(
-        [db.posts, db.postMedia, db.comments, db.events, db.attendances, db.auditEntries],
+        [db.posts, db.postMedia, db.comments, db.events, db.attendances, db.auditEntries, db.personClaims],
         () => loadActivity(s, DateTime.now().subtract(const Duration(days: 30))),
       );
 
@@ -2514,7 +2674,37 @@ class AppRepository {
         return raw == null ? DateTime.fromMillisecondsSinceEpoch(0) : DateTime.parse(raw);
       });
 
-  Future<void> markInboxSeen() => sync.setSetting('bandeja_vista', DateTime.now().toIso8601String());
+  /// Cápsulas abiertas que ya he visto en este dispositivo (Inicio deja de
+  /// enseñar «Ya puedes abrir la cápsula»).
+  Stream<Set<String>> watchSeenCapsules() => watchSetting('capsulas_vistas')
+      .map((raw) => raw == null ? <String>{} : (jsonDecode(raw) as List).cast<String>().toSet());
+
+  Future<void> markCapsuleSeen(String id) async {
+    final raw = await sync.setting('capsulas_vistas');
+    final seen = raw == null ? <String>{} : (jsonDecode(raw) as List).cast<String>().toSet();
+    if (seen.add(id)) await sync.setSetting('capsulas_vistas', jsonEncode(seen.toList()));
+  }
+
+  /// La tarjeta de bienvenida de Inicio: hasta que publicas algo o tocas
+  /// «Más tarde».
+  Stream<bool> watchWelcomeDismissed() => watchSetting('bienvenida_cerrada').map((v) => v != null);
+  Future<void> dismissWelcome() => sync.setSetting('bienvenida_cerrada', DateTime.now().toIso8601String());
+
+  /// «Marcar como leídas»: todo lo anterior a ahora queda leído.
+  Future<void> markInboxSeen() async {
+    await sync.setSetting('bandeja_vista', DateTime.now().toIso8601String());
+    await sync.setSetting('avisos_leidos', '[]');
+  }
+
+  /// Avisos abiertos uno a uno (los demás siguen sin leer).
+  Stream<Set<String>> watchReadNotices() => watchSetting('avisos_leidos')
+      .map((raw) => raw == null ? <String>{} : (jsonDecode(raw) as List).cast<String>().toSet());
+
+  Future<void> markNoticeRead(String key) async {
+    final raw = await sync.setting('avisos_leidos');
+    final read = raw == null ? <String>{} : (jsonDecode(raw) as List).cast<String>().toSet();
+    if (read.add(key)) await sync.setSetting('avisos_leidos', jsonEncode(read.toList()));
+  }
 
   // ------------------------------------------------------------------ Chat
 
@@ -3090,7 +3280,7 @@ class CapsuleView {
 }
 
 
-enum ActivityKind { post, comment, event, eventChanged, attendance, joined, tagged, mention }
+enum ActivityKind { post, comment, event, eventChanged, attendance, joined, tagged, mention, claim }
 
 /// Una novedad de la bandeja: «Ana ha comentado tu publicación».
 class ActivityItem {

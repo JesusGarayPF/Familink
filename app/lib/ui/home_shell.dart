@@ -21,7 +21,7 @@ import 'welcome_screen.dart';
 const _destinations = <(IconData, IconData, String)>[
   (PhosphorIconsRegular.house, PhosphorIconsFill.house, 'Inicio'),
   (PhosphorIconsRegular.brain, PhosphorIconsFill.brain, 'Recuerdos'),
-  (PhosphorIconsRegular.calendarBlank, PhosphorIconsFill.calendarBlank, 'Calendario'),
+  (PhosphorIconsRegular.calendarBlank, PhosphorIconsFill.calendarBlank, 'Eventos'),
   (PhosphorIconsRegular.treeStructure, PhosphorIconsFill.treeStructure, 'Familia'),
 ];
 
@@ -109,7 +109,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final wide = MediaQuery.sizeOf(context).width >= 840;
     if (!wide) {
       // Barra flotante: el contenido pasa por debajo, visto a través del
-      // cristal. Con la letra del móvil muy grande, «Calendario» no cabría:
+      // cristal. Con la letra del móvil muy grande, «Eventos» no cabría:
       // la barra se queda en el tamaño normal de la app.
       return Scaffold(
         extendBody: true,

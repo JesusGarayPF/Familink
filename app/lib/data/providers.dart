@@ -258,6 +258,13 @@ final storiesProvider = StreamProvider.family<List<StoryView>, String?>(
   (ref, narratorId) => ref.watch(repoProvider).watchStories(_session(ref).family.id, narratorId: narratorId),
 );
 
+final pendingClaimsProvider = StreamProvider<List<PersonClaim>>(
+  (ref) => ref.watch(repoProvider).watchPendingClaims(_session(ref).family.id),
+);
+
+final seenCapsulesProvider = StreamProvider<Set<String>>((ref) => ref.watch(repoProvider).watchSeenCapsules());
+final welcomeDismissedProvider = StreamProvider<bool>((ref) => ref.watch(repoProvider).watchWelcomeDismissed());
+
 final treeProvider = StreamProvider<TreeData>(
   (ref) => ref.watch(repoProvider).watchTree(_session(ref).family.id),
 );
@@ -271,6 +278,12 @@ final activityProvider = StreamProvider<List<ActivityItem>>(
 final inboxSeenProvider = StreamProvider<DateTime>(
   (ref) => ref.watch(repoProvider).watchInboxSeen(),
 );
+
+final readNoticesProvider = StreamProvider<Set<String>>((ref) => ref.watch(repoProvider).watchReadNotices());
+
+/// Si un aviso de la campana está sin leer.
+bool isUnread(ActivityItem a, DateTime? seen, Set<String> read) =>
+    seen != null && a.at.isAfter(seen) && !read.contains(a.key);
 
 final chatsProvider = StreamProvider<List<ChatSummary>>(
   (ref) => ref.watch(repoProvider).watchChats(_session(ref)),

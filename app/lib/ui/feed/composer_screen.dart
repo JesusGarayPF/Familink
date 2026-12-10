@@ -122,6 +122,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
             controller: _body,
             minLines: 2,
             maxLines: 8,
+            maxLength: 2000,
             textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(labelText: '¿Quieres contar algo? (opcional)'),
             onChanged: (_) => setState(() {}),

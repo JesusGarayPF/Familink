@@ -10,7 +10,7 @@ import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../calendar/event_detail_screen.dart';
 import '../chat/chats_screen.dart';
-import 'home_cards.dart';
+import 'highlights.dart';
 import '../design.dart';
 import '../inbox/inbox_screen.dart';
 
@@ -25,7 +25,8 @@ class HomeHeader extends ConsumerWidget {
     final unreadChats = (ref.watch(chatsProvider).value ?? const <ChatSummary>[]).fold<int>(0, (n, c) => n + c.unread);
     final items = ref.watch(activityProvider).value ?? const <ActivityItem>[];
     final seen = ref.watch(inboxSeenProvider).value;
-    final unseen = seen == null ? 0 : items.where((a) => a.at.isAfter(seen)).length;
+    final read = ref.watch(readNoticesProvider).value ?? const <String>{};
+    final unseen = items.where((a) => isUnread(a, seen, read)).length;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 12, 0),
       child: Row(
@@ -73,21 +74,13 @@ class HomeHighlights extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(sessionProvider).requireValue!.person.id;
-    // Los 3 primeros planes con sus respuestas: lo que tienes en 2 días y
-    // has dicho «Voy» va en pequeño; el primero de los demás, en grande.
+    // Los próximos planes con sus respuestas; Destacados decide cuáles
+    // salen y en qué tamaño.
     final details = [
       for (final e in nextPlans(data, me).take(6)) ref.watch(eventProvider(e.id)).value,
     ].nonNulls.toList();
-    final now = DateTime.now();
-    bool soon(EventDetail d) =>
-        d.event.cancelledAt == null &&
-        !d.event.dateOpen &&
-        d.responses[me] == 'yes' &&
-        DateUtils.dateOnly(d.event.startsAt).difference(DateUtils.dateOnly(now)).inDays <= 2;
-    final reminders = details.where(soon).take(2).toList();
-    final plans = details.where((d) => !reminders.contains(d)).take(4).toList();
     void openPlan(String id) =>
         Navigator.push(context, MaterialPageRoute(builder: (_) => EventDetailScreen(eventId: id)));
-    return HomeRows(plans: plans, reminders: reminders, onOpenPlan: openPlan);
+    return Highlights(plans: details, onOpenPlan: openPlan);
   }
 }

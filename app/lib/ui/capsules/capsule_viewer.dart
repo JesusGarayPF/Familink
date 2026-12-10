@@ -17,6 +17,7 @@ class CapsuleViewer extends ConsumerStatefulWidget {
 }
 
 class _CapsuleViewerState extends ConsumerState<CapsuleViewer> with SingleTickerProviderStateMixin {
+  bool _marked = false;
   late final _reveal = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..forward();
 
   @override
@@ -36,6 +37,10 @@ class _CapsuleViewerState extends ConsumerState<CapsuleViewer> with SingleTicker
         );
       }
       final cap = c.capsule;
+      if (c.isOpen && !_marked) {
+        _marked = true;
+        ref.read(repoProvider).markCapsuleSeen(cap.id);
+      }
       final t = Theme.of(context).textTheme;
       return Scaffold(
         body: CustomScrollView(

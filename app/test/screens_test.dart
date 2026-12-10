@@ -176,7 +176,7 @@ void main() {
       await tester.drag(feed, const Offset(0, 3000));
       await settle();
 
-      for (final tab in ['Recuerdos', 'Calendario', 'Familia', 'Inicio']) {
+      for (final tab in ['Recuerdos', 'Eventos', 'Familia', 'Inicio']) {
         await tester.tap(find.text(tab).last);
         await settle();
         await capture(tester, '${tab.toLowerCase()}_$tag');
@@ -208,7 +208,7 @@ void main() {
       await settle();
 
       // El «+» abre el menú de crear, sin cambiar de pantalla.
-      await tester.tap(find.text('Subir'));
+      await tester.tap(find.text('Crear').last);
       await settle();
       expect(find.text('¿Qué quieres crear?'), findsOneWidget);
       for (final option in ['Publicación', 'Plan', 'Pregunta', 'Voz']) {
@@ -220,7 +220,7 @@ void main() {
       expect(find.text('¿Qué quieres crear?'), findsNothing);
 
       // Pantallas de planes: el plan abierto y el formulario de uno nuevo.
-      await tester.tap(find.text('Calendario').last);
+      await tester.tap(find.text('Eventos').last);
       await settle();
       await tester.tap(find.text('Cena de Nochebuena').first);
       await settle();
@@ -233,7 +233,7 @@ void main() {
       await settle();
       await tester.tap(find.text('Inicio').last);
       await settle();
-      await tester.tap(find.text('Subir'));
+      await tester.tap(find.text('Crear').last);
       await settle();
       await tester.tap(find.text('Plan'));
       await settle();

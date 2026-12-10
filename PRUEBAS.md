@@ -8,6 +8,27 @@ Para empezar: abre el **Lanzador Familink**, marca «Recompilar» y pulsa
 «Las dos a la vez». Para tu móvil real hace falta un APK nuevo (te lo genero
 cuando quieras): los recordatorios y el chat instantáneo cambian también allí.
 
+## Próxima versión (sin publicar aún): «Soy yo» en el árbol e Inicio según Figma 🤖
+
+Soy yo y unir fichas
+- [ ] Con una cuenta que no sea admin: árbol → mantén pulsada la ficha importada que eres tú → «Soy yo, reclamar ficha». Sale «Has dicho que eres tú» y no cambia nada más.
+- [ ] El admin ve en la campana «X dice que es … en el árbol». Al tocarlo: «Ahora no», «No es así» o «Aprobar y unir». Lo mismo desde la ficha del árbol.
+- [ ] Al aprobar, en el árbol queda una sola ficha (la de la cuenta) con los padres, hijos, pareja, fechas, lugares, notas y fotos de las dos. Ningún parentesco sale repetido.
+- [ ] Como admin, en tu propia ficha importada: «Soy yo, reclamar ficha» une al momento.
+- [ ] Admin → mantener pulsada una ficha → «Es la misma persona que…» → buscar la otra: se unen. Si las dos tienen cuenta, no deja.
+- [ ] Vuelve a importar el mismo archivo de Gramps después de unir: no aparece ninguna ficha nueva ni datos repetidos.
+
+Inicio (Wireframes · Inicio de Figma)
+- [ ] Destacados: como mucho dos filas. Los planes sin responder y las fechas por votar van grandes y arriba; cumpleaños (hasta 3 días antes), el plan al que vas en los 2 días previos y la cápsula que se abre pronto, en pequeño (dos en una columna); recuerdo, pregunta y cápsula abierta sin ver, medianas. Sin ✕.
+- [ ] Cápsula abierta para ti y sin ver: «Ya puedes abrir la cápsula de…» con «Abrir»; al abrirla desaparece de Inicio.
+- [ ] Familia nueva sin publicaciones: tarjeta «Te damos la bienvenida a Familink» con «Subir la primera foto» y «Más tarde» (que la quita para siempre en ese dispositivo).
+- [ ] Plan con fecha o sitio cambiado: etiqueta «HA CAMBIADO», lo nuevo primero y lo de antes tachado detrás.
+- [ ] Mensaje largo: se corta a 6 líneas (3 en el pie de una foto) con «Ver más». Al escribir, no deja pasar de 2000 letras.
+- [ ] «Reaccionar» abre la bandeja de reacciones; con una puesta, el botón dice su nombre (p. ej. «Me encanta»). Mantener pulsado pone o quita la principal.
+- [ ] «Guardar» en una publicación con fotos: hoja con «En mi móvil» (a la galería) y «En Familink» (a «Guardadas»). Sin fotos, guarda directamente.
+- [ ] Campana → «Notificaciones»: agrupadas en Hoy · Ayer · Esta semana · Anteriores; las no leídas con fondo ámbar suave y punto; insignia de color por tipo; «Marcar como leídas» arriba. Al abrir una, deja de estar sin leer. Vacía: «Todavía no hay notificaciones».
+- [ ] Barra: Inicio · Recuerdos · Crear · Eventos · Familia.
+
 ## Versión 0.2.8 (10 de diciembre): lo que pediste el 10 de diciembre 🤖
 
 - [ ] Al abrir la app en un dispositivo con la 0.2.7, ofrece la 0.2.8 sola (es la primera que llega por actualización tras el arreglo). Ajustes → la versión dice 0.2.8.
