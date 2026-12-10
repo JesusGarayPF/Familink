@@ -2,7 +2,9 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:red_familiar/data/database.dart';
+import 'package:red_familiar/data/mentions.dart';
 import 'package:red_familiar/data/repository.dart';
+import 'package:red_familiar/ui/chat/contact_card.dart';
 import 'package:red_familiar/location/locator.dart';
 
 import 'features_test.dart' show Fam;
@@ -162,5 +164,34 @@ void main() {
     expect(p.items.single.media.id, 'm5');
     expect(Value(p.items.single.caption), const Value<String?>(null));
     await f.close();
+  });
+
+  test('menciones: se reconocen, se insertan y avisan a quien mencionan', () async {
+    expect(mentionsName('Mira esto @María\u00A0Luisa', ['María Luisa']), isTrue);
+    expect(mentionsName('¡@maría, mira!', ['María Luisa']), isTrue); // solo el nombre de pila
+    expect(mentionsName('maría sin arroba', ['María Luisa']), isFalse);
+    expect(mentionQuery('Hola @Ma', 8), 'Ma');
+    expect(mentionQuery('correo@casa', 11), isNull);
+    final (text, cursor) = insertMention('Hola @Ma', 8, 'María Luisa');
+    expect(text, 'Hola @María\u00A0Luisa ');
+    expect(cursor, text.length);
+
+    final f = await Fam.create();
+    final ana = await f.addPerson('Ana');
+    final sofia = await f.addPerson('Lucía');
+    final anaS = await sessionOf(f, ana);
+    final sofiaS = await sessionOf(f, sofia);
+    await f.repo.createPost(f.s, body: 'Foto', memoryDate: DateTime.now(), media: [], taggedPersonIds: {});
+    final postId = (await f.repo.watchFeed(f.s.family.id, f.s.membership.id).first).single.post.id;
+    await f.repo.addComment(anaS, postId, '¿Te acuerdas, ${mentionToken('Lucía')}?');
+    final news = await f.repo.loadActivity(sofiaS, DateTime.now().subtract(const Duration(hours: 1)));
+    expect(news.where((a) => a.kind == ActivityKind.mention).single.targetId, postId);
+    await f.close();
+  });
+
+  test('contactos: viajan como texto y se reconocen', () {
+    final msg = contactMessage('Tía Carmen', '+34 600 11 22 33');
+    expect(parseContact(msg), ('Tía Carmen', '+34 600 11 22 33'));
+    expect(parseContact('Hola'), isNull);
   });
 }

@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../chat/voice_note.dart';
+import '../../data/mentions.dart';
 import '../common.dart';
+import '../mention_bar.dart';
 import '../design.dart';
 import '../stories/stories.dart' show AudioPlayerBar;
 import 'post_card.dart';
@@ -105,6 +107,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                 ],
               ),
             ),
+            MentionBar(controller: _comment),
             SafeArea(
               top: false,
               child: Padding(
@@ -218,7 +221,7 @@ class _CommentTile extends ConsumerWidget {
                 if (c.isVoice)
                   AudioPlayerBar(path: c.comment.audioPath!, seconds: c.comment.audioSeconds ?? 0, light: false)
                 else
-                  Text(c.comment.body, style: Theme.of(context).textTheme.bodyLarge),
+                  Text.rich(mentionSpans(c.comment.body, Theme.of(context).textTheme.bodyLarge ?? const TextStyle())),
                 if (c.reactions.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),

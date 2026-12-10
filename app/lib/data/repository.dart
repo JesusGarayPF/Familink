@@ -15,6 +15,7 @@ import '../sync/invite.dart';
 import '../sync/sync_store.dart';
 import 'database.dart';
 import 'file_store.dart';
+import 'mentions.dart';
 import 'gedcom.dart';
 import 'santa_draw.dart';
 
@@ -2260,6 +2261,23 @@ class AppRepository {
           detail: c.comment.body, targetId: post.id));
     }
 
+    // Me mencionan («@María») en un comentario de otra publicación.
+    final myNames = [s.person.name, if (s.person.nickname != null) s.person.nickname!];
+    final others = await (db.select(db.comments).join([innerJoin(db.posts, db.posts.id.equalsExp(db.comments.postId))])
+          ..where(db.posts.authorMembershipId.equals(s.membership.id).not() &
+              db.comments.authorMembershipId.equals(s.membership.id).not() &
+              db.comments.deletedAt.isNull() &
+              db.comments.body.like('%@%') &
+              db.comments.createdAt.isBiggerThanValue(since)))
+        .get();
+    for (final r in others) {
+      final c = r.readTable(db.comments);
+      if (!mentionsName(c.body, myNames)) continue;
+      out.add(ActivityItem('mencion:${c.id}', ActivityKind.mention, c.createdAt,
+          await _personOfMembership(c.authorMembershipId), 'te ha mencionado en un comentario',
+          detail: c.body.replaceAll('\u00A0', ' '), targetId: c.postId));
+    }
+
     final events = await (db.select(db.events)
           ..where((t) =>
               t.familyId.equals(s.family.id) &
@@ -2903,7 +2921,7 @@ class CapsuleView {
 }
 
 
-enum ActivityKind { post, comment, event, eventChanged, attendance, joined, tagged }
+enum ActivityKind { post, comment, event, eventChanged, attendance, joined, tagged, mention }
 
 /// Una novedad de la bandeja: «Ana ha comentado tu publicación».
 class ActivityItem {

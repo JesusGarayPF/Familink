@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_native_contact_picker/flutter_native_contact_picker.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,10 @@ import '../../data/database.dart' show Person;
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
+import '../mention_bar.dart';
+import '../video.dart';
+import 'contact_card.dart';
+import '../../data/mentions.dart';
 import '../memories/photo_viewer.dart';
 import '../photo_crop.dart';
 import '../stories/stories.dart' show AudioPlayerBar;
@@ -82,6 +87,61 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   /// Límite de un documento: el archivo viaja a todos los móviles de la familia.
   static const maxDocumentBytes = 25 * 1024 * 1024;
 
+  /// Los vídeos pesan más: hasta 100 MB (unos minutos grabados con el móvil).
+  static const maxVideoBytes = 100 * 1024 * 1024;
+
+  /// Contacto de la agenda: en el móvil, el selector del propio teléfono
+  /// (no hace falta dar permiso a toda la agenda); en el PC, a mano.
+  Future<void> _pickContact() async {
+    String? name, phone;
+    if (Platform.isAndroid || Platform.isIOS) {
+      try {
+        final c = await FlutterNativeContactPicker().selectPhoneNumber();
+        name = c?.fullName;
+        phone = c?.selectedPhoneNumber ?? c?.phoneNumbers?.firstOrNull;
+      } catch (e) {
+        if (mounted) showMessage(context, 'No se ha podido abrir la agenda: $e');
+        return;
+      }
+    } else {
+      final nameCtl = TextEditingController(), phoneCtl = TextEditingController();
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          title: const Text('Mandar un contacto'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                  controller: nameCtl,
+                  autofocus: true,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(labelText: 'Nombre')),
+              const SizedBox(height: 12),
+              TextField(
+                  controller: phoneCtl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Teléfono')),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Mandar')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+      name = nameCtl.text.trim();
+      phone = phoneCtl.text.trim();
+    }
+    if (phone == null || phone.trim().isEmpty || !mounted) return;
+    final s = ref.read(sessionProvider).requireValue!;
+    await ref.read(repoProvider).sendMessage(
+        s, widget.chatId, contactMessage((name ?? '').trim().isEmpty ? phone : name!.trim(), phone.trim()),
+        replyToId: _replyTo?.message.id);
+    if (mounted) setState(() => _replyTo = null);
+  }
+
   /// Clip del chat: hacer una foto, elegir una de la galería o mandar un
   /// documento (PDF, Word, hojas de cálculo…).
   Future<void> _attach() async {
@@ -103,6 +163,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 leading: const Icon(Icons.photo_library_outlined),
                 title: const Text('Elegir una foto'),
                 onTap: () => Navigator.pop(sheet, 'gallery')),
+            if (camera)
+              ListTile(
+                  leading: const Icon(Icons.videocam_outlined),
+                  title: const Text('Grabar un vídeo'),
+                  onTap: () => Navigator.pop(sheet, 'video-camera')),
+            ListTile(
+                leading: const Icon(Icons.video_library_outlined),
+                title: const Text('Elegir un vídeo'),
+                onTap: () => Navigator.pop(sheet, 'video-gallery')),
+            ListTile(
+                leading: const Icon(Icons.contact_phone_outlined),
+                title: const Text('Mandar un contacto'),
+                subtitle: const Text('De la agenda del móvil'),
+                onTap: () => Navigator.pop(sheet, 'contact')),
             ListTile(
                 leading: const Icon(Icons.description_outlined),
                 title: const Text('Mandar un documento'),
@@ -114,6 +188,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
     if (!mounted || choice == null) return;
     if (choice == 'document') return _pickDocument();
+    if (choice == 'contact') return _pickContact();
+    if (choice.startsWith('video')) {
+      final v = await picker.pickVideo(
+          source: choice == 'video-camera' ? ImageSource.camera : ImageSource.gallery,
+          maxDuration: const Duration(minutes: 5));
+      if (v == null || !mounted) return;
+      return _sendFile(v.path, p.basename(v.path), limit: maxVideoBytes,
+          tooBig: 'Ese vídeo pesa demasiado (más de 100 MB). Prueba con uno más corto.');
+    }
     final x = await picker.pickImage(
         source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery, requestFullMetadata: true);
     if (x != null) await _send(photo: x);
@@ -122,24 +205,38 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Future<void> _pickDocument() async {
     final picked = await FilePicker.pickFile(dialogTitle: 'Elige el documento');
     if (picked == null || !mounted) return;
+    final video = isVideoName(picked.name);
     final size = await picked.length() ?? 0;
     if (!mounted) return;
-    if (size > maxDocumentBytes) {
-      showMessage(context, 'Ese documento pesa demasiado (más de 25 MB). Prueba con uno más pequeño.');
+    final limit = video ? maxVideoBytes : maxDocumentBytes;
+    if (size > limit) {
+      showMessage(context, video
+          ? 'Ese vídeo pesa demasiado (más de 100 MB). Prueba con uno más corto.'
+          : 'Ese documento pesa demasiado (más de 25 MB). Prueba con uno más pequeño.');
+      return;
+    }
+    // En Android puede no tener ruta: se copia a una temporal.
+    var path = picked.path;
+    if (path == null) {
+      final tmp = File(p.join(Directory.systemTemp.path, picked.name));
+      await tmp.writeAsBytes(await picked.readAsBytes(), flush: true);
+      path = tmp.path;
+    }
+    if (!mounted) return;
+    await _sendFile(path, picked.name, limit: limit, tooBig: '');
+  }
+
+  /// Manda un archivo (documento o vídeo) tal cual.
+  Future<void> _sendFile(String path, String name, {required int limit, required String tooBig}) async {
+    if (await File(path).length() > limit) {
+      if (mounted) showMessage(context, tooBig);
       return;
     }
     setState(() => _sending = true);
     try {
-      // En Android puede no tener ruta: se copia a una temporal.
-      var path = picked.path;
-      if (path == null) {
-        final tmp = File(p.join(Directory.systemTemp.path, picked.name));
-        await tmp.writeAsBytes(await picked.readAsBytes(), flush: true);
-        path = tmp.path;
-      }
       final s = ref.read(sessionProvider).requireValue!;
       await ref.read(repoProvider).sendDocument(s, widget.chatId,
-          sourcePath: path, name: picked.name, replyToId: _replyTo?.message.id);
+          sourcePath: path, name: name, replyToId: _replyTo?.message.id);
       if (mounted) setState(() => _replyTo = null);
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -413,6 +510,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _replyTo = null)),
                 ]),
               ),
+            MentionBar(controller: _text),
             SafeArea(
               top: false,
               child: Padding(
@@ -562,10 +660,14 @@ class _Bubble extends StatelessWidget {
                   width: maxW - 24,
                   child: AudioPlayerBar(path: m.audioPath!, seconds: m.audioSeconds ?? 0, light: false),
                 )
+              else if (line.isDocument && isVideoName(m.fileName ?? m.filePath!))
+                VideoPreview(path: m.filePath!, width: maxW - 24)
               else if (line.isDocument)
                 DocumentChip(path: m.filePath!, name: m.fileName ?? 'Documento', color: fg)
+              else if (parseContact(m.body) case (final name, final phone))
+                ContactCard(name: name, phone: phone, color: fg)
               else if (m.body.isNotEmpty)
-                Text(m.body, style: TextStyle(color: fg, fontSize: 17)),
+                Text.rich(mentionSpans(m.body, TextStyle(color: fg, fontSize: 17))),
             ],
             Align(
               alignment: Alignment.bottomRight,

@@ -52,7 +52,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     final id = a.targetId;
     if (id == null) return;
     final page = switch (a.kind) {
-      ActivityKind.post || ActivityKind.comment || ActivityKind.tagged => PostDetailScreen(postId: id),
+      ActivityKind.post || ActivityKind.comment || ActivityKind.tagged || ActivityKind.mention =>
+        PostDetailScreen(postId: id),
       ActivityKind.joined => PersonScreen(personId: id),
       _ => EventDetailScreen(eventId: id),
     };
@@ -113,5 +114,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         ActivityKind.attendance => Icons.how_to_reg,
         ActivityKind.joined => Icons.waving_hand_outlined,
         ActivityKind.tagged => Icons.sell_outlined,
+        ActivityKind.mention => Icons.alternate_email,
       };
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import '../data/mentions.dart';
 import '../data/repository.dart';
 import '../ui/common.dart' show displayName;
 import 'notifier.dart';
@@ -53,7 +54,7 @@ class NotifyController {
       final on = switch (a.kind) {
         ActivityKind.comment => prefs.comments,
         ActivityKind.post => prefs.posts,
-        ActivityKind.joined || ActivityKind.tagged => true,
+        ActivityKind.joined || ActivityKind.tagged || ActivityKind.mention => true,
         _ => prefs.plans,
       };
       seen.add(a.key);
@@ -65,9 +66,18 @@ class NotifyController {
       final key = 'chat:${line.message.id}';
       if (seenSet.contains(key)) continue;
       seen.add(key);
-      if (!prefs.chat || chat.id == openChatId) continue;
-      final title = chat.kind == 'family' ? displayName(line.author) : '${chat.emoji} ${chat.title}';
-      final body = chat.kind == 'family' ? line.message.body : '${displayName(line.author)}: ${line.message.body}';
+      if (chat.id == openChatId) continue;
+      // Si me mencionan con @, aviso aunque tenga los del chat apagados.
+      final mentioned = mentionsName(line.message.body, [s.person.name, if (s.person.nickname != null) s.person.nickname!]);
+      if (!prefs.chat && !mentioned) continue;
+      final where = chat.kind == 'family' ? 'el chat de la familia' : '${chat.emoji} ${chat.title}';
+      final title = mentioned
+          ? '${displayName(line.author)} te ha mencionado en $where'
+          : chat.kind == 'family'
+              ? displayName(line.author)
+              : '${chat.emoji} ${chat.title}';
+      final text = line.message.body.replaceAll('\u00A0', ' ');
+      final body = chat.kind == 'family' || mentioned ? text : '${displayName(line.author)}: $text';
       pending.add((key, title, _short(body.isEmpty ? '📷 Foto' : body), true));
     }
 
