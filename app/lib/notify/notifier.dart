@@ -13,6 +13,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../sync/sync_store.dart';
 import 'planner.dart';
+import 'rsvp_action.dart';
 
 class AlertService {
   AlertService(this.store);
@@ -47,6 +48,22 @@ class AlertService {
     windows: WindowsNotificationDetails(),
   );
 
+  /// Avisos de un plan con los botones «Voy», «Quizá», «No voy».
+  static const _planDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      'familia_v2',
+      'Avisos de la familia',
+      channelDescription: 'Cumpleaños, planes, cápsulas y comentarios',
+      importance: Importance.high,
+      priority: Priority.high,
+      actions: rsvpActions,
+    ),
+    windows: WindowsNotificationDetails(),
+  );
+
+  /// Lo que hace la app (abierta) cuando se pulsa un botón de un aviso.
+  void Function(NotificationResponse)? onResponse;
+
   bool get supported => Platform.isAndroid || Platform.isIOS || Platform.isWindows || Platform.isMacOS;
 
   Future<void> init() async {
@@ -67,6 +84,8 @@ class AlertService {
           guid: '6a9a3c1e-2b7d-4f5e-9c1a-8d3e2f4b5a60',
         ),
       ),
+      onDidReceiveNotificationResponse: (r) => onResponse != null ? onResponse!(r) : answerFromNotification(r),
+      onDidReceiveBackgroundNotificationResponse: notificationBackgroundAction,
     );
     _ready = true;
   }
@@ -182,18 +201,21 @@ class AlertService {
       title: n.title,
       body: n.body,
       scheduledDate: tz.TZDateTime.from(n.at, tz.local),
-      notificationDetails: _details,
+      notificationDetails: eventOfNoticeKey(n.key) != null ? _planDetails : _details,
+      payload: eventOfNoticeKey(n.key) == null ? null : rsvpPayload(eventOfNoticeKey(n.key)!),
       androidScheduleMode: await _androidMode(),
     );
   }
 
-  Future<void> showNow(String key, String title, String body, {bool chat = false}) async {
+  /// [rsvpEventId]: es un plan nuevo y se puede responder desde el aviso.
+  Future<void> showNow(String key, String title, String body, {bool chat = false, String? rsvpEventId}) async {
     if (!supported) return;
     await init();
     await _plugin.show(
         id: PlannedNotice(key, DateTime.now(), title, body).id,
         title: title,
         body: body,
-        notificationDetails: chat ? _chatDetails : _details);
+        notificationDetails: chat ? _chatDetails : (rsvpEventId != null ? _planDetails : _details),
+        payload: rsvpEventId == null ? null : rsvpPayload(rsvpEventId));
   }
 }

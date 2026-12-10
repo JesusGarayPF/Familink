@@ -47,7 +47,7 @@ class NotifyController {
     final seenSet = seen.toSet();
     final since = now.subtract(const Duration(days: 3));
     final prefs = await notifier.prefs(s.person.id);
-    final pending = <(String, String, String, bool)>[]; // clave, título, texto, chat
+    final pending = <(String, String, String, bool, String?)>[]; // clave, título, texto, chat, plan
 
     for (final a in await repo.loadActivity(s, since)) {
       if (seenSet.contains(a.key)) continue;
@@ -60,7 +60,8 @@ class NotifyController {
       seen.add(a.key);
       if (!on) continue;
       final detail = a.detail == null ? '' : _short(a.detail!);
-      pending.add((a.key, '${displayName(a.who)} ${a.text}', detail, false));
+      pending.add((a.key, '${displayName(a.who)} ${a.text}', detail, false,
+          a.kind == ActivityKind.event ? a.targetId : null));
     }
     for (final (chat, line) in await repo.newChatMessages(s, since)) {
       final key = 'chat:${line.message.id}';
@@ -78,7 +79,7 @@ class NotifyController {
               : '${chat.emoji} ${chat.title}';
       final text = line.message.body.replaceAll('\u00A0', ' ');
       final body = chat.kind == 'family' || mentioned ? text : '${displayName(line.author)}: $text';
-      pending.add((key, title, _short(body.isEmpty ? '📷 Foto' : body), true));
+      pending.add((key, title, _short(body.isEmpty ? '📷 Foto' : body), true, null));
     }
 
     // Solo se recuerdan las últimas claves; lo más antiguo ya no puede llegar.
@@ -91,8 +92,8 @@ class NotifyController {
           'Ábrelas en la campana de Inicio');
       return;
     }
-    for (final (key, title, body, chat) in pending) {
-      await notifier.showNow(key, title, body, chat: chat);
+    for (final (key, title, body, chat, plan) in pending) {
+      await notifier.showNow(key, title, body, chat: chat, rsvpEventId: plan);
     }
   }
 

@@ -8,6 +8,31 @@ Para empezar: abre el **Lanzador Familink**, marca «Recompilar» y pulsa
 «Las dos a la vez». Para tu móvil real hace falta un APK nuevo (te lo genero
 cuando quieras): los recordatorios y el chat instantáneo cambian también allí.
 
+## Próxima versión (sin publicar aún): lo que pediste el 10 de diciembre 🤖
+
+Vídeos
+- [ ] Chat → clip → «Grabar un vídeo» y «Elegir un vídeo»: sale una miniatura con ▶ y la duración; al tocarla se ve dentro de la app (pausa, barra para avanzar, «Descargar»). Hasta 100 MB.
+- [ ] En el otro dispositivo, mientras llega, dice «Descargando»; luego se ve igual.
+
+Contactos y menciones
+- [ ] Chat → clip → «Mandar un contacto»: en el móvil se abre la agenda del teléfono (sin pedir permiso para toda la agenda); en el PC se escribe nombre y teléfono. Llega como tarjeta con «Llamar» y «Copiar».
+- [ ] Escribe «@» en el chat o en un comentario: aparecen las personas de la familia; al tocar una se escribe su nombre en negrita.
+- [ ] La persona mencionada recibe un aviso «te ha mencionado…», aunque tenga apagados los avisos del chat. En comentarios también sale en la campana.
+
+Planes
+- [ ] Los avisos de un plan nuevo y los recordatorios traen botones «Voy», «Quizá», «No voy» (Android). Al pulsar uno se apunta la respuesta sin abrir la app y los demás la ven al sincronizar.
+- [ ] En los planes ya no hay botones negro sobre negro ni blanco sobre blanco (claro y oscuro).
+
+Avisos más rápidos
+- [ ] Android: Ajustes → «Avisos al instante» (encendido de serie). Queda un aviso fijo pequeño «Familink está pendiente de la familia». Con la app cerrada, un mensaje del PC tiene que llegar en un minuto como mucho.
+- [ ] Al apagarlo desaparece el aviso fijo y se vuelve al ritmo de ~15 minutos.
+
+Lo demás
+- [ ] Inicio → tarjeta de Recuerdos como en Figma (miniatura, «UN DÍA COMO HOY · año», título). Si aún no hay un año de fotos, enseña la primera foto subida. Ajustes → «Recuerdos en Inicio»: cada día / semana / mes.
+- [ ] Los botones de nuevo álbum, voz, cápsula y plan quedan por encima de la barra de abajo y se pueden pulsar; el final de las listas no queda tapado.
+- [ ] Publicación: ya no hay menú ⋮; arriba a la derecha un botón de descargar. En el visor de fotos también se puede descargar la foto que se ve.
+- [ ] Ficha de una persona con cuenta → menú ⋮ → «Hacer administrador/a» (también está el interruptor en la pestaña «Ficha»).
+
 ## Versión 0.2.7 (10 de diciembre): arreglo del cierre al abrir en el móvil 🤖
 
 - [ ] Esta vez hay que instalarla a mano en todos los dispositivos (PC incluido): los que tenían la 0.2.5 publicada llevaban dentro una compilación que ya decía «0.2.7» y no la ven como nueva. En el móvil que se cerraba, instálala encima: tiene que abrir normal, con todo lo que había.

@@ -8,6 +8,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'data/providers.dart';
 import 'location/locator.dart';
 import 'sync/background.dart';
+import 'sync/live_service.dart';
 import 'sync/keep_awake.dart';
 import 'sync/mobile_data.dart';
 import 'ui/home_shell.dart';
@@ -58,6 +59,7 @@ class _FamiliaAppState extends ConsumerState<FamiliaApp> {
     );
     _foreground(true);
     scheduleBackgroundSync();
+    applyLiveService(ref.read(syncStoreProvider));
   }
 
   Timer? _beat;

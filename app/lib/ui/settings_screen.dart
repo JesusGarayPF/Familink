@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../data/providers.dart';
 import '../data/repository.dart';
 import '../sync/keep_awake.dart';
+import '../sync/live_service.dart';
 import '../sync/mobile_data.dart';
 import '../update/installer.dart';
 import '../update/update_check.dart';
@@ -172,6 +173,24 @@ class SettingsScreen extends ConsumerWidget {
                 onChanged: (on) async {
                   await ref.read(syncStoreProvider).setSetting(mobileDataSetting, on ? 'si' : 'no');
                   if (on) ref.read(syncServiceProvider).syncFiles();
+                },
+              ),
+            ),
+          // En Android: mantenerse conectado para que los avisos lleguen al momento.
+          if (Platform.isAndroid)
+            StreamBuilder<String?>(
+              stream: ref.watch(repoProvider).watchSetting(liveSetting),
+              builder: (context, snap) => SwitchListTile(
+                secondary: const Icon(Icons.notifications_active_outlined),
+                title: const Text('Avisos al instante'),
+                subtitle: const Text('Familink se queda pendiente en segundo plano y los mensajes llegan '
+                    'en un minuto como mucho. Deja un aviso fijo pequeño. Si lo apagas, gasta menos '
+                    'batería pero los avisos pueden tardar un cuarto de hora.'),
+                value: snap.data != 'no',
+                onChanged: (on) async {
+                  final store = ref.read(syncStoreProvider);
+                  await store.setSetting(liveSetting, on ? 'si' : 'no');
+                  await applyLiveService(store);
                 },
               ),
             ),
