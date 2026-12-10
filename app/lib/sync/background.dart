@@ -32,6 +32,8 @@ Future<void> scheduleBackgroundSync() async {
       _task,
       _task,
       frequency: const Duration(minutes: 15),
+      // Que no arranque a la vez que la app al abrirla.
+      initialDelay: const Duration(minutes: 15),
       constraints: Constraints(networkType: NetworkType.connected),
       existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
     );

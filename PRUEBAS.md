@@ -8,6 +8,13 @@ Para empezar: abre el **Lanzador Familink**, marca «Recompilar» y pulsa
 «Las dos a la vez». Para tu móvil real hace falta un APK nuevo (te lo genero
 cuando quieras): los recordatorios y el chat instantáneo cambian también allí.
 
+## Versión 0.2.8 (10 de diciembre): arreglo del cierre al abrir en el móvil 🤖
+
+- [ ] En el móvil que se cerraba al abrir: instala la 0.2.8 encima. Tiene que abrir normal, con todo lo que había.
+- [ ] En el PC (que tenía la 0.2.7) y en los móviles con la 0.2.5: al abrir la app, tiene que ofrecer la 0.2.8.
+
+La 0.2.6 se cerraba en Android porque la sincronización de fondo arrancaba a la vez que la app y las dos actualizaban la base de datos al mismo tiempo; si una se quedaba a medias, ya no abría nunca. Ahora la actualización aguanta que se repita, las dos conexiones se esperan en vez de fallar, y la tarea de fondo no arranca hasta 15 minutos después.
+
 ## Versión 0.2.6 publicada (10 de diciembre): diseño completo, Inicio en filas, pegatinas, localizador y avisos en segundo plano
 
 (Las secciones de abajo con números 0.2.6 y 0.2.7 eran mi numeración interna; la versión publicada 0.2.6 lo lleva todo.)

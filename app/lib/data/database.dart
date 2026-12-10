@@ -6,6 +6,7 @@
 // AlbumMedia) y de en qué dispositivos está (FileLocations).
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:sqlite3/common.dart' show CommonDatabase;
 
 part 'database.g.dart';
 
@@ -713,84 +714,121 @@ class Settings extends Table {
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
-      : super(executor ?? driftDatabase(name: 'familia'));
+      : super(executor ??
+            driftDatabase(
+              name: 'familia',
+              native: const DriftNativeOptions(shareAcrossIsolates: true, setup: _setupConnection),
+            ));
+
+  /// Si otra conexión (la tarea de fondo de Android) está escribiendo, se
+  /// espera en vez de fallar con «database is locked».
+  static void _setupConnection(CommonDatabase db) {
+    db.execute('PRAGMA busy_timeout = 15000');
+  }
+
+  /// Añade la columna solo si falta (la migración se puede repetir).
+  Future<void> _addColumn(Migrator m, TableInfo table, GeneratedColumn column) async {
+    final cols = await customSelect('PRAGMA table_info(${table.actualTableName})').get();
+    if (cols.any((r) => r.read<String>('name') == column.name)) return;
+    try {
+      await m.addColumn(table, column);
+    } catch (e) {
+      // Otra conexión la acaba de añadir (comprobar y añadir no es atómico).
+      if (!'$e'.contains('duplicate column')) rethrow;
+    }
+  }
+
+  /// Crea la tabla solo si falta.
+  Future<void> _createTable(Migrator m, TableInfo table) async {
+    final found = await customSelect("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+        variables: [Variable.withString(table.actualTableName)]).getSingleOrNull();
+    if (found != null) return;
+    try {
+      await m.createTable(table);
+    } catch (e) {
+      if (!'$e'.contains('already exists')) rethrow;
+    }
+  }
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) => m.createAll(),
         onUpgrade: (m, from, to) async {
-          if (from < 2) await m.createTable(nodes);
+          if (from < 2) await _createTable(m, nodes);
           if (from < 3) {
             for (final TableInfo t in [familyLists, listItems, capsules, capsuleRecipients, capsuleMedia]) {
-              await m.createTable(t);
+              await _createTable(m, t);
             }
           }
           if (from < 4) {
-            await m.addColumn(reactions, reactions.kind);
-            await m.createTable(reactionKinds);
+            await _addColumn(m, reactions, reactions.kind);
+            await _createTable(m, reactionKinds);
           }
           if (from < 5) {
-            await m.createTable(weeklyQuestions);
-            await m.createTable(questionAnswers);
+            await _createTable(m, weeklyQuestions);
+            await _createTable(m, questionAnswers);
           }
           if (from < 6) {
             for (final TableInfo t in [secretSantas, santaParticipants, santaExclusions, santaAssignments]) {
-              await m.createTable(t);
+              await _createTable(m, t);
             }
           }
-          if (from < 7) await m.createTable(voiceStories);
+          if (from < 7) await _createTable(m, voiceStories);
           if (from < 8) {
-            await m.addColumn(persons, persons.treeOnly);
-            await m.createTable(relationships);
+            await _addColumn(m, persons, persons.treeOnly);
+            await _createTable(m, relationships);
           }
           if (from < 9) {
-            await m.addColumn(events, events.notes);
-            await m.addColumn(events, events.updatedAt);
-            await m.addColumn(events, events.updatedByMembershipId);
+            await _addColumn(m, events, events.notes);
+            await _addColumn(m, events, events.updatedAt);
+            await _addColumn(m, events, events.updatedByMembershipId);
             for (final TableInfo t in [chats, chatMembers, chatMessages]) {
-              await m.createTable(t);
+              await _createTable(m, t);
             }
           }
           if (from < 10) {
-            await m.createTable(personSettings);
-            await m.addColumn(chats, chats.photoPath);
+            await _createTable(m, personSettings);
+            await _addColumn(m, chats, chats.photoPath);
           }
           if (from < 11) {
-            await m.addColumn(familyLists, familyLists.eventId);
-            await m.addColumn(secretSantas, secretSantas.eventId);
+            await _addColumn(m, familyLists, familyLists.eventId);
+            await _addColumn(m, secretSantas, secretSantas.eventId);
           }
           if (from < 12) {
-            await m.addColumn(posts, posts.datePrecision);
-            await m.addColumn(mediaFiles, mediaFiles.datePrecision);
-            await m.addColumn(events, events.invitees);
-            await m.addColumn(events, events.cancelledAt);
+            await _addColumn(m, posts, posts.datePrecision);
+            await _addColumn(m, mediaFiles, mediaFiles.datePrecision);
+            await _addColumn(m, events, events.invitees);
+            await _addColumn(m, events, events.cancelledAt);
           }
           if (from < 13) {
-            await m.addColumn(chatMessages, chatMessages.audioPath);
-            await m.addColumn(chatMessages, chatMessages.audioSeconds);
-            await m.createTable(chatReactions);
+            await _addColumn(m, chatMessages, chatMessages.audioPath);
+            await _addColumn(m, chatMessages, chatMessages.audioSeconds);
+            await _createTable(m, chatReactions);
           }
           if (from < 14) {
-            await m.addColumn(chatMessages, chatMessages.filePath);
-            await m.addColumn(chatMessages, chatMessages.fileName);
+            await _addColumn(m, chatMessages, chatMessages.filePath);
+            await _addColumn(m, chatMessages, chatMessages.fileName);
           }
-          if (from < 15) {
-            await m.addColumn(families, families.questionsPerWeek);
-            await m.addColumn(events, events.previousStartsAt);
-            await m.addColumn(events, events.previousLocation);
-            await m.addColumn(events, events.cancelNote);
-            await m.addColumn(events, events.dateOpen);
-            await m.addColumn(comments, comments.audioPath);
-            await m.addColumn(comments, comments.audioSeconds);
-            await m.createTable(commentReactions);
-            await m.createTable(stickers);
-            await m.createTable(wallShares);
-            await m.createTable(personLocations);
-            await m.createTable(eventDateOptions);
-            await m.createTable(eventDateVotes);
+          // v16 repite lo de v15 sin fallar si ya está: alguna compilación de
+          // prueba llegó a v15 sin todas las tablas, y en Android la tarea de
+          // fondo puede abrir la base de datos a la vez que la app.
+          if (from < 16) {
+            await _addColumn(m, families, families.questionsPerWeek);
+            await _addColumn(m, events, events.previousStartsAt);
+            await _addColumn(m, events, events.previousLocation);
+            await _addColumn(m, events, events.cancelNote);
+            await _addColumn(m, events, events.dateOpen);
+            await _addColumn(m, comments, comments.audioPath);
+            await _addColumn(m, comments, comments.audioSeconds);
+            await _createTable(m, commentReactions);
+            await _createTable(m, stickers);
+            await _createTable(m, wallShares);
+            await _createTable(m, personLocations);
+            await _createTable(m, eventDateOptions);
+            await _createTable(m, eventDateVotes);
           }
         },
         beforeOpen: (_) async {
