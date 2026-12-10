@@ -8,7 +8,9 @@ Para empezar: abre el **Lanzador Familink**, marca «Recompilar» y pulsa
 «Las dos a la vez». Para tu móvil real hace falta un APK nuevo (te lo genero
 cuando quieras): los recordatorios y el chat instantáneo cambian también allí.
 
-## Próxima versión (sin publicar aún): lo que pediste el 10 de diciembre 🤖
+## Versión 0.2.8 (10 de diciembre): lo que pediste el 10 de diciembre 🤖
+
+- [ ] Al abrir la app en un dispositivo con la 0.2.7, ofrece la 0.2.8 sola (es la primera que llega por actualización tras el arreglo). Ajustes → la versión dice 0.2.8.
 
 Vídeos
 - [ ] Chat → clip → «Grabar un vídeo» y «Elegir un vídeo»: sale una miniatura con ▶ y la duración; al tocarla se ve dentro de la app (pausa, barra para avanzar, «Descargar»). Hasta 100 MB.
