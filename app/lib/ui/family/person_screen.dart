@@ -68,10 +68,30 @@ class PersonScreen extends ConsumerWidget {
                   if (session.isAdmin && !isMe)
                     PopupMenuButton<String>(
                       tooltip: 'Más opciones',
-                      onSelected: (v) {
+                      onSelected: (v) async {
                         if (v == 'remove') confirmRemoveFromFamily(context, ref, session, pv);
+                        if (v == 'admin') {
+                          final make = !pv.isAdmin;
+                          final ok = await confirmAction(context,
+                              title: make
+                                  ? '¿Hacer a ${displayName(p)} administrador/a?'
+                                  : '¿Quitar a ${displayName(p)} de administrar?',
+                              message: make
+                                  ? 'Podrá invitar y quitar personas, cambiar los ajustes de la familia y borrar lo que haga falta.'
+                                  : 'Seguirá en la familia como los demás.');
+                          if (ok) await ref.read(repoProvider).setRole(session, pv.membership, make ? 'admin' : 'member');
+                        }
                       },
                       itemBuilder: (_) => [
+                        if (pv.hasAccount)
+                          PopupMenuItem(
+                            value: 'admin',
+                            child: ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.admin_panel_settings_outlined),
+                              title: Text(pv.isAdmin ? 'Quitar de administrar' : 'Hacer administrador/a'),
+                            ),
+                          ),
                         PopupMenuItem(
                           value: 'remove',
                           child: ListTile(

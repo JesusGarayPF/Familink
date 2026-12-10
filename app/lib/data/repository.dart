@@ -94,6 +94,34 @@ class CommentView {
   bool get isVoice => comment.audioPath != null;
 }
 
+/// Cada cuánto cambia la tarjeta de recuerdos (ajuste de cada persona).
+enum MemoryEvery {
+  day('Un día como hoy'),
+  week('Esta semana, otros años'),
+  month('Este mes, otros años');
+
+  const MemoryEvery(this.title);
+  final String title;
+
+  static MemoryEvery parse(String? v) => values.where((e) => e.name == v).firstOrNull ?? MemoryEvery.day;
+}
+
+class MemoryItem {
+  const MemoryItem(this.media, this.caption);
+  final MediaFile media;
+
+  /// El texto de la publicación en la que salió, si lo tiene.
+  final String? caption;
+}
+
+class MemoryPick {
+  const MemoryPick(this.label, this.items);
+
+  /// «UN DÍA COMO HOY», «EL ÚLTIMO RECUERDO», «LA PRIMERA FOTO»…
+  final String label;
+  final List<MemoryItem> items;
+}
+
 /// Prefijo de las reacciones que son pegatinas de la familia.
 const stickerPrefix = 'sticker:';
 
@@ -672,6 +700,65 @@ class AppRepository {
                 m.memoryDate.day == now.day &&
                 m.memoryDate.year < now.year)
             .toList();
+      });
+
+  /// La tarjeta de recuerdos de Inicio. Primero, lo de otros años en esta
+  /// fecha (día, semana o mes, según el ajuste de cada uno); si no hay, el
+  /// último recuerdo cuyo aniversario ya ha pasado; y si la familia aún no
+  /// tiene un año en la app, la primera foto que se subió.
+  Stream<MemoryPick?> watchMemories(String familyId, MemoryEvery every) =>
+      _watch([db.mediaFiles, db.capsules, db.capsuleMedia, db.postMedia, db.posts], () async {
+        final now = DateTime.now();
+        final today = DateTime(now.year, now.month, now.day);
+        final hidden = await _sealedMediaIds();
+        final all = (await (db.select(db.mediaFiles)
+                  ..where((t) => t.familyId.equals(familyId) & t.deletedAt.isNull())
+                  ..orderBy([(t) => OrderingTerm.desc(t.memoryDate)]))
+                .get())
+            .where((m) => !hidden.contains(m.id))
+            .toList();
+        if (all.isEmpty) return null;
+        final past = all.where((m) => m.memoryDate.year < now.year && m.datePrecision != 'unknown' && m.datePrecision != 'year');
+        int daysFromToday(MediaFile m) => DateTime(now.year, m.memoryDate.month, m.memoryDate.day).difference(today).inDays;
+        final exact = past.where((m) => m.datePrecision == null);
+        List<MediaFile> found;
+        String label;
+        switch (every) {
+          case MemoryEvery.day:
+            found = exact.where((m) => daysFromToday(m) == 0).toList();
+            label = 'UN DÍA COMO HOY';
+          case MemoryEvery.week:
+            found = exact.where((m) => daysFromToday(m).abs() <= 3).toList();
+            label = 'ESTA SEMANA, OTROS AÑOS';
+          case MemoryEvery.month:
+            found = past.where((m) => m.memoryDate.month == now.month).toList();
+            label = 'ESTE MES, OTROS AÑOS';
+        }
+        if (found.isEmpty && exact.isNotEmpty) {
+          // El último aniversario que ya ha pasado (este año o el anterior).
+          DateTime anniversary(MediaFile m) {
+            final a = DateTime(now.year, m.memoryDate.month, m.memoryDate.day);
+            return a.isAfter(today) ? DateTime(now.year - 1, m.memoryDate.month, m.memoryDate.day) : a;
+          }
+          final last = exact.map(anniversary).reduce((a, b) => a.isAfter(b) ? a : b);
+          found = exact.where((m) => anniversary(m) == last).toList();
+          label = 'EL ÚLTIMO RECUERDO';
+        }
+        if (found.isEmpty) {
+          final first = all.reduce((a, b) => a.createdAt.isBefore(b.createdAt) ? a : b);
+          found = [first];
+          label = 'LA PRIMERA FOTO';
+        }
+        found = found.take(10).toList();
+        final captions = <String, String>{};
+        final links = await (db.select(db.postMedia).join([innerJoin(db.posts, db.posts.id.equalsExp(db.postMedia.postId))])
+              ..where(db.postMedia.mediaId.isIn([for (final m in found) m.id]) & db.posts.deletedAt.isNull()))
+            .get();
+        for (final r in links) {
+          final body = r.readTable(db.posts).body.trim();
+          if (body.isNotEmpty) captions[r.readTable(db.postMedia).mediaId] = body.split('\n').first;
+        }
+        return MemoryPick(label, [for (final m in found) MemoryItem(m, captions[m.id])]);
       });
 
   // --------------------------------------------------------- Publicaciones

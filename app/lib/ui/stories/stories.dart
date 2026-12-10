@@ -11,6 +11,7 @@ import 'package:record/record.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
+import '../design.dart';
 
 const voiceGradient = LinearGradient(
   begin: Alignment.topLeft,
@@ -45,15 +46,17 @@ class StoriesTab extends ConsumerWidget {
       final cards = [for (final s in items) StoryCard(s)];
       return embedded
           ? Column(children: cards)
-          : ListView(padding: const EdgeInsets.only(top: 8, bottom: 96), children: cards);
+          : ListView(padding: EdgeInsets.only(top: 8, bottom: NavClearance.listBottom(context)), children: cards);
     });
     if (embedded) return list;
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'grabar-historia',
-        icon: const Icon(Icons.mic),
-        label: const Text('Grabar una historia'),
-        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RecordStoryScreen())),
+      floatingActionButton: AboveNav(
+        child: FloatingActionButton.extended(
+          heroTag: 'grabar-historia',
+          icon: const Icon(Icons.mic),
+          label: const Text('Grabar una historia'),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RecordStoryScreen())),
+        ),
       ),
       body: list,
     );

@@ -74,4 +74,16 @@ void main() {
     await db.close();
     await dir.delete(recursive: true);
   });
+
+  test('v14 con la columna ya añadida por un intento anterior (el móvil que no abría)', () async {
+    final dir = await Directory.systemTemp.createTemp('migracion');
+    final file = await oldDatabase(dir, version: 14);
+    final s = raw.sqlite3.open(file.path);
+    s.execute('ALTER TABLE families ADD COLUMN questions_per_week INTEGER NOT NULL DEFAULT 1');
+    s.close();
+    final db = open(file);
+    await expectComplete(db);
+    await db.close();
+    await dir.delete(recursive: true);
+  });
 }

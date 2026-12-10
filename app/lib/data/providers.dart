@@ -153,6 +153,17 @@ final timelineProvider = StreamProvider.family<List<MediaFile>, String?>(
       ref.watch(repoProvider).watchTimeline(_session(ref).family.id, personId: personId),
 );
 
+/// Ajuste local: cada cuánto cambia la tarjeta de recuerdos.
+const memoryEverySetting = 'recuerdos_frecuencia';
+final memoryEveryProvider =
+    StreamProvider<MemoryEvery>((ref) => ref.watch(repoProvider).watchSetting(memoryEverySetting).map(MemoryEvery.parse));
+
+/// La tarjeta de recuerdos de Inicio.
+final memoryPickProvider = StreamProvider<MemoryPick?>((ref) {
+  final every = ref.watch(memoryEveryProvider).value ?? MemoryEvery.day;
+  return ref.watch(repoProvider).watchMemories(_session(ref).family.id, every);
+});
+
 final onThisDayProvider = StreamProvider<List<MediaFile>>(
   (ref) => ref.watch(repoProvider).watchOnThisDay(_session(ref).family.id),
 );

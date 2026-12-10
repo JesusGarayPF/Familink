@@ -114,7 +114,7 @@ class FamilyScreen extends ConsumerWidget {
         final admins = persons.where((p) => p.isAdmin).length;
         final me = session.person;
         return ListView(
-          padding: const EdgeInsets.only(bottom: 96),
+          padding: EdgeInsets.only(bottom: NavClearance.listBottom(context)),
           children: [
             // Mi perfil, destacado arriba.
             Padding(

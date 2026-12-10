@@ -182,6 +182,17 @@ void main() {
         await capture(tester, '${tab.toLowerCase()}_$tag');
       }
 
+      // Pestañas de Recuerdos: su botón «Nuevo…» tiene que quedar encima de la barra.
+      await tester.tap(find.text('Recuerdos').last);
+      await settle();
+      for (final tab in ['Álbumes', 'Voces', 'Cápsulas']) {
+        await tester.tap(find.text(tab).last);
+        await settle();
+        await capture(tester, 'recuerdos_${tab.toLowerCase()}_$tag');
+      }
+      await tester.tap(find.text('Fotos').last);
+      await settle();
+
       // Ajustes, desde el engranaje de Familia.
       await tester.tap(find.text('Familia').last);
       await settle();
@@ -207,6 +218,35 @@ void main() {
       await tester.tap(find.byTooltip('Cerrar'));
       await settle();
       expect(find.text('¿Qué quieres crear?'), findsNothing);
+
+      // Pantallas de planes: el plan abierto y el formulario de uno nuevo.
+      await tester.tap(find.text('Calendario').last);
+      await settle();
+      await tester.tap(find.text('Cena de Nochebuena').first);
+      await settle();
+      tester.view.physicalSize = const Size(390, 1900);
+      await settle();
+      await capture(tester, 'plan_$tag');
+      tester.view.physicalSize = const Size(390, 844);
+      await settle();
+      await tester.tap(find.byType(BackButton).last);
+      await settle();
+      await tester.tap(find.text('Inicio').last);
+      await settle();
+      await tester.tap(find.text('Subir'));
+      await settle();
+      await tester.tap(find.text('Plan'));
+      await settle();
+      tester.view.physicalSize = const Size(390, 1900);
+      await settle();
+      await capture(tester, 'plan_nuevo_$tag');
+      if (find.text('Aún no sé el día').evaluate().isNotEmpty) {
+        await tester.tap(find.text('Aún no sé el día'));
+        await settle();
+        await capture(tester, 'plan_votar_$tag');
+      }
+      tester.view.physicalSize = const Size(390, 844);
+      await settle();
 
       await tester.pumpWidget(const SizedBox());
       await tester.runAsync(() async {

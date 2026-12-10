@@ -833,6 +833,10 @@ class NavClearance extends InheritedWidget {
   static double of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<NavClearance>()?.height ?? 0;
 
+  /// Hueco al final de una lista con botón flotante: que lo último no
+  /// quede tapado ni por el botón ni por la barra.
+  static double listBottom(BuildContext context) => of(context) + 96;
+
   @override
   bool updateShouldNotify(NavClearance old) => old.height != height;
 }

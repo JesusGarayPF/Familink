@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../common.dart';
+import '../download.dart';
 import '../memory_date.dart';
 
 /// Visor a pantalla completa del original, con sus tres fechas.
@@ -46,6 +47,13 @@ class _PhotoViewerState extends ConsumerState<PhotoViewer> {
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         title: Text('${_index + 1} de ${_items.length}'),
+        actions: [
+          IconButton(
+            tooltip: 'Descargar esta foto',
+            icon: const Icon(Icons.download_outlined),
+            onPressed: () => downloadMedia(context, [_items[_index]]),
+          ),
+        ],
       ),
       body: Column(
         children: [

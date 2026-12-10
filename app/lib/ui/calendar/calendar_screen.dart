@@ -66,7 +66,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             context, MaterialPageRoute(builder: (_) => EventFormScreen(initialDate: _selected))),
       )),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 96),
+        padding: EdgeInsets.only(bottom: NavClearance.listBottom(context)),
         children: [
           _MonthGrid(
             month: _month,

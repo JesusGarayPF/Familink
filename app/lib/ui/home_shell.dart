@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'icons.dart';
@@ -111,7 +113,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       // la barra se queda en el tamaño normal de la app.
       return Scaffold(
         extendBody: true,
-        body: NavClearance(height: 72, child: body),
+        // La barra mide unos 80 más su margen de abajo (el de los gestos del
+        // móvil, o 8 como mínimo); se deja además un poco de aire.
+        body: NavClearance(height: 80 + math.max(MediaQuery.viewPaddingOf(context).bottom, 8) + 8, child: body),
         bottomNavigationBar: FloatingNav(
           items: _destinations,
           selected: _index,

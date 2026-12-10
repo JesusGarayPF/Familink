@@ -15,6 +15,7 @@ import 'ui/onboarding_screen.dart';
 import 'ui/sync/join_screens.dart';
 import 'ui/design.dart' show Look;
 import 'ui/theme.dart';
+import 'version.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -170,7 +171,31 @@ class _FamiliaAppState extends ConsumerState<FamiliaApp> {
             ? (s.removed ? RemovedScreen(familyName: s.family.name) : const HomeShell())
             : (joining != null ? JoinWaitingScreen(familyName: joining) : const OnboardingScreen()),
         loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
-        error: (e, _) => Scaffold(body: Center(child: Text('No se pudo abrir el archivo: $e'))),
+        error: (e, _) => Scaffold(
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                const SizedBox(height: 48),
+                const Text('No se ha podido abrir el archivo de la familia',
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 12),
+                const Text('Tus datos siguen guardados. Prueba otra vez; si vuelve a pasar, '
+                    'manda una captura de esta pantalla.'),
+                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: () {
+                    ref.invalidate(databaseProvider);
+                    ref.invalidate(sessionProvider);
+                  },
+                  child: const Text('Reintentar'),
+                ),
+                const SizedBox(height: 24),
+                SelectableText('Versión $appVersion\n$e', style: const TextStyle(fontSize: 13)),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

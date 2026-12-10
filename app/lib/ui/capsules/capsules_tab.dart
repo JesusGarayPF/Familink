@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
+import '../design.dart';
 import 'capsule_composer.dart';
 import 'capsule_viewer.dart';
 
@@ -48,11 +49,13 @@ class CapsulesTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'nueva-capsula',
-        icon: const Icon(Icons.hourglass_top),
-        label: const Text('Nueva cápsula'),
-        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CapsuleComposer())),
+      floatingActionButton: AboveNav(
+        child: FloatingActionButton.extended(
+          heroTag: 'nueva-capsula',
+          icon: const Icon(Icons.hourglass_top),
+          label: const Text('Nueva cápsula'),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CapsuleComposer())),
+        ),
       ),
       body: ref.watch(capsulesProvider).ui((all) {
         final waiting = all.where((c) => !c.isOpen).toList();
@@ -66,7 +69,7 @@ class CapsulesTab extends ConsumerWidget {
           );
         }
         return ListView(
-          padding: const EdgeInsets.only(bottom: 96),
+          padding: EdgeInsets.only(bottom: NavClearance.listBottom(context)),
           children: [
             if (waiting.isNotEmpty) const SectionTitle('Esperando'),
             for (final c in waiting) _CapsuleCard(c),

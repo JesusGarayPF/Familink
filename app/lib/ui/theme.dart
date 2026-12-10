@@ -227,11 +227,13 @@ ThemeData buildTheme(Brightness brightness, {bool colorful = false}) {
       shape: pill,
       side: BorderSide(color: border),
       backgroundColor: cardColor,
-      selectedColor: scheme.primary,
-      secondarySelectedColor: scheme.primary,
-      checkmarkColor: scheme.onPrimary,
-      labelStyle: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
-      secondaryLabelStyle: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500, color: scheme.onPrimary),
+      // Elegido: verde salvia claro con la letra normal. Con fondo de tinta
+      // la letra de las FilterChip salía negra sobre negro.
+      selectedColor: scheme.secondaryContainer,
+      secondarySelectedColor: scheme.secondaryContainer,
+      checkmarkColor: scheme.onSecondaryContainer,
+      labelStyle: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500, color: scheme.onSurface),
+      secondaryLabelStyle: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500, color: scheme.onSecondaryContainer),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(

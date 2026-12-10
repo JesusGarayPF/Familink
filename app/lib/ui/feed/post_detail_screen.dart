@@ -6,7 +6,6 @@ import '../../data/repository.dart';
 import '../chat/voice_note.dart';
 import '../common.dart';
 import '../design.dart';
-import '../download.dart';
 import '../stories/stories.dart' show AudioPlayerBar;
 import 'post_card.dart';
 import 'reactions.dart';
@@ -64,12 +63,6 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       appBar: AppBar(
         title: const Text('Publicación'),
         actions: [
-          if (post.value?.media.isNotEmpty ?? false)
-            IconButton(
-              tooltip: post.value!.media.length == 1 ? 'Descargar la foto' : 'Descargar las fotos',
-              icon: const Icon(Icons.download_outlined),
-              onPressed: () => downloadMedia(context, post.value!.media),
-            ),
           if (canDelete)
             IconButton(tooltip: 'Borrar', icon: const Icon(Icons.delete_outline), onPressed: _delete),
         ],
@@ -85,7 +78,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
               child: ListView(
                 padding: const EdgeInsets.only(bottom: 16),
                 children: [
-                  PostCard(view),
+                  PostCard(view, inDetail: true),
                   // Si me han etiquetado: puedo llevarla a mi muro (y a mis historias).
                   if (view.tagged.any((p) => p.id == session.person.id) &&
                       view.post.authorMembershipId != session.membership.id)

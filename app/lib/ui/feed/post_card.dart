@@ -18,16 +18,21 @@ import 'post_detail_screen.dart';
 import 'reactions.dart';
 
 class PostCard extends ConsumerWidget {
-  const PostCard(this.view, {super.key});
+  const PostCard(this.view, {super.key, this.inDetail = false});
   final PostView view;
+
+  /// Ya estamos en la publicación abierta: tocarla no abre otra igual.
+  final bool inDetail;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = view.post;
     final pal = Palette.of(context);
     final session = ref.watch(sessionProvider).requireValue!;
-    void openDetail() =>
-        Navigator.push(context, MaterialPageRoute(builder: (_) => PostDetailScreen(postId: p.id)));
+    void openDetail() {
+      if (inDetail) return;
+      Navigator.push(context, MaterialPageRoute(builder: (_) => PostDetailScreen(postId: p.id)));
+    }
     void openAuthor() => Navigator.push(
         context, MaterialPageRoute(builder: (_) => PersonScreen(personId: view.author.id)));
     final old = isOldMemory(p.memoryDate, p.publishedAt, p.datePrecision);
@@ -72,26 +77,12 @@ class PostCard extends ConsumerWidget {
                 ],
               ),
             ),
-            PopupMenuButton<String>(
-              tooltip: 'Más opciones',
-              icon: Icon(PhosphorIconsBold.dotsThreeVertical, size: 24, color: pal.authorText),
-              onSelected: (v) => v == 'descargar' ? downloadMedia(context, view.media) : openDetail(),
-              itemBuilder: (_) => [
-                const PopupMenuItem(
-                  value: 'ver',
-                  child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.open_in_full), title: Text('Ver la publicación')),
-                ),
-                if (hasPhotos)
-                  PopupMenuItem(
-                    value: 'descargar',
-                    child: ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.download_outlined),
-                      title: Text(view.media.length == 1 ? 'Descargar la foto' : 'Descargar las fotos'),
-                    ),
-                  ),
-              ],
-            ),
+            if (hasPhotos)
+              IconButton(
+                tooltip: view.media.length == 1 ? 'Descargar la foto' : 'Descargar las fotos',
+                icon: Icon(Icons.download_outlined, size: 26, color: pal.authorText),
+                onPressed: () => downloadMedia(context, view.media),
+              ),
           ],
         ),
       ),

@@ -1,5 +1,7 @@
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:red_familiar/data/database.dart';
 import 'package:red_familiar/data/repository.dart';
 import 'package:red_familiar/location/locator.dart';
 
@@ -110,6 +112,55 @@ void main() {
     expect(fmtDistance(347), '350 m');
     await f.repo.forgetMyLocation(ana);
     expect((await f.repo.watchLocations(f.s.family.id).first).single.$1.name, 'Daniel');
+    await f.close();
+  });
+
+  test('recuerdos: el día, la semana, el último recuerdo y la primera foto', () async {
+    final f = await Fam.create();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day, 12);
+    var n = 0;
+    Future<void> photo(DateTime when, {DateTime? created}) => f.db.into(f.db.mediaFiles).insert(MediaFilesCompanion.insert(
+          id: 'm${++n}',
+          familyId: f.s.family.id,
+          authorMembershipId: f.s.membership.id,
+          sha256: 'h$n',
+          mimeType: 'image/jpeg',
+          sizeBytes: 1,
+          memoryDate: when,
+          createdAt: created ?? DateTime.now(),
+          originalPath: 'o$n.jpg',
+          thumbPath: 't$n.jpg',
+        ));
+    Future<MemoryPick?> pick(MemoryEvery e) => f.repo.watchMemories(f.s.family.id, e).first;
+
+    expect(await pick(MemoryEvery.day), isNull);
+    // Aún no hay nada de otros años: la primera foto que se subió.
+    await photo(today, created: today.subtract(const Duration(days: 30)));
+    await photo(today);
+    var p = (await pick(MemoryEvery.day))!;
+    expect(p.label, 'LA PRIMERA FOTO');
+    expect(p.items.single.media.id, 'm1');
+
+    // Una de hace dos años, diez días antes: es el último recuerdo.
+    final tenDays = today.subtract(const Duration(days: 10));
+    await photo(DateTime(now.year - 2, tenDays.month, tenDays.day, 12));
+    p = (await pick(MemoryEvery.day))!;
+    expect(p.label, 'EL ÚLTIMO RECUERDO');
+    expect(p.items.single.media.id, 'm3');
+
+    // Hace dos días de hace tres años: entra en «esta semana», no en «hoy».
+    final twoDays = today.subtract(const Duration(days: 2));
+    await photo(DateTime(now.year - 3, twoDays.month, twoDays.day, 12));
+    expect((await pick(MemoryEvery.week))!.items.map((i) => i.media.id), ['m4']);
+    expect((await pick(MemoryEvery.day))!.label, 'EL ÚLTIMO RECUERDO');
+
+    // Y una de este mismo día de hace un año.
+    await photo(DateTime(now.year - 1, now.month, now.day, 9));
+    p = (await pick(MemoryEvery.day))!;
+    expect(p.label, 'UN DÍA COMO HOY');
+    expect(p.items.single.media.id, 'm5');
+    expect(Value(p.items.single.caption), const Value<String?>(null));
     await f.close();
   });
 }

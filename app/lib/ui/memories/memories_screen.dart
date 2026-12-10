@@ -101,7 +101,7 @@ class _AlbumsTab extends ConsumerWidget {
           );
         }
         return GridView.builder(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
+          padding: EdgeInsets.fromLTRB(12, 12, 12, NavClearance.listBottom(context)),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
             mainAxisSpacing: 12,

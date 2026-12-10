@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
@@ -307,87 +308,108 @@ String yearsAgo(DateTime d) {
 
 // ---------------------------------------------------------------- Recuerdos
 
-/// «Recuerdo»: las fotos de un día como hoy de otros años, pasando solas.
+/// «Recuerdo» (componente «Card · Recuerdo» de Figma): foto que va
+/// pasando sola, encima la etiqueta en mono («UN DÍA COMO HOY · 2019»), el
+/// título y el punto ámbar. Al tocarla se ven a pantalla completa.
 class MemoryTile extends StatelessWidget {
-  const MemoryTile(this.media, {super.key});
-  final List<MediaFile> media;
+  const MemoryTile(this.pick, {super.key});
+  final MemoryPick pick;
+
+  List<MemoryItem> get items => pick.items;
 
   void _open(BuildContext context, int start) => StoryPager.open(
         context,
         StoryPager(
-          count: media.length,
+          count: items.length,
           initial: start,
           auto: const Duration(seconds: 6),
-          title: 'UN DÍA COMO HOY',
-          page: (context, i) => _MemoryPage(media[i]),
+          title: pick.label,
+          page: (context, i) => _MemoryPage(items[i]),
         ),
       );
 
+  static String title(MemoryItem it) => it.caption ?? memorySubtitle(it.media);
+
   @override
   Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    final pal = Palette.of(context);
     return Semantics(
       button: true,
-      label: '${yearsAgo(media.first.memoryDate)}. Ver ${media.length == 1 ? 'la foto' : 'las ${media.length} fotos'}',
+      label: '${pick.label.toLowerCase()}: ${title(items.first)}. '
+          'Ver ${items.length == 1 ? 'la foto' : 'las ${items.length} fotos'}',
       excludeSemantics: true,
       child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: const Color(0x47FFFFFF)),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Cycler(
-            count: media.length,
-            onTap: (i) => _open(context, i),
-            builder: (context, i) {
-              final m = media[i];
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  MediaThumb(m),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0x00000000), Color(0xA6000000)],
-                        stops: [0.35, 1],
-                      ),
-                    ),
+        decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(20)),
+        clipBehavior: Clip.antiAlias,
+        child: Cycler(
+          count: items.length,
+          onTap: (i) => _open(context, i),
+          builder: (context, i) {
+            final it = items[i];
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                    child: ClipRRect(borderRadius: BorderRadius.circular(14), child: MediaThumb(it.media)),
                   ),
-                  Positioned(
-                    left: 16,
-                    right: 16,
-                    bottom: 16,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(yearsAgo(m.memoryDate),
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white)),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${fmtDayMonth(m.memoryDate)} de ${m.memoryDate.year}',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: mono(13, Colors.white),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 10, 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${pick.label} · ${it.media.memoryDate.year}',
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(11, k.textSoft)),
+                            const SizedBox(height: 2),
+                            Text(title(it),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: k.text)),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 6, top: 4),
+                        child: Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(color: k.amber, shape: BoxShape.circle),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              );
-            },
-          ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
 }
 
+/// «Hace 3 años · 12 de agosto» (o «Esta semana» si es de este año).
+String memorySubtitle(MediaFile m) {
+  final years = DateTime.now().year - m.memoryDate.year;
+  final when = m.datePrecision == 'month' ? DateFormat('MMMM', 'es').format(m.memoryDate) : fmtDayMonth(m.memoryDate);
+  if (years <= 0) return when[0].toUpperCase() + when.substring(1);
+  return '${years == 1 ? 'Hace 1 año' : 'Hace $years años'} · $when';
+}
+
 class _MemoryPage extends StatelessWidget {
-  const _MemoryPage(this.m);
-  final MediaFile m;
+  const _MemoryPage(this.it);
+  final MemoryItem it;
 
   @override
   Widget build(BuildContext context) {
+    final m = it.media;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -407,9 +429,11 @@ class _MemoryPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(yearsAgo(m.memoryDate),
-                    style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600, color: Colors.white)),
-                Text('${fmtDayMonth(m.memoryDate)} de ${m.memoryDate.year}', style: mono(14, Colors.white70)),
+                Text(it.caption ?? yearsAgo(m.memoryDate),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, color: Colors.white)),
+                Text(memorySubtitle(m), style: mono(14, Colors.white70)),
               ],
             ),
           ),
@@ -689,7 +713,7 @@ class HomeRows extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final home = ref.watch(homeProvider).value;
-    final memory = ref.watch(onThisDayProvider).value ?? const <MediaFile>[];
+    final memory = ref.watch(memoryPickProvider).value;
     final questions = ref.watch(currentQuestionsProvider).value ?? const <QuestionView>[];
     final today = DateUtils.dateOnly(DateTime.now());
     final birthdays = [
@@ -701,7 +725,7 @@ class HomeRows extends ConsumerWidget {
     final tiles = <Widget>[
       if (reminders.isNotEmpty) ReminderTile(reminders, onOpen: onOpenPlan),
       if (birthdays.isNotEmpty) BirthdayTile(birthdays),
-      if (memory.isNotEmpty) MemoryTile(memory),
+      if (memory != null && memory.items.isNotEmpty) MemoryTile(memory),
       if (questions.isNotEmpty) QuestionTile(questions),
     ];
     return Column(

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/providers.dart';
+import '../data/repository.dart';
 import '../sync/keep_awake.dart';
 import '../sync/mobile_data.dart';
 import '../update/installer.dart';
@@ -97,6 +98,31 @@ class SettingsScreen extends ConsumerWidget {
                 const SizedBox(height: 4),
                 Text('«Automático» sigue al móvil (claro de día, oscuro si lo tienes así). «Colorido» pone '
                     'tonos verdes en Inicio. Solo cambia en este dispositivo.', style: t.bodyMedium),
+              ],
+            ),
+          ),
+          const SectionTitle('Recuerdos en Inicio'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final every in MemoryEvery.values)
+                      ChoiceChip(
+                        label: Text(every.title),
+                        selected: (ref.watch(memoryEveryProvider).value ?? MemoryEvery.day) == every,
+                        onSelected: (_) => ref.read(syncStoreProvider).setSetting(memoryEverySetting, every.name),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text('Qué fotos de otros años salen en la tarjeta de recuerdos. Si no hay ninguna, sale el último '
+                    'recuerdo; y mientras la familia no lleve un año en la app, la primera foto que se subió. '
+                    'Solo cambia en este dispositivo.', style: t.bodyMedium),
               ],
             ),
           ),
