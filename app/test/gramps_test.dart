@@ -166,20 +166,20 @@ void main() {
     await f.close();
   });
 
-  final real = File('../arbol-real.gramps');
-  test('Gramps: el árbol Árbol real completo', () async {
+  // Un árbol real, solo en tu PC: FAMILINK_GRAMPS=ruta\al\archivo.gramps
+  final path = Platform.environment['FAMILINK_GRAMPS'];
+  final real = File(path ?? '');
+  test('Gramps: un árbol real completo (si se indica en FAMILINK_GRAMPS)', () async {
     final g = parseGramps(grampsText(await real.readAsBytes()));
-    expect(g.persons.length, 406);
-    expect(g.families.length, 133);
     expect(g.persons.values.where((p) => p.name.isEmpty), isEmpty);
     final f = await Fam.create();
     final r = await f.repo.importGramps(f.s, g);
-    expect(r.created + r.matched, 406);
+    expect(r.created + r.matched, g.persons.length);
     final again = await f.repo.importGramps(f.s, g);
     expect(again.created, 0);
     expect(again.facts, 0);
     // ignore: avoid_print
     print('Árbol real: ${r.created} nuevas, ${r.matched} ya estaban, ${r.links} parentescos, ${r.facts} hechos');
     await f.close();
-  }, skip: real.existsSync() ? false : 'El archivo de la familia no está en el repositorio');
+  }, skip: path != null && real.existsSync() ? false : 'Sin FAMILINK_GRAMPS: el árbol de la familia no va en el repositorio');
 }
