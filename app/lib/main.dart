@@ -61,6 +61,8 @@ class _FamiliaAppState extends ConsumerState<FamiliaApp> {
     _foreground(true);
     scheduleBackgroundSync();
     applyLiveService(ref.read(syncStoreProvider));
+    ref.read(repoProvider).refreshVideoThumbs();
+    ref.read(repoProvider).prepareRoleGuard();
   }
 
   Timer? _beat;

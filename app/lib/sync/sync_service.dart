@@ -14,6 +14,7 @@ import 'package:http/http.dart' as http;
 
 import '../data/file_store.dart';
 import 'family_cipher.dart';
+import 'role_guard.dart';
 import 'sync_store.dart';
 
 class SyncStatus {
@@ -42,13 +43,14 @@ class SyncStatus {
   final String? step;
 
   SyncStatus copyWith({String? step}) => SyncStatus(
-      running: running,
-      lastOk: lastOk,
-      lastError: lastError,
-      reachable: reachable,
-      peers: peers,
-      step: step,
-      checked: checked);
+    running: running,
+    lastOk: lastOk,
+    lastError: lastError,
+    reachable: reachable,
+    peers: peers,
+    step: step,
+    checked: checked,
+  );
 }
 
 /// Cómo va la descarga de fotos en segundo plano.
@@ -69,8 +71,7 @@ class FilesStatus {
 }
 
 class SyncService {
-  SyncService(this.store, this.files, {required this.isNode, http.Client? client})
-      : _http = client ?? http.Client();
+  SyncService(this.store, this.files, {required this.isNode, http.Client? client}) : _http = client ?? http.Client();
 
   final SyncStore store;
   final FileStore files;
@@ -188,16 +189,21 @@ class SyncService {
   /// es así se usa a partir de la siguiente vez.
   void _checkHomeLater(List<String> group) {
     final key = group.join(' ');
-    final homes = [for (final u in group) if (relayBaseOf(u) == null) u];
+    final homes = [
+      for (final u in group)
+        if (relayBaseOf(u) == null) u,
+    ];
     final last = _homeTried[key];
     if (homes.isEmpty || (last != null && DateTime.now().difference(last) < const Duration(minutes: 1))) return;
     _homeTried[key] = DateTime.now();
-    unawaited(_firstAnswering(homes).then((u) {
-      if (u == null) return;
-      _preferred[key] = u;
-      // Un servidor que se estaba saltando vuelve a responder: a por él.
-      if (_homeOnlyFailed.remove(key) != null) kick();
-    }));
+    unawaited(
+      _firstAnswering(homes).then((u) {
+        if (u == null) return;
+        _preferred[key] = u;
+        // Un servidor que se estaba saltando vuelve a responder: a por él.
+        if (_homeOnlyFailed.remove(key) != null) kick();
+      }),
+    );
   }
 
   /// Comprueba a la vez todas las direcciones de casa (3 s como mucho) y
@@ -223,8 +229,11 @@ class SyncService {
   /// Recorre las direcciones de un servidor en orden hasta que [attempt]
   /// funciona. Las de casa se comprueban todas a la vez antes de usarlas, y
   /// solo se intenta la que responde; [unreachable] recibe las demás.
-  Future<void> _eachAddress(List<String> group, Future<bool> Function(String url) attempt,
-      {Future<void> Function(String url)? unreachable}) async {
+  Future<void> _eachAddress(
+    List<String> group,
+    Future<bool> Function(String url) attempt, {
+    Future<void> Function(String url)? unreachable,
+  }) async {
     final key = group.join(' ');
     final homeOnly = group.every((u) => relayBaseOf(u) == null);
     final failed = _homeOnlyFailed[key];
@@ -239,7 +248,10 @@ class SyncService {
         if (!probed) {
           probed = true;
           _step('Conectando con el PC de la familia…');
-          homeOk = await _firstAnswering([for (final u in group) if (relayBaseOf(u) == null) u]);
+          homeOk = await _firstAnswering([
+            for (final u in group)
+              if (relayBaseOf(u) == null) u,
+          ]);
         }
         if (url != homeOk) {
           if (homeOk == null) await unreachable?.call(url);
@@ -340,8 +352,9 @@ class SyncService {
         continue;
       }
       try {
-        final res = await _post(url, fam.familyId, fam.cipher, 'wait', {'have': await store.vector()},
-            timeout: const Duration(seconds: 45));
+        final res = await _post(url, fam.familyId, fam.cipher, 'wait', {
+          'have': await store.vector(),
+        }, timeout: const Duration(seconds: 45));
         fails = 0;
         if (gen != _watchGen) return;
         if (res['changed'] == true) {
@@ -376,12 +389,13 @@ class SyncService {
     final list = [for (final g in groups) ...g];
     // Mientras se reintenta, se conserva el último error para poder enseñarlo.
     status.value = SyncStatus(
-        running: true,
-        lastOk: status.value.lastOk,
-        lastError: status.value.lastError,
-        reachable: status.value.reachable,
-        peers: list.length,
-        checked: status.value.checked);
+      running: true,
+      lastOk: status.value.lastOk,
+      lastError: status.value.lastError,
+      reachable: status.value.reachable,
+      peers: list.length,
+      checked: status.value.checked,
+    );
     try {
       final fam = await _family();
       if (fam != null) {
@@ -446,8 +460,14 @@ class SyncService {
 
   Uri _uri(String url, String familyId, String path) => Uri.parse('$url/v1/$familyId/$path');
 
-  Future<Map<String, dynamic>> _post(String url, String familyId, FamilyCipher cipher, String path,
-      Map<String, Object?> body, {Duration timeout = const Duration(seconds: 30)}) async {
+  Future<Map<String, dynamic>> _post(
+    String url,
+    String familyId,
+    FamilyCipher cipher,
+    String path,
+    Map<String, Object?> body, {
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
     final sealed = await cipher.seal(utf8.encode(jsonEncode(body)));
     final res = await _http
         .post(_uri(url, familyId, path), body: sealed, headers: {'content-type': 'application/octet-stream'})
@@ -468,8 +488,11 @@ class SyncService {
     var received = 0;
     try {
       do {
-        res = await _post(url, familyId, cipher, 'sync',
-            {'device': me, 'have': await store.vector(), 'push': [for (final c in push) c.toJson()]});
+        res = await _post(url, familyId, cipher, 'sync', {
+          'device': me,
+          'have': await store.vector(),
+          'push': [for (final c in push) c.toJson()],
+        });
         push = const [];
         final changes = res['changes'] as List;
         if (changes.isNotEmpty) {
@@ -481,11 +504,16 @@ class SyncService {
         // Cada tanda cuenta: quien se une entra en cuanto llega su ficha.
         if (changes.isNotEmpty) await afterReceive?.call();
       } while (res['more'] == true);
+      // Ya al día: vigilar los cambios de rol (y publicar mi clave si soy admin).
+      await RoleGuard(store).afterFullSync(thisDeviceName());
       // 2. Enviar lo que aún le falta.
       push = await store.changesSince(theirs, limit: 1000);
       while (push.isNotEmpty) {
-        res = await _post(url, familyId, cipher, 'sync',
-            {'device': me, 'have': await store.vector(), 'push': [for (final c in push) c.toJson()]});
+        res = await _post(url, familyId, cipher, 'sync', {
+          'device': me,
+          'have': await store.vector(),
+          'push': [for (final c in push) c.toJson()],
+        });
         theirs = (res['have'] as Map).cast<String, int>();
         push = await store.changesSince(theirs, limit: 1000);
       }
@@ -556,10 +584,13 @@ class SyncService {
     if (mine != _uploadedUpTo) {
       final results = await Future.wait([
         for (final url in urls)
-          _upload(url, fam.familyId, fam.cipher).then((_) => true, onError: (Object e) {
-            debugPrint('Fotos: no se han podido subir a $url: $e');
-            return false;
-          }),
+          _upload(url, fam.familyId, fam.cipher).then(
+            (_) => true,
+            onError: (Object e) {
+              debugPrint('Fotos: no se han podido subir a $url: $e');
+              return false;
+            },
+          ),
       ]);
       if (results.every((ok) => ok)) {
         uploadState.value = UploadState.idle;
@@ -711,7 +742,10 @@ class SyncService {
 
   /// Para el servidor: espera (como mucho [max]) a tener algo que el móvil
   /// no tenga. Contesta enseguida si ya lo hay.
-  Future<Map<String, Object?>> answerWait(Map<String, dynamic> req, {Duration max = const Duration(seconds: 25)}) async {
+  Future<Map<String, Object?>> answerWait(
+    Map<String, dynamic> req, {
+    Duration max = const Duration(seconds: 25),
+  }) async {
     final have = (req['have'] as Map).cast<String, int>();
     final until = DateTime.now().add(max);
     while (true) {

@@ -13,6 +13,7 @@ import 'package:uuid/uuid.dart';
 
 import '../sync/family_cipher.dart';
 import '../sync/invite.dart';
+import '../sync/role_guard.dart';
 import '../sync/sync_store.dart';
 import 'database.dart';
 import 'file_store.dart';
@@ -296,7 +297,18 @@ class AppRepository {
   final FileStore files;
   final SyncStore sync;
 
-  Stream<T> _watch<T>(Iterable<TableInfo> tables, Future<T> Function() load) async* {
+  /// Se puede escuchar más de una vez (cada escucha va por su cuenta): una
+  /// lista que se desplaza vuelve a crear sus filas con el mismo flujo, y con
+  /// uno de una sola escucha se rompía (Ajustes se quedaba en gris).
+  Stream<T> _watch<T>(Iterable<TableInfo> tables, Future<T> Function() load) => Stream.multi((out) {
+    final sub = _watchOnce(tables, load).listen(out.add, onError: out.addError, onDone: out.close);
+    out
+      ..onPause = sub.pause
+      ..onResume = sub.resume
+      ..onCancel = sub.cancel;
+  });
+
+  Stream<T> _watchOnce<T>(Iterable<TableInfo> tables, Future<T> Function() load) async* {
     yield await load();
     await for (final _ in db.tableUpdates(TableUpdateQuery.onAllTables(tables))) {
       yield await load();
@@ -358,6 +370,7 @@ class AppRepository {
           .insertOnConflictUpdate(SettingsCompanion.insert(name: 'membershipId', content: membershipId));
       await _audit(membershipId, 'crear_familia', familyId);
     });
+    await prepareRoleGuard();
   }
 
   Future<void> _registerThisDevice() async {
@@ -682,9 +695,66 @@ class AppRepository {
     });
   }
 
-  Future<void> setRole(Session s, Membership m, String role) async {
-    await (db.update(db.memberships)..where((t) => t.id.equals(m.id))).write(MembershipsCompanion(role: Value(role)));
+  /// Cambia el rol y, al hacer admin, confirma los dispositivos [confirmKeys]
+  /// de esa persona. Lanza [SigningUnavailable] si este dispositivo no puede
+  /// firmar.
+  Future<void> setRole(Session s, Membership m, String role, {List<String> confirmKeys = const []}) async {
+    final guard = RoleGuard(sync);
+    await db.transaction(() async {
+      // Las notas firmadas van primero: los demás solo aceptan el cambio con ellas.
+      await guard.grant(
+        id: newId(),
+        familyId: s.family.id,
+        signerMembershipId: s.membership.id,
+        membershipId: m.id,
+        role: role,
+      );
+      for (final k in confirmKeys) {
+        await guard.approve(
+          id: newId(),
+          signerMembershipId: s.membership.id,
+          keyId: k,
+          membershipId: m.id,
+          confirm: true,
+        );
+      }
+      await (db.update(db.memberships)..where((t) => t.id.equals(m.id))).write(MembershipsCompanion(role: Value(role)));
+    });
     await _audit(s.membership.id, 'cambiar_rol:$role', m.id);
+  }
+
+  /// Confirma (o da de baja) un dispositivo de un admin. Lanza
+  /// [SigningUnavailable].
+  Future<void> approveDevice(Session s, AdminDevice d, {required bool confirm}) async {
+    await RoleGuard(sync).approve(
+      id: newId(),
+      signerMembershipId: s.membership.id,
+      keyId: d.keyId,
+      membershipId: d.membershipId,
+      confirm: confirm,
+    );
+    await _audit(s.membership.id, confirm ? 'confirmar_dispositivo' : 'baja_dispositivo', d.membershipId);
+  }
+
+  Stream<List<AdminDevice>> watchAdminDevices() =>
+      _watch([db.deviceKeys, db.keyApprovals, db.roleGrants, db.memberships], RoleGuard(sync).adminDevices);
+
+  /// ¿Puedo administrar desde este dispositivo?
+  Stream<bool> watchCanSign(Session s) => _watch([
+    db.deviceKeys,
+    db.keyApprovals,
+    db.roleGrants,
+    db.memberships,
+  ], () => RoleGuard(sync).canSign(s.membership.id));
+
+  Future<List<({String keyId, String deviceName, DateTime createdAt})>> devicesOf(Membership m) =>
+      RoleGuard(sync).keysOf(m.id);
+
+  /// Empieza a vigilar los cambios de rol y publica la clave de aquí.
+  Future<void> prepareRoleGuard() async {
+    try {
+      await RoleGuard(sync).afterFullSync(thisDeviceName());
+    } catch (_) {}
   }
 
   Stream<PrivateDetail?> watchPrivate(String personId) => _watch([db.privateDetails], () {
@@ -1818,6 +1888,27 @@ class AppRepository {
   // --------------------------------------------------------------- Ajustes
 
   /// Un ajuste de este dispositivo.
+  /// Los vídeos de antes llevaban un rectángulo oscuro de miniatura: donde
+  /// esté el vídeo original, se le pone su primer fotograma (y llega a todos
+  /// con la sincronización, porque cambia el nombre de la miniatura).
+  Future<void> refreshVideoThumbs() async {
+    try {
+      final rows = await (db.select(
+        db.mediaFiles,
+      )..where((t) => t.mimeType.like('video/%') & t.thumbPath.like('%-v.jpg').not())).get();
+      for (final m in rows) {
+        if (!await File(m.originalPath).exists()) continue;
+        final frame = await files.videoFrame(m.originalPath, m.sha256);
+        if (frame == null) continue;
+        await (db.update(
+          db.mediaFiles,
+        )..where((t) => t.id.equals(m.id))).write(MediaFilesCompanion(thumbPath: Value(frame)));
+      }
+    } catch (_) {
+      // Se vuelve a intentar al abrir la app otra vez.
+    }
+  }
+
   Stream<String?> watchSetting(String name) => _watch([db.settings], () => sync.setting(name));
 
   /// Hasta dónde he visto las historias de cada persona (solo en este
@@ -3006,6 +3097,15 @@ class AppRepository {
         await (db.update(
           db.persons,
         )..where((t) => t.id.equals(personId))).write(const PersonsCompanion(treeOnly: Value(true)));
+        if (pv.membership.role != 'member') {
+          await RoleGuard(sync).grant(
+            id: newId(),
+            familyId: s.family.id,
+            signerMembershipId: s.membership.id,
+            membershipId: pv.membership.id,
+            role: 'member',
+          );
+        }
         await (db.update(
           db.memberships,
         )..where((t) => t.id.equals(pv.membership.id))).write(const MembershipsCompanion(role: Value('member')));
@@ -3488,6 +3588,35 @@ class AppRepository {
       }
     }
 
+    // Dispositivos de admins por confirmar: a los admins que pueden hacerlo.
+    if (s.isAdmin) {
+      final guard = RoleGuard(sync);
+      if (await guard.canSign(s.membership.id)) {
+        for (final d in await guard.adminDevices()) {
+          if (d.status != DeviceStatus.pending || d.isThis) continue;
+          final m = await (db.select(db.memberships)..where((t) => t.id.equals(d.membershipId))).getSingleOrNull();
+          final who = m == null
+              ? null
+              : await (db.select(db.persons)..where((t) => t.id.equals(m.personId))).getSingleOrNull();
+          if (who == null) continue;
+          final mine = d.membershipId == s.membership.id;
+          out.add(
+            ActivityItem(
+              'dispositivo:${d.keyId}',
+              ActivityKind.adminDevice,
+              d.createdAt,
+              who,
+              mine
+                  ? 'Tienes un dispositivo nuevo: «${d.deviceName}»'
+                  : 'administra desde un dispositivo nuevo: «${d.deviceName}»',
+              detail: mine ? 'Confírmalo si es tuyo' : 'Confírmalo si es suyo, para que pueda administrar desde él',
+              targetId: d.keyId,
+            ),
+          );
+        }
+      }
+    }
+
     // Sugerencias que me toca decidir (fechas de mis fotos, datos de las
     // fichas que creé, avisos de errores en el árbol).
     for (final g in await _suggestionsToDecide(s, since: since)) {
@@ -3684,6 +3813,9 @@ class AppRepository {
   }
 
   Stream<List<ActivityItem>> watchActivity(Session s) => _watch([
+    db.deviceKeys,
+    db.keyApprovals,
+    db.roleGrants,
     db.posts,
     db.postMedia,
     db.comments,
@@ -4046,6 +4178,9 @@ class AppRepository {
         for (final m in rows)
           if (m.replyToId != null && !byId.containsKey(m.replyToId)) m.replyToId!,
       };
+      // El fijado, aunque sea antiguo.
+      final pinId = c.pinnedMessageId;
+      if (pinId != null && !byId.containsKey(pinId)) missingReplies.add(pinId);
       if (missingReplies.isNotEmpty) {
         for (final m in await (db.select(db.chatMessages)..where((t) => t.id.isIn(missingReplies))).get()) {
           byId[m.id] = m;
@@ -4102,7 +4237,14 @@ class AppRepository {
                 ])..where(db.chatMembers.chatId.equals(c.id) & db.chatMembers.leftAt.isNull()))
                 .map((r) => r.readTable(db.persons))
                 .get();
-      return ChatDetail(c, lines, members, receipts: await _receipts(s, c));
+      final pinMsg = pinId == null ? null : byId[pinId];
+      return ChatDetail(
+        c,
+        lines,
+        members,
+        receipts: await _receipts(s, c),
+        pinned: pinMsg == null || pinMsg.deletedAt != null ? null : ChatLine(pinMsg, author(pinMsg.authorMembershipId)),
+      );
     },
   );
 
@@ -4276,6 +4418,20 @@ class AppRepository {
   Future<void> deleteMessage(String id) => (db.update(
     db.chatMessages,
   )..where((t) => t.id.equals(id))).write(ChatMessagesCompanion(deletedAt: Value(DateTime.now())));
+
+  /// Cambiar el texto de un mensaje propio (sale «editado»).
+  Future<void> editMessage(Session s, String id, String body) async {
+    final text = body.trim();
+    if (text.isEmpty) return;
+    await (db.update(db.chatMessages)
+          ..where((t) => t.id.equals(id) & t.authorMembershipId.equals(s.membership.id) & t.deletedAt.isNull()))
+        .write(ChatMessagesCompanion(body: Value(text), editedAt: Value(DateTime.now())));
+  }
+
+  /// Fija un mensaje arriba de la conversación, para todos (o lo quita, con
+  /// null). Solo uno a la vez.
+  Future<void> pinMessage(String chatId, String? messageId) =>
+      (db.update(db.chats)..where((t) => t.id.equals(chatId))).write(ChatsCompanion(pinnedMessageId: Value(messageId)));
 
   /// Mensajes de otros en mis conversaciones desde [since] (para avisos).
   Future<List<(Chat, ChatLine)>> newChatMessages(Session s, DateTime since) async {
@@ -4640,6 +4796,7 @@ enum ActivityKind {
   question,
   reaction,
   suggestion,
+  adminDevice,
 }
 
 /// Una novedad de la bandeja: «Ana ha comentado tu publicación».
@@ -4685,10 +4842,19 @@ class ChatSummary {
 }
 
 class ChatDetail {
-  const ChatDetail(this.chat, this.lines, this.members, {this.receipts = (delivered: null, read: null, alone: true)});
+  const ChatDetail(
+    this.chat,
+    this.lines,
+    this.members, {
+    this.receipts = (delivered: null, read: null, alone: true),
+    this.pinned,
+  });
   final Chat chat;
   final List<ChatLine> lines;
   final List<Person> members;
+
+  /// El mensaje fijado arriba, si hay.
+  final ChatLine? pinned;
 
   /// Hasta cuándo ha llegado y han leído todos los demás.
   final ({DateTime? delivered, DateTime? read, bool alone}) receipts;

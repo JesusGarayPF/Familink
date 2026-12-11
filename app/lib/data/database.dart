@@ -213,6 +213,56 @@ class Memberships extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// v22: clave con la que firma cada dispositivo (Ed25519; el id es la clave
+/// pública en base64). La privada no sale del dispositivo. Para que sirva
+/// para administrar, otro dispositivo de admin tiene que confirmarla
+/// (`key_approvals`), salvo la primera de cada admin de partida.
+@DataClassName('DeviceKey')
+class DeviceKeys extends Table {
+  TextColumn get id => text()();
+  TextColumn get membershipId => text()();
+  TextColumn get deviceName => text()();
+  IntColumn get createdAt => integer()(); // milisegundos
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// v22: «este dispositivo es de Fulano» (confirmar) o «ya no vale» (baja),
+/// firmado por un dispositivo de admin.
+@DataClassName('KeyApproval')
+class KeyApprovals extends Table {
+  TextColumn get id => text()();
+  TextColumn get keyId => text()();
+  TextColumn get membershipId => text()(); // de quién es el dispositivo
+  TextColumn get action => text()(); // 'confirmar' | 'baja'
+  TextColumn get signerMembershipId => text()();
+  TextColumn get signerKeyId => text()();
+  TextColumn get signature => text()();
+  IntColumn get createdAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// v22: «Fulano es admin (o deja de serlo)», firmado por un dispositivo de
+/// admin. Sin una de estas, nadie acepta un cambio de rol (ver
+/// `sync/role_guard.dart`).
+@DataClassName('RoleGrant')
+class RoleGrants extends Table {
+  TextColumn get id => text()();
+  TextColumn get familyId => text()();
+  TextColumn get membershipId => text()();
+  TextColumn get role => text()();
+  TextColumn get signerMembershipId => text()();
+  TextColumn get signerKeyId => text()();
+  TextColumn get signature => text()();
+  IntColumn get createdAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DataClassName('Guardianship')
 class Guardianships extends Table {
   TextColumn get guardianId => text()();
@@ -675,6 +725,8 @@ class Chats extends Table {
   TextColumn get createdByMembershipId => text()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
+  // v22: mensaje fijado arriba de la conversación (para todos).
+  TextColumn get pinnedMessageId => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -709,6 +761,8 @@ class ChatMessages extends Table {
   DateTimeColumn get deletedAt => dateTime().nullable()();
   // v20: copiado de otra conversación («Reenviado»).
   BoolColumn get forwarded => boolean().withDefault(const Constant(false))();
+  // v22: cuándo lo cambió su autor («editado»).
+  DateTimeColumn get editedAt => dateTime().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -817,6 +871,9 @@ class Settings extends Table {
 
 @DriftDatabase(
   tables: [
+    DeviceKeys,
+    KeyApprovals,
+    RoleGrants,
     SpecialDates,
     Suggestions,
     ChatReads,
@@ -913,7 +970,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 21;
+  int get schemaVersion => 22;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1012,6 +1069,13 @@ class AppDatabase extends _$AppDatabase {
         await _addColumn(m, questionAnswers, questionAnswers.mediaId);
         await _createTable(m, specialDates);
         await _createTable(m, suggestions);
+      }
+      if (from < 22) {
+        await _addColumn(m, chats, chats.pinnedMessageId);
+        await _addColumn(m, chatMessages, chatMessages.editedAt);
+        await _createTable(m, deviceKeys);
+        await _createTable(m, keyApprovals);
+        await _createTable(m, roleGrants);
       }
     },
     beforeOpen: (_) async {

@@ -16,6 +16,8 @@ import '../version.dart';
 import 'app_lock.dart';
 import 'common.dart';
 import 'design.dart' show Look;
+import '../sync/role_guard.dart';
+import 'family/admin_devices_screen.dart';
 import 'family/reaction_kinds_screen.dart';
 import 'notify_settings_screen.dart';
 import 'sync/backup_screen.dart';
@@ -135,6 +137,28 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SectionTitle('La familia'),
+          if (ref.watch(sessionProvider).value?.isAdmin ?? false)
+            tile(
+              Icons.admin_panel_settings_outlined,
+              'Administradores y dispositivos',
+              Builder(
+                builder: (context) {
+                  final devices = ref.watch(adminDevicesProvider).value ?? const <AdminDevice>[];
+                  final admins = (ref.watch(personsProvider).value ?? const []).where((p) => p.isAdmin && p.hasAccount);
+                  final pending = devices.where((d) => d.status == DeviceStatus.pending).length;
+                  return Text(
+                    pending > 0
+                        ? pending == 1
+                              ? 'Hay 1 dispositivo por confirmar'
+                              : 'Hay $pending dispositivos por confirmar'
+                        : admins.length == 1
+                        ? 'Solo hay un administrador: nombra a alguien más'
+                        : 'Quién administra y desde qué dispositivos',
+                  );
+                },
+              ),
+              const AdminDevicesScreen(),
+            ),
           tile(
             Icons.notifications_outlined,
             'Avisos',

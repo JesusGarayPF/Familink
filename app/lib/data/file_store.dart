@@ -9,6 +9,7 @@ import 'package:image/image.dart' as img;
 
 import 'package:crypto/crypto.dart';
 import 'package:exif/exif.dart';
+import 'package:fc_native_video_thumbnail/fc_native_video_thumbnail.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
@@ -139,7 +140,11 @@ class FileStore {
     final thumb = File(p.join((await _dir('miniaturas')).path, '$hash.jpg'));
     var thumbPath = thumb.path;
     final video = isVideoExtension(ext);
-    if (!await thumb.exists()) {
+    // De un vídeo, su primer fotograma (si el móvil o el PC sabe sacarlo).
+    final frame = video ? await videoFrame(original.path, hash) : null;
+    if (frame != null) {
+      thumbPath = frame;
+    } else if (!await thumb.exists()) {
       try {
         // De un vídeo, una miniatura oscura (la app le pone el botón de
         // reproducir); el vídeo se descarga al verlo.
@@ -158,6 +163,28 @@ class FileStore {
       sizeBytes: bytes.length,
       capturedAt: video ? null : await _captureDate(bytes),
     );
+  }
+
+  /// Miniatura de un vídeo con su primer fotograma, como `<hash>-v.jpg`
+  /// (otro nombre que el rectángulo oscuro de antes, para que los demás la
+  /// descarguen). Null si no se puede (las pruebas, formatos raros…).
+  Future<String?> videoFrame(String videoPath, String hash) async {
+    if (!(Platform.isAndroid || Platform.isIOS || Platform.isWindows || Platform.isMacOS)) return null;
+    final dest = File(p.join((await _dir('miniaturas')).path, '$hash-v.jpg'));
+    if (await dest.exists()) return dest.path;
+    try {
+      final ok = await FcNativeVideoThumbnail().saveThumbnailToFile(
+        srcFile: videoPath,
+        destFile: dest.path,
+        width: 480,
+        height: 480,
+        format: 'jpeg',
+        quality: 80,
+      );
+      return ok && await dest.exists() ? dest.path : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<DateTime?> _captureDate(Uint8List bytes) async {

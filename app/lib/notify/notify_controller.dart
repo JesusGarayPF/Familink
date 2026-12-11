@@ -55,7 +55,7 @@ class NotifyController {
         ActivityKind.comment => prefs.comments,
         ActivityKind.post => prefs.posts,
         ActivityKind.joined || ActivityKind.tagged || ActivityKind.mention || ActivityKind.claim => true,
-        ActivityKind.suggestion => true,
+        ActivityKind.suggestion || ActivityKind.adminDevice => true,
         ActivityKind.capsule || ActivityKind.album || ActivityKind.list || ActivityKind.question => prefs.posts,
         // Las reacciones solo van a la campana; los cumpleaños ya tienen su recordatorio.
         ActivityKind.reaction || ActivityKind.birthday => false,

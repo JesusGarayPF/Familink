@@ -123,6 +123,9 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
   Widget build(BuildContext context) {
     return DiscardGuard(
       dirty: _dirty,
+      // Al cambiar un plan ya creado no preguntaba en el móvil (en las
+      // pruebas sí): se mira en el momento de salir.
+      check: () => _dirty,
       child: Scaffold(
         appBar: AppBar(title: Text(widget.event == null ? 'Nuevo plan' : 'Cambiar el plan')),
         body: ListView(

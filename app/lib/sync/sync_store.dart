@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 
 import '../data/database.dart';
 import '../data/file_store.dart';
+import 'role_guard.dart';
 
 /// Columnas con rutas de archivo: viajan solo con el nombre del archivo y
 /// cada dispositivo las vuelve a montar con su propia carpeta.
@@ -40,17 +41,16 @@ class Change {
   /// null = la fila se ha borrado.
   final Map<String, Object?>? data;
 
-  Map<String, Object?> toJson() =>
-      {'o': origin, 's': seq, 'h': hlc, 't': tbl, 'k': pk, 'd': data};
+  Map<String, Object?> toJson() => {'o': origin, 's': seq, 'h': hlc, 't': tbl, 'k': pk, 'd': data};
 
   factory Change.fromJson(Map<String, dynamic> j) => Change(
-        origin: j['o'] as String,
-        seq: j['s'] as int,
-        hlc: j['h'] as String,
-        tbl: j['t'] as String,
-        pk: j['k'] as String,
-        data: (j['d'] as Map?)?.cast<String, Object?>(),
-      );
+    origin: j['o'] as String,
+    seq: j['s'] as int,
+    hlc: j['h'] as String,
+    tbl: j['t'] as String,
+    pk: j['k'] as String,
+    data: (j['d'] as Map?)?.cast<String, Object?>(),
+  );
 }
 
 class SyncStore {
@@ -135,8 +135,10 @@ class SyncStore {
       final pending = await db.customSelect('SELECT tbl, pk FROM sync_pending').get();
       if (pending.isEmpty) return 0;
       final maxRow = await db
-          .customSelect('SELECT MAX(seq) AS m FROM sync_changes WHERE origin = ?',
-              variables: [Variable.withString(device)])
+          .customSelect(
+            'SELECT MAX(seq) AS m FROM sync_changes WHERE origin = ?',
+            variables: [Variable.withString(device)],
+          )
           .getSingle();
       var seq = maxRow.read<int?>('m') ?? 0;
       for (final row in pending) {
@@ -151,8 +153,11 @@ class SyncStore {
             'INSERT INTO sync_changes (origin, seq, hlc, tbl, pk, data) VALUES (?, ?, ?, ?, ?, ?)',
             [device, seq, hlc, tbl, pk, data == null ? null : jsonEncode(data)],
           );
-          await db.customStatement(
-              'INSERT OR REPLACE INTO sync_versions (tbl, pk, hlc) VALUES (?, ?, ?)', [tbl, pk, hlc]);
+          await db.customStatement('INSERT OR REPLACE INTO sync_versions (tbl, pk, hlc) VALUES (?, ?, ?)', [
+            tbl,
+            pk,
+            hlc,
+          ]);
         }
         await db.customStatement('DELETE FROM sync_pending WHERE tbl = ? AND pk = ?', [tbl, pk]);
       }
@@ -167,8 +172,10 @@ class SyncStore {
     final values = (jsonDecode(pk) as List).cast<Object?>();
     final where = keys.map((k) => '$k = ?').join(' AND ');
     final row = await db
-        .customSelect('SELECT * FROM ${table.actualTableName} WHERE $where',
-            variables: [for (final v in values) _variable(v)])
+        .customSelect(
+          'SELECT * FROM ${table.actualTableName} WHERE $where',
+          variables: [for (final v in values) _variable(v)],
+        )
         .getSingleOrNull();
     if (row == null) return null;
     final data = Map<String, Object?>.of(row.data);
@@ -213,20 +220,24 @@ class SyncStore {
     for (final origin in mine.keys.toList()..sort()) {
       final from = have[origin] ?? 0;
       if (mine[origin]! <= from) continue;
-      final rows = await db.customSelect(
-        'SELECT * FROM sync_changes WHERE origin = ? AND seq > ? ORDER BY seq LIMIT ?',
-        variables: [Variable.withString(origin), Variable.withInt(from), Variable.withInt(limit - out.length)],
-      ).get();
+      final rows = await db
+          .customSelect(
+            'SELECT * FROM sync_changes WHERE origin = ? AND seq > ? ORDER BY seq LIMIT ?',
+            variables: [Variable.withString(origin), Variable.withInt(from), Variable.withInt(limit - out.length)],
+          )
+          .get();
       for (final r in rows) {
         final data = r.read<String?>('data');
-        out.add(Change(
-          origin: origin,
-          seq: r.read<int>('seq'),
-          hlc: r.read<String>('hlc'),
-          tbl: r.read<String>('tbl'),
-          pk: r.read<String>('pk'),
-          data: data == null ? null : (jsonDecode(data) as Map).cast<String, Object?>(),
-        ));
+        out.add(
+          Change(
+            origin: origin,
+            seq: r.read<int>('seq'),
+            hlc: r.read<String>('hlc'),
+            tbl: r.read<String>('tbl'),
+            pk: r.read<String>('pk'),
+            data: data == null ? null : (jsonDecode(data) as Map).cast<String, Object?>(),
+          ),
+        );
       }
       if (out.length >= limit) break;
     }
@@ -243,13 +254,20 @@ class SyncStore {
     final touched = <TableInfo>{};
     var applied = 0;
     var fresh = 0;
+    final guard = RoleGuard(this);
+    var roleNews = false;
+    // Los cambios de rol, al final: así su nota firmada (y la clave de quien
+    // la firma) ya está si viene en la misma tanda.
+    final ordered = [...changes.where((c) => c.tbl != 'memberships'), ...changes.where((c) => c.tbl == 'memberships')];
     await db.transaction(() async {
       await db.customStatement('UPDATE sync_flag SET applying = 1');
       try {
-        for (final c in changes) {
+        for (final c in ordered) {
           final known = await db
-              .customSelect('SELECT 1 FROM sync_changes WHERE origin = ? AND seq = ?',
-                  variables: [Variable.withString(c.origin), Variable.withInt(c.seq)])
+              .customSelect(
+                'SELECT 1 FROM sync_changes WHERE origin = ? AND seq = ?',
+                variables: [Variable.withString(c.origin), Variable.withInt(c.seq)],
+              )
               .getSingleOrNull();
           if (known != null) continue;
           _observe(c.hlc);
@@ -260,15 +278,25 @@ class SyncStore {
           fresh++;
           final table = _tables[c.tbl];
           if (table == null) continue;
+          if (roleTables.contains(c.tbl)) roleNews = true;
           final current = await db
-              .customSelect('SELECT hlc FROM sync_versions WHERE tbl = ? AND pk = ?',
-                  variables: [Variable.withString(c.tbl), Variable.withString(c.pk)])
+              .customSelect(
+                'SELECT hlc FROM sync_versions WHERE tbl = ? AND pk = ?',
+                variables: [Variable.withString(c.tbl), Variable.withString(c.pk)],
+              )
               .getSingleOrNull();
           final currentHlc = current?.read<String>('hlc');
           if (currentHlc != null && currentHlc.compareTo(c.hlc) >= 0) continue;
+          // Un cambio de rol sin firma de un admin no se aplica (se guarda:
+          // si luego llega su firma, se vuelve a mirar).
+          if (!await guard.allows(c)) continue;
           await _writeRow(table, c, base);
-          await db.customStatement(
-              'INSERT OR REPLACE INTO sync_versions (tbl, pk, hlc) VALUES (?, ?, ?)', [c.tbl, c.pk, c.hlc]);
+          if (c.tbl == 'device_keys' && c.data != null) await guard.pinRoot(c.data!['membership_id'] as String);
+          await db.customStatement('INSERT OR REPLACE INTO sync_versions (tbl, pk, hlc) VALUES (?, ?, ?)', [
+            c.tbl,
+            c.pk,
+            c.hlc,
+          ]);
           touched.add(table);
           applied++;
         }
@@ -280,6 +308,8 @@ class SyncStore {
       db.notifyUpdates({for (final t in touched) TableUpdate.onTable(t)});
     }
     if (fresh > 0) _changedNow();
+    // Han llegado firmas: los cambios de rol que esperaban, otra vez.
+    if (roleNews) applied += await replayUnapplied(onlyTable: 'memberships');
     return applied;
   }
 
@@ -320,11 +350,14 @@ class SyncStore {
 
   /// Aplica cambios ya guardados que nunca llegaron a escribirse: los que
   /// recibió una versión anterior de la app que aún no conocía su tabla.
-  Future<int> replayUnapplied() async {
-    final rows = await db.customSelect(
-      'SELECT c.* FROM sync_changes c LEFT JOIN sync_versions v ON v.tbl = c.tbl AND v.pk = c.pk '
-      'WHERE v.hlc IS NULL OR v.hlc < c.hlc ORDER BY c.hlc',
-    ).get();
+  Future<int> replayUnapplied({String? onlyTable}) async {
+    final rows = await db
+        .customSelect(
+          'SELECT c.* FROM sync_changes c LEFT JOIN sync_versions v ON v.tbl = c.tbl AND v.pk = c.pk '
+          'WHERE (v.hlc IS NULL OR v.hlc < c.hlc) ${onlyTable == null ? '' : 'AND c.tbl = ?'} ORDER BY c.hlc',
+          variables: [if (onlyTable != null) Variable.withString(onlyTable)],
+        )
+        .get();
     final pending = <Change>[
       for (final r in rows)
         if (_tables.containsKey(r.read<String>('tbl')))
@@ -342,14 +375,22 @@ class SyncStore {
     if (pending.isEmpty) return 0;
     final base = await files.baseDir();
     final touched = <TableInfo>{};
+    final guard = RoleGuard(this);
+    var done = 0;
     await db.transaction(() async {
       await db.customStatement('UPDATE sync_flag SET applying = 1');
       try {
         for (final c in pending) {
           final table = _tables[c.tbl]!;
+          if (!await guard.allows(c)) continue;
+          done++;
           await _writeRow(table, c, base);
-          await db.customStatement(
-              'INSERT OR REPLACE INTO sync_versions (tbl, pk, hlc) VALUES (?, ?, ?)', [c.tbl, c.pk, c.hlc]);
+          if (c.tbl == 'device_keys' && c.data != null) await guard.pinRoot(c.data!['membership_id'] as String);
+          await db.customStatement('INSERT OR REPLACE INTO sync_versions (tbl, pk, hlc) VALUES (?, ?, ?)', [
+            c.tbl,
+            c.pk,
+            c.hlc,
+          ]);
           touched.add(table);
         }
       } finally {
@@ -357,7 +398,7 @@ class SyncStore {
       }
     });
     db.notifyUpdates({for (final t in touched) TableUpdate.onTable(t)});
-    return pending.length;
+    return done;
   }
 
   Future<void> _writeRow(TableInfo table, Change c, String base) async {
@@ -366,8 +407,7 @@ class SyncStore {
     if (data == null) {
       final keys = table.$primaryKey.map((k) => k.name).toList();
       final values = (jsonDecode(c.pk) as List).cast<Object?>();
-      await db.customStatement(
-          'DELETE FROM $name WHERE ${keys.map((k) => '$k = ?').join(' AND ')}', values);
+      await db.customStatement('DELETE FROM $name WHERE ${keys.map((k) => '$k = ?').join(' AND ')}', values);
       return;
     }
     // Solo columnas que existen aquí: tolera versiones distintas de la app.
@@ -386,12 +426,12 @@ class SyncStore {
   }
 
   Variable _variable(Object? v) => switch (v) {
-        null => const Variable(null),
-        final int i => Variable.withInt(i),
-        final double d => Variable.withReal(d),
-        final String s => Variable.withString(s),
-        _ => Variable(v),
-      };
+    null => const Variable(null),
+    final int i => Variable.withInt(i),
+    final double d => Variable.withReal(d),
+    final String s => Variable.withString(s),
+    _ => Variable(v),
+  };
 
   // ------------------------------------------------- Archivos
 
@@ -404,16 +444,24 @@ class SyncStore {
       if (originals) out.add((kind: 'originales', name: p.basename(m.read<String>('original_path'))));
     }
     // Las historias habladas pesan poco: se descargan en todos los dispositivos.
-    final audios = await db.customSelect('SELECT audio_path FROM voice_stories WHERE deleted_at IS NULL '
-        'UNION SELECT audio_path FROM chat_messages WHERE audio_path IS NOT NULL AND deleted_at IS NULL '
-        'UNION SELECT file_path FROM chat_messages WHERE file_path IS NOT NULL AND deleted_at IS NULL '
-        'UNION SELECT audio_path FROM comments WHERE audio_path IS NOT NULL AND deleted_at IS NULL').get();
+    final audios = await db
+        .customSelect(
+          'SELECT audio_path FROM voice_stories WHERE deleted_at IS NULL '
+          'UNION SELECT audio_path FROM chat_messages WHERE audio_path IS NOT NULL AND deleted_at IS NULL '
+          'UNION SELECT file_path FROM chat_messages WHERE file_path IS NOT NULL AND deleted_at IS NULL '
+          'UNION SELECT audio_path FROM comments WHERE audio_path IS NOT NULL AND deleted_at IS NULL',
+        )
+        .get();
     for (final a in audios) {
       out.add((kind: 'originales', name: p.basename(a.read<String>('audio_path'))));
     }
-    final photos = await db.customSelect('SELECT photo_path FROM persons WHERE photo_path IS NOT NULL '
-        'UNION SELECT photo_path FROM chats WHERE photo_path IS NOT NULL '
-        'UNION SELECT photo_path FROM stickers WHERE deleted_at IS NULL').get();
+    final photos = await db
+        .customSelect(
+          'SELECT photo_path FROM persons WHERE photo_path IS NOT NULL '
+          'UNION SELECT photo_path FROM chats WHERE photo_path IS NOT NULL '
+          'UNION SELECT photo_path FROM stickers WHERE deleted_at IS NULL',
+        )
+        .get();
     for (final r in photos) {
       out.add((kind: 'miniaturas', name: p.basename(r.read<String>('photo_path'))));
     }
@@ -443,19 +491,17 @@ class SyncStore {
   Future<void> removePeer(String url) => db.customStatement('DELETE FROM sync_peers WHERE url = ?', [url]);
 
   Future<void> markPeer(String url, {String? error}) => db.customStatement(
-        'INSERT INTO sync_peers (url, last_ok, last_error) VALUES (?, ?, ?) '
-        'ON CONFLICT(url) DO UPDATE SET last_ok = COALESCE(excluded.last_ok, last_ok), last_error = excluded.last_error',
-        [url, error == null ? DateTime.now().millisecondsSinceEpoch : null, error],
-      );
+    'INSERT INTO sync_peers (url, last_ok, last_error) VALUES (?, ?, ?) '
+    'ON CONFLICT(url) DO UPDATE SET last_ok = COALESCE(excluded.last_ok, last_ok), last_error = excluded.last_error',
+    [url, error == null ? DateTime.now().millisecondsSinceEpoch : null, error],
+  );
 
   Future<Map<String, ({DateTime? lastOk, String? error})>> peerStatus() async {
     final rows = await db.customSelect('SELECT * FROM sync_peers').get();
     return {
       for (final r in rows)
         r.read<String>('url'): (
-          lastOk: r.read<int?>('last_ok') == null
-              ? null
-              : DateTime.fromMillisecondsSinceEpoch(r.read<int>('last_ok')),
+          lastOk: r.read<int?>('last_ok') == null ? null : DateTime.fromMillisecondsSinceEpoch(r.read<int>('last_ok')),
           error: r.read<String?>('last_error'),
         ),
     };
@@ -494,8 +540,7 @@ const defaultRelayUrl = 'https://familia-relevo.jesus-garay-f.workers.dev';
 
 /// Dirección del relevo de una URL publicada por un nodo
 /// (https://relevo…/n/<id>), o null si no pasa por un relevo.
-String? relayBaseOf(String url) =>
-    RegExp(r'^(https?://[^/]+)/n/[0-9a-f]{32}$').firstMatch(url)?.group(1);
+String? relayBaseOf(String url) => RegExp(r'^(https?://[^/]+)/n/[0-9a-f]{32}$').firstMatch(url)?.group(1);
 
 extension RelaySettings on SyncStore {
   Future<String?> relayUrl() async {

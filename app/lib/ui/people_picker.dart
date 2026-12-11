@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/database.dart';
 import '../data/providers.dart';
 import '../data/repository.dart';
 import 'common.dart';
@@ -84,4 +85,99 @@ Future<({Set<String>? who})?> pickPeople(
   );
   if (ok != true) return null;
   return (who: all ? null : chosen);
+}
+
+/// Hoja para elegir a alguien del árbol con un buscador (en árboles grandes
+/// la lista es muy larga). Devuelve su id; con [allowNew], arriba sale
+/// «Persona nueva», que devuelve `'__nueva__'`.
+class PersonSearchSheet extends StatefulWidget {
+  const PersonSearchSheet({
+    super.key,
+    required this.title,
+    required this.candidates,
+    this.allowNew = false,
+    this.subtitle,
+  });
+  final String title;
+  final List<Person> candidates;
+  final bool allowNew;
+
+  /// Lo que sale debajo del nombre (años, por ejemplo).
+  final String Function(Person)? subtitle;
+
+  @override
+  State<PersonSearchSheet> createState() => _PersonSearchSheetState();
+}
+
+class _PersonSearchSheetState extends State<PersonSearchSheet> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final found = widget.candidates.where((p) => personMatches(p, _q)).toList();
+    final media = MediaQuery.of(context);
+    return Padding(
+      // Que el teclado no tape la lista.
+      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+      child: SafeArea(
+        child: SizedBox(
+          height: (media.size.height - media.viewInsets.bottom - media.padding.top - 48).clamp(
+            240.0,
+            media.size.height * 0.75,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ListTile(title: Text(widget.title, style: Theme.of(context).textTheme.titleLarge)),
+              if (widget.allowNew)
+                ListTile(
+                  leading: const CircleAvatar(child: Icon(Icons.person_add_alt_1)),
+                  title: const Text('Persona nueva'),
+                  onTap: () => Navigator.pop(context, '__nueva__'),
+                ),
+              if (widget.candidates.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: TextField(
+                    textInputAction: TextInputAction.search,
+                    autofocus: !widget.allowNew,
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search),
+                      labelText: widget.allowNew ? 'O busca a alguien del árbol' : 'Busca a alguien del árbol',
+                      hintText: 'Nombre o apellido',
+                    ),
+                    onChanged: (v) => setState(() => _q = v),
+                  ),
+                ),
+              Expanded(
+                child: found.isEmpty && _q.trim().isNotEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          widget.allowNew
+                              ? 'No hay nadie en el árbol con «${_q.trim()}». Si es alguien nuevo, toca «Persona nueva».'
+                              : 'No hay nadie en el árbol con «${_q.trim()}».',
+                          textAlign: TextAlign.center,
+                        ),
+                      )
+                    : ListView.builder(
+                        itemCount: found.length,
+                        itemBuilder: (_, i) {
+                          final p = found[i];
+                          final sub = widget.subtitle?.call(p) ?? '';
+                          return ListTile(
+                            leading: PersonAvatar(p),
+                            title: Text(p.name),
+                            subtitle: sub.isEmpty ? null : Text(sub),
+                            onTap: () => Navigator.pop(context, p.id),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

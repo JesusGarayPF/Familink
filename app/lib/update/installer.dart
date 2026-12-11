@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
@@ -17,8 +18,12 @@ bool get canInstallInApp => Platform.isAndroid || Platform.isWindows;
 
 /// Descarga la versión [update] a una carpeta temporal. [onProgress] recibe
 /// de 0 a 1 (o null si no se sabe el tamaño). Devuelve el archivo.
-Future<File> downloadUpdateFile(AppUpdate update,
-    {void Function(double? progress)? onProgress, http.Client? client, Directory? into}) async {
+Future<File> downloadUpdateFile(
+  AppUpdate update, {
+  void Function(double? progress)? onProgress,
+  http.Client? client,
+  Directory? into,
+}) async {
   final c = client ?? http.Client();
   try {
     final res = await c.send(http.Request('GET', Uri.parse(update.url))).timeout(const Duration(seconds: 30));
@@ -54,5 +59,13 @@ Future<bool> launchInstaller(File file) async {
     return true;
   }
   final r = await OpenFilex.open(file.path, type: 'application/vnd.android.package-archive');
-  return r.type == ResultType.done;
+  if (r.type != ResultType.done) return false;
+  // El instalador va en su propia tarea. Esta versión se cierra y sale de
+  // las apps recientes: si no, al pulsar «Abrir» quedaban la vieja (ya
+  // parada) y la nueva una al lado de la otra.
+  await Future<void>.delayed(const Duration(milliseconds: 1500));
+  try {
+    await const MethodChannel('familink/app').invokeMethod<void>('closeTask');
+  } catch (_) {}
+  return true;
 }

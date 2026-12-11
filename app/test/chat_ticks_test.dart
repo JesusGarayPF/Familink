@@ -98,4 +98,27 @@ void main() {
     expect(got.every((l) => l.message.forwarded), isTrue);
     await f.close();
   });
+
+  test('Editar un mensaje propio y fijar uno arriba de la conversación', () async {
+    final f = await Fam.create();
+    final r = f.repo;
+    await r.watchChats(f.s).first;
+    final fam = r.familyChatId(f.s);
+    await r.sendMessage(f.s, fam, 'Comemos a las dos');
+    await r.sendMessage(f.s, fam, 'Traed postre');
+    final first = (await r.watchChat(f.s, fam).first)!.lines.first.message;
+    await r.editMessage(f.s, first.id, 'Comemos a las tres');
+    await r.pinMessage(fam, first.id);
+    var d = (await r.watchChat(f.s, fam).first)!;
+    expect(d.lines.first.message.body, 'Comemos a las tres');
+    expect(d.lines.first.message.editedAt, isNotNull);
+    expect(d.pinned?.message.id, first.id);
+    // Solo se ve en la ventana de los últimos mensajes si cabe: el fijado sale igual.
+    d = (await r.watchChat(f.s, fam, limit: 1).first)!;
+    expect(d.lines.single.message.body, 'Traed postre');
+    expect(d.pinned?.message.body, 'Comemos a las tres');
+    await r.pinMessage(fam, null);
+    expect((await r.watchChat(f.s, fam).first)!.pinned, isNull);
+    await f.close();
+  });
 }

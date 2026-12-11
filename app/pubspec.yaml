@@ -1,7 +1,7 @@
 name: red_familiar
 description: "Familink: red social familiar privada, pensada como archivo familiar vivo."
 publish_to: 'none'
-version: 0.2.12+20
+version: 0.2.13+21
 
 environment:
   sdk: ^3.14.0
@@ -15,6 +15,7 @@ dependencies:
   drift: ^2.35.4
   drift_flutter: ^0.3.1
   exif: ^3.3.0
+  fc_native_video_thumbnail: ^4.0.0
   file_picker: ^13.4.1
   flutter:
     sdk: flutter

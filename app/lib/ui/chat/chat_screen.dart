@@ -272,96 +272,69 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
-  Future<void> _options(ChatLine line, bool mine) async {
-    // Las reacciones de la familia las tiene cargadas esta pantalla (ver
-    // build). Antes se leían sin más y, si ninguna otra pantalla las había
-    // cargado, el menú salía sin la fila de reacciones.
-    final loaded = ref.read(reactionKindsProvider).value ?? await ref.read(reactionKindsProvider.future);
+  /// Reacciones de la familia (las que salen arriba al elegir un mensaje).
+  List<String> _reactionKinds() =>
+      (ref.read(reactionKindsProvider).value ?? const []).map((k) => k.emoji).take(6).toList();
+
+  Future<void> _copy(List<ChatLine> lines) async {
+    final text = [
+      for (final l in lines)
+        if (l.message.body.isNotEmpty && !l.isVoice) l.message.body,
+    ].join('\n');
+    if (text.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
-    final kinds = (loaded ?? const []).map((k) => k.emoji).take(6).toList();
-    final myKind = line.reactions.where((r) => r.mine).firstOrNull?.kind;
-    final action = await showModalBottomSheet<String>(
+    setState(_selected.clear);
+    showMessage(context, lines.length == 1 ? 'Texto copiado' : 'Mensajes copiados');
+  }
+
+  Future<void> _delete(List<ChatLine> lines) async {
+    final ok = await confirmAction(
+      context,
+      title: lines.length == 1 ? '¿Borrar el mensaje?' : '¿Borrar ${lines.length} mensajes?',
+      message: 'Se borra para todos los de la conversación.',
+      action: 'Borrar',
+    );
+    if (!ok || !mounted) return;
+    for (final l in lines) {
+      await ref.read(repoProvider).deleteMessage(l.message.id);
+    }
+    if (mounted) setState(_selected.clear);
+  }
+
+  Future<void> _edit(ChatLine line) async {
+    final c = TextEditingController(text: line.message.body);
+    final text = await showDialog<String>(
       context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (sheet) => SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Reaccionar: las reacciones de la familia, grandes.
-              if (kinds.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 6,
-                    children: [
-                      for (final k in kinds)
-                        InkWell(
-                          borderRadius: BorderRadius.circular(28),
-                          onTap: () => Navigator.pop(sheet, 'react:$k'),
-                          child: Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: k == myKind ? Theme.of(sheet).colorScheme.primaryContainer : null,
-                            ),
-                            child: Text(k, style: const TextStyle(fontSize: 32)),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ListTile(
-                leading: const Icon(Icons.reply),
-                title: const Text('Responder'),
-                onTap: () => Navigator.pop(sheet, 'reply'),
-              ),
-              ListTile(
-                leading: const Icon(PhosphorIconsRegular.arrowRight),
-                title: const Text('Reenviar a otra conversación'),
-                onTap: () => Navigator.pop(sheet, 'forward'),
-              ),
-              if (line.message.body.isNotEmpty && !line.isVoice)
-                ListTile(
-                  leading: const Icon(Icons.copy),
-                  title: const Text('Copiar el texto'),
-                  onTap: () => Navigator.pop(sheet, 'copy'),
-                ),
-              if (mine)
-                ListTile(
-                  leading: const Icon(Icons.delete_outline),
-                  title: const Text('Borrar para todos'),
-                  onTap: () => Navigator.pop(sheet, 'delete'),
-                ),
-            ],
+      builder: (dialog) => TextDiscardGuard(
+        controllers: [c],
+        child: AlertDialog(
+          title: const Text('Editar el mensaje'),
+          content: TextField(
+            controller: c,
+            autofocus: true,
+            minLines: 1,
+            maxLines: 6,
+            textCapitalization: TextCapitalization.sentences,
           ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(dialog, c.text), child: const Text('Guardar')),
+          ],
         ),
       ),
     );
-    if (!mounted || action == null) return;
-    if (action.startsWith('react:')) {
-      await _react(line, action.substring(6));
-      return;
-    }
-    switch (action) {
-      case 'reply':
-        setState(() => _replyTo = line);
-      case 'forward':
-        // Se elige este y, tocándolos, los demás que se quieran reenviar.
-        setState(
-          () => _selected
-            ..clear()
-            ..add(line.message.id),
-        );
-        showMessage(context, 'Toca otros mensajes para reenviarlos juntos');
-      case 'copy':
-        await Clipboard.setData(ClipboardData(text: line.message.body));
-        if (mounted) showMessage(context, 'Texto copiado');
-      case 'delete':
-        await ref.read(repoProvider).deleteMessage(line.message.id);
-    }
+    if (text == null || text.trim().isEmpty || text.trim() == line.message.body || !mounted) return;
+    await ref.read(repoProvider).editMessage(ref.read(sessionProvider).requireValue!, line.message.id, text);
+    if (mounted) setState(_selected.clear);
+  }
+
+  Future<void> _pin(ChatDetail d, ChatLine line) async {
+    final unpin = d.chat.pinnedMessageId == line.message.id;
+    await ref.read(repoProvider).pinMessage(d.chat.id, unpin ? null : line.message.id);
+    if (!mounted) return;
+    setState(_selected.clear);
+    showMessage(context, unpin ? 'Ya no está fijado' : 'Fijado arriba de la conversación');
   }
 
   void _toggleSelected(ChatLine line) => setState(
@@ -737,23 +710,43 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       }
       final lines = d.lines.reversed.toList();
       final selecting = _selected.isNotEmpty;
+      final chosen = [
+        for (final l in d.lines)
+          if (_selected.contains(l.message.id)) l,
+      ];
+      final one = chosen.length == 1 ? chosen.single : null;
+      final allMine = chosen.isNotEmpty && chosen.every((l) => l.message.authorMembershipId == session.membership.id);
+      final anyText = chosen.any((l) => l.message.body.isNotEmpty && !l.isVoice);
       final selectionBar = AppBar(
         leading: IconButton(
           tooltip: 'Dejar de elegir',
           icon: const Icon(Icons.close),
           onPressed: () => setState(_selected.clear),
         ),
-        title: Text(_selected.length == 1 ? '1 mensaje elegido' : '${_selected.length} mensajes elegidos'),
+        titleSpacing: 0,
+        title: Text('${_selected.length}'),
         actions: [
-          TextButton.icon(
-            icon: const Icon(Icons.forward),
-            label: const Text('Reenviar'),
-            onPressed: () => _forward([
-              for (final l in d.lines)
-                if (_selected.contains(l.message.id)) l,
-            ]),
+          if (anyText) IconButton(tooltip: 'Copiar', icon: const Icon(Icons.copy), onPressed: () => _copy(chosen)),
+          IconButton(
+            tooltip: 'Reenviar',
+            icon: const Icon(PhosphorIconsRegular.arrowRight),
+            onPressed: () => _forward(chosen),
           ),
-          const SizedBox(width: 8),
+          if (one != null)
+            IconButton(
+              tooltip: d.chat.pinnedMessageId == one.message.id ? 'Quitar de fijado' : 'Fijar arriba',
+              icon: Icon(d.chat.pinnedMessageId == one.message.id ? Icons.push_pin : Icons.push_pin_outlined),
+              onPressed: () => _pin(d, one),
+            ),
+          if (one != null && allMine && one.message.body.isNotEmpty && !one.isVoice)
+            IconButton(tooltip: 'Editar', icon: const Icon(Icons.edit_outlined), onPressed: () => _edit(one)),
+          if (allMine)
+            IconButton(
+              tooltip: 'Borrar para todos',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _delete(chosen),
+            ),
+          const SizedBox(width: 4),
         ],
       );
       return PopScope(
@@ -819,6 +812,62 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 ),
           body: Column(
             children: [
+              // Con un mensaje elegido: reaccionar o responderle.
+              if (one != null)
+                Material(
+                  color: scheme.surfaceContainerHigh,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    child: Row(
+                      children: [
+                        for (final k in _reactionKinds())
+                          InkWell(
+                            borderRadius: BorderRadius.circular(24),
+                            onTap: () {
+                              setState(_selected.clear);
+                              _react(one, k);
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: one.reactions.any((r) => r.mine && r.kind == k) ? scheme.primaryContainer : null,
+                              ),
+                              child: Text(k, style: const TextStyle(fontSize: 28)),
+                            ),
+                          ),
+                        const SizedBox(width: 8),
+                        TextButton.icon(
+                          icon: const Icon(Icons.reply),
+                          label: const Text('Responder'),
+                          onPressed: () => setState(() {
+                            _replyTo = one;
+                            _selected.clear();
+                          }),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (d.pinned != null)
+                Material(
+                  color: scheme.surfaceContainer,
+                  child: ListTile(
+                    dense: true,
+                    leading: Icon(Icons.push_pin, color: scheme.primary),
+                    title: Text(
+                      '${displayName(d.pinned!.author)}: ${d.pinned!.message.body.isEmpty ? '📷 Foto' : d.pinned!.message.body}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'Quitar de fijado',
+                      icon: const Icon(Icons.close),
+                      onPressed: () => ref.read(repoProvider).pinMessage(d.chat.id, null),
+                    ),
+                  ),
+                ),
               Expanded(
                 child: _ChatBackground(
                   chatId: widget.chatId,
@@ -843,7 +892,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               line: line,
                               mine: mine,
                               showAuthor: !mine && !sameAuthor,
-                              onLongPress: line.message.deletedAt == null ? () => _options(line, mine) : null,
+                              onLongPress: line.message.deletedAt == null ? () => _toggleSelected(line) : null,
                               onReact: line.message.deletedAt == null ? (k) => _react(line, k) : null,
                               ticks: mine ? d.ticksFor(line.message) : null,
                             );
@@ -1163,7 +1212,10 @@ class _Bubble extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(fmtTime(m.createdAt), style: TextStyle(fontSize: 13, color: fg.withValues(alpha: 0.75))),
+                  Text(
+                    m.editedAt == null ? fmtTime(m.createdAt) : 'editado · ${fmtTime(m.createdAt)}',
+                    style: TextStyle(fontSize: 13, color: fg.withValues(alpha: 0.75)),
+                  ),
                   if (ticks != null && !deleted) ...[
                     const SizedBox(width: 4),
                     Semantics(

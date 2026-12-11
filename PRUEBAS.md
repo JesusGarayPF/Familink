@@ -8,25 +8,29 @@ Orden: arriba lo más nuevo. Lo ya probado está resumido al final, y lo que
 cambió en versiones posteriores (y por tanto ya no hay que probar como se
 describía) está en «Ya no aplica».
 
+## 0.2.13 (12 de diciembre)
+
+- [ ] Ajustes: baja del todo, sube y vuelve a bajar varias veces: todo se sigue viendo (antes se quedaba en gris debajo de «Usar Familink en otro dispositivo»). Lo mismo en otras listas largas con interruptores. 🤖
+- [ ] Publicar → «Hacer una foto» / «Grabar un vídeo»: abre la cámara; sal al escritorio y vuelve tocando el icono de Familink: la cámara sigue abierta y la foto se añade.
+- [ ] Publicar → «¿Quién sale?»: salen quienes tienen cuenta (y los ya marcados); «Añadir desde el árbol» abre un buscador con todo el árbol y la persona elegida queda marcada.
+- [ ] Chat: mantener pulsado un mensaje lo elige y arriba sale una barra con copiar, reenviar, fijar, editar y borrar (editar y borrar solo en los tuyos). Tocar otros los añade: con varios, solo copiar, reenviar y borrar. Atrás o la ✕ deja de elegir.
+- [ ] Árbol colocado por familias: cada pareja con sus hijos debajo, los tíos junto a su hermano o hermana (tu padre o madre), los primos bajo sus padres; las líneas no se cruzan.
+- [ ] Chat: el mensaje fijado sale arriba de la conversación para todos; la ✕ lo quita. Un mensaje editado dice «editado» junto a la hora. Con un mensaje elegido, debajo de la barra salen las reacciones y «Responder». 🤖
+- [ ] Inicio: los vídeos nuevos se ven con su primer fotograma en vez de un recuadro negro. Los que ya estaban se arreglan solos al abrir la app en el móvil que los subió (o en un PC de la familia) y llegan así a los demás.
+- [ ] Inicio: la fila de cumpleaños, fechas señaladas, recuerdos y la pregunta de la semana se desliza de lado cuando hay más de dos cosas; la pregunta ya no desaparece. 🤖
+- [ ] Al volver a una publicación a medias: «Hemos recuperado tu borrador».
+- [ ] Cambiar un plan ya creado (título, hora, invitados…) y salir con la flecha o con atrás: pregunta «¿Descartar?». Sin cambios, sale directamente. (En la 0.2.12 no preguntaba en el móvil; en las pruebas automáticas sí.) 🤖
+- [ ] Administradores firmados (Ajustes › Administradores y dispositivos): tras actualizar, cada admin ve su móvil «Confirmado». Si usas Familink en el PC y en el móvil, el segundo sale «Por confirmar» y te avisa en Notificaciones: confírmalo desde el primero (pide la huella). 🤖
+- [ ] Hacer admin a alguien: pregunta qué dispositivos suyos confirmar; en su móvil ya puede cambiar administradores. Quitárselo: deja de poder.
+- [ ] Dar de baja un dispositivo (como si se hubiera perdido) desde otro confirmado: sale «Dado de baja» en los demás.
+- [ ] Con un solo admin, Ajustes avisa «Solo hay un administrador: nombra a alguien más».
+- [ ] Al pasar de la 0.2.13 a la siguiente (no se ve todavía al instalar la 0.2.13, porque lo hace la versión vieja): al abrirse el instalador, Familink se cierra y sale de recientes; tras «Instalar» → «Abrir», en recientes hay una sola tarjeta. Si cancelas la instalación, Familink está cerrada: ábrela desde el icono y vuelve a ofrecer la versión nueva.
+
 ## 0.2.12 (11 de diciembre)
 
-- [ ] Familink sale una sola vez en apps recientes (el botón del cuadrado). Prueba a abrirla desde el icono, luego tocando un aviso de mensaje, otro aviso de un plan y el aviso fijo de «Familink está pendiente de la familia»: sigue habiendo una sola tarjeta.
-- [ ] Tocar un aviso con la app ya abierta lleva a ese chat o plan, igual que antes.
-- [ ] Tras actualizar desde la propia app y pulsar «Abrir» en el instalador, queda una sola tarjeta de Familink.
-- [ ] Abre la cámara desde «Publicar», sal al escritorio y vuelve tocando el icono de Familink: la cámara sigue abierta y la foto se añade.
-- [ ] Inicio con dos cosas pequeñas a la vez (por ejemplo, un cumpleaños y una fecha señalada en los próximos 3 días): salen las dos, una encima de otra, y debajo las publicaciones. Antes, Inicio se quedaba en gris por debajo de las historias. 🤖
-- [ ] Árbol → «Añadir hijo o hija» (y padre, hermano, pareja): debajo de «Persona nueva», «O busca a alguien del árbol». Escribir «jose» encuentra a «José»; vale el apellido o el apodo, en cualquier orden. Con el teclado abierto la lista no queda tapada. 🤖
-- [ ] Unir fichas: el buscador también encuentra sin acentos.
-- [ ] Publicar → «¿Quién sale?»: con muchas personas en el árbol sale un buscador; sin escribir nada se ven solo quienes tienen cuenta (y los ya marcados).
-- [ ] «¿Descartar los cambios?» al salir sin guardar, con atrás o con la flecha, en: editar o añadir persona, plan (también si solo cambias la fecha, la hora o los invitados), fecha señalada, cápsula, grupo de chat, pegatina, respuesta a una pregunta. Sin cambios sale directamente; «Seguir» te deja donde estabas. 🤖
 - [ ] Lo mismo en las ventanas pequeñas al tocar fuera o dar atrás: renombrar la familia o una lista, editar un elemento de lista, datos privados de una ficha, reacciones, amigo invisible, persona nueva del árbol, sugerir un dato, nota del plan. 🤖
 
 Arreglos de lo que encontraste al probar la 0.2.11:
-- [ ] Chat de la familia y grupos: tus mensajes pasan a dos ticks cuando han llegado a todos los que tienen la app y a azules cuando todos los han visto. Ya no esperan a las fichas sin cuenta ni a las personas del árbol (por eso se quedaban en uno). Solo en un grupo, sin nadie más, sigue habiendo un tick: no hay a quién llegar. 🤖
-- [ ] Mantener pulsado un mensaje → «Reenviar a otra conversación»: queda elegido y arriba sale «1 mensaje elegido». Toca otros mensajes para añadirlos o quitarlos; atrás o la ✕ deja de elegir. «Reenviar» → elegir conversaciones: llegan todos, en el orden en que se escribieron. 🤖
-- [ ] «Crear el grupo», «Guardar» en los ajustes de avisos y cualquier botón al final de una pantalla quedan por encima de la barra de botones de Android y se pulsan bien. Con el teclado abierto, nada queda tapado ni con un hueco raro encima del teclado. La barra de abajo de la app sigue en su sitio.
-- [ ] Pegatinas: arrastra el texto con un dedo (aunque el gesto empiece algo vertical): se mueve el texto, no la pantalla. Lo mismo al mover la foto dentro del marco y al pellizcar. Fuera de la vista previa, la pantalla se desplaza como siempre.
-- [ ] Árbol: líneas de cada persona a sus padres: tú con tus padres (y tus hermanos con ellos), los tíos con los abuelos, los primos con sus padres y los hijos contigo y con tu pareja. Los títulos («PADRES», «HIJOS») tapan la línea en vez de quedar tachados. 🤖
 - [ ] «Es la misma persona que…» con dos fichas sin cuenta: queda la que está en la lista de la familia; y si queda la del árbol, pasa a estar en la familia. La persona que ya uniste y desapareció de la lista: mantenla pulsada en el árbol → «También en la familia de la app». 🤖
 - [ ] Aviso de un plan → «Voy» / «Quizá» / «No voy» con la app cerrada: el aviso se quita y, al abrir la app, el plan tiene tu respuesta (y los demás la ven al sincronizar).
 
@@ -39,21 +43,15 @@ Arreglos de lo que encontraste al probar la 0.2.11:
 - [ ] Un aviso de plan antiguo con los botones Voy / No voy: al pulsarlos no cambia nada. 🤖 (cuando funcionen los botones del aviso)
 - [ ] Pegatinas: «Colocar como al principio» devuelve el texto abajo y recto; la pegatina guardada se ve igual que la vista previa. 🤖
 - [ ] Eventos → tocar un día: salen sus cosas en fichas pequeñas; un día en votación dice «Es una de las fechas que se están votando».
-- [ ] Fecha señalada «Solo para algunas personas»: los demás no la ven en ningún sitio. 🤖
 - [ ] Fecha señalada: ese día avisa por la mañana; en Inicio sale en pequeño los 3 días antes. El icono «Otra» (marcapáginas) se parece al de guardar: decidir si se cambia.
 - [ ] Responder una pregunta con una foto (con texto o sin él). En Inicio sale «📷 Una foto»; tocarla la abre grande. Bajo la pregunta de la semana, «Preguntas de semanas anteriores».
-- [ ] Publicación con varias fotos: «Preparando 3 de 8 fotos…» con barra. Si alguna falla, «Reintentar».
-- [ ] Escribir una publicación, cerrar la app y volver: «Hemos recuperado lo que estabas escribiendo». Al salir a medias pregunta: Descartar / Guardar para luego / Seguir.
 - [ ] Sin conexión con el PC, publicar: si falla, «No se ha podido publicar. No se ha perdido nada» con «Reintentar».
 - [ ] Publicar → «Añadir un vídeo (hasta 1 minuto)»: uno de más de un minuto no se deja. Publicado, sale con el botón de reproducir; en otro móvil se descarga al tocarlo y se ve entero.
 - [ ] Recuerdos → Fotos: cada año con su cabecera, que se queda arriba mientras bajas; dentro, los meses de diciembre a enero y al final «Sin mes»; las de fecha desconocida, en «Sin fecha».
 - [ ] Recuerdos: arriba «Todas», «Años 2020», «Años 90»… y «Sin fecha (N)»: cada botón muestra solo esa década.
 - [ ] Recuerdos: los vídeos llevan el botón de reproducir y las fotos de una publicación con varias, el icono de varias fotos.
 - [ ] Recuerdos: una cápsula cerrada para ti sale en el mes en que se selló, con candado y «Se abre el …»; tocarla la abre (sin enseñar el contenido).
-- [ ] Álbum → icono de QR: enseña el código. En otro móvil, Recuerdos → icono de escanear → apuntar: se abre el álbum. Con un QR de otra familia dice «Ese álbum es de otra familia».
-- [ ] Barra de abajo: con la letra grande «Recuerdos» se encoge un poco y no pisa a «Crear».
 - [ ] Bajar mucho en Inicio (o en Recuerdos, Eventos, Familia) y tocar otra vez su pestaña: vuelve arriba.
-- [ ] Android → Ajustes → «Bloquear con huella»: al encenderlo pide la huella. Cerrar Familink y abrirla: «Familink está bloqueada» y pide la huella o el PIN. Salir menos de 3 minutos (por ejemplo, a elegir fotos) no la bloquea.
 - [ ] En un Android 8 o anterior con el bloqueo encendido: la app no se cierra al pedir la huella.
 
 ### 0.2.10 y 0.2.9 (10 y 11 de diciembre)
@@ -107,6 +105,16 @@ Arreglos de lo que encontraste al probar la 0.2.11:
 - [ ] Tarea tuya, no prueba: las personas de prueba antiguas con cuenta («Bebe bobo», «Scarlet», «Mandoble»…): mantenlas pulsadas en el árbol y apaga «También en la familia de la app» si no deben estar.
 
 ## Ya probado ✅
+
+**11 de diciembre (0.2.12):**
+- Una sola tarjeta en recientes al abrir desde el icono y desde avisos; los avisos llevan a la app.
+- Inicio con varias cosas pequeñas; buscador de personas en el árbol y al unir fichas, sin acentos.
+- Ticks: dos y azules en el chat de la familia; uno en un grupo sin nadie más.
+- «Guardar» y «Crear el grupo» ya no quedan tapados por la barra de Android.
+- Pegatinas: texto e imagen se colocan sin que se desplace la pantalla.
+- Árbol: las líneas unen bien a cada uno con sus padres (falta la colocación: ver arriba).
+- «¿Descartar?» en lo demás; borradores recuperados con sus fotos; publicar con varias fotos; publicar con el PC de casa apagado (por otro PC).
+- Fecha señalada solo para algunas personas; huella en todos sus casos; «Recuerdos» no pisa a «Crear» con letra grande; QR de álbumes y su escáner.
 
 **11 de diciembre:**
 - Actualizaciones: la app ofrece la versión nueva al abrir (así desde la 0.2.6, salvo la vez de las tablas).

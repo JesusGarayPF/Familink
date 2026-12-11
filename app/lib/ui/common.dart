@@ -343,17 +343,31 @@ class _DoubleTapLikeState extends State<DoubleTapLike> with SingleTickerProvider
 /// Al salir de un formulario con algo escrito, pregunta «¿Descartar?»
 /// para no perderlo sin querer.
 class DiscardGuard extends StatelessWidget {
-  const DiscardGuard({super.key, required this.dirty, required this.child, this.title = '¿Descartar lo escrito?'});
+  const DiscardGuard({
+    super.key,
+    required this.dirty,
+    required this.child,
+    this.title = '¿Descartar lo escrito?',
+    this.check,
+  });
   final bool dirty;
   final Widget child;
   final String title;
 
+  /// Si se da, se mira en el momento de salir (no en el último dibujo): la
+  /// pantalla nunca sale sola y, sin cambios, se cierra sin preguntar.
+  final bool Function()? check;
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: !dirty,
+      canPop: check == null && !dirty,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
+        if (check != null && !check!()) {
+          Navigator.pop(context);
+          return;
+        }
         final ok = await confirmAction(
           context,
           title: title,

@@ -12,6 +12,8 @@ import '../capsules/capsules_tab.dart';
 import '../common.dart';
 import '../icons.dart';
 import '../design.dart';
+import '../../sync/role_guard.dart';
+import '../family/admin_devices_screen.dart';
 import '../family/person_screen.dart';
 import '../tree/claim.dart';
 import '../feed/post_detail_screen.dart';
@@ -57,6 +59,15 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         showMessage(context, 'Ya está resuelta');
       } else {
         decideClaim(context, ref, c);
+      }
+      return;
+    }
+    if (a.kind == ActivityKind.adminDevice) {
+      final d = (ref.read(adminDevicesProvider).value ?? const []).where((d) => d.keyId == id).firstOrNull;
+      if (d == null || d.status != DeviceStatus.pending) {
+        showMessage(context, 'Ya está resuelto');
+      } else {
+        confirmDevice(context, ref, d);
       }
       return;
     }
@@ -285,6 +296,7 @@ class _Notice extends StatelessWidget {
   ActivityKind.tagged => (PhosphorIconsRegular.images, const Color(0xFF8C6E5A)),
   ActivityKind.joined => (PhosphorIconsRegular.userPlus, const Color(0xFF557564)),
   ActivityKind.claim => (PhosphorIconsRegular.usersThree, const Color(0xFF557564)),
+  ActivityKind.adminDevice => (PhosphorIconsRegular.usersThree, const Color(0xFF557564)),
   ActivityKind.suggestion => (Icons.lightbulb_outline, const Color(0xFF557564)),
   ActivityKind.list => (PhosphorIconsRegular.listChecks, const Color(0xFF4E8A8C)),
   ActivityKind.event ||

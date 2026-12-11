@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
+import 'admin_devices_screen.dart';
 import '../common.dart';
 import '../feed/post_card.dart';
 import '../feed/story_viewer.dart';
@@ -93,8 +94,9 @@ class PersonScreen extends ConsumerWidget {
                                 ? 'Podrá invitar y quitar personas, cambiar los ajustes de la familia y borrar lo que haga falta.'
                                 : 'Seguirá en la familia como los demás.',
                           );
-                          if (ok)
-                            await ref.read(repoProvider).setRole(session, pv.membership, make ? 'admin' : 'member');
+                          if (ok && context.mounted) {
+                            await changeRole(context, ref, session, pv, make ? 'admin' : 'member');
+                          }
                         }
                       },
                       itemBuilder: (_) => [
@@ -555,7 +557,7 @@ class _Details extends ConsumerWidget {
             secondary: const Icon(Icons.admin_panel_settings_outlined),
             title: const Text('Administra la familia'),
             value: pv.isAdmin,
-            onChanged: (v) => ref.read(repoProvider).setRole(session, pv.membership, v ? 'admin' : 'member'),
+            onChanged: (v) => changeRole(context, ref, session, pv, v ? 'admin' : 'member'),
           ),
         if (session.isAdmin && !isMe && !p.deceased)
           ListTile(
@@ -700,9 +702,28 @@ Future<void> confirmRemoveFromFamily(BuildContext context, WidgetRef ref, Sessio
         'Lo que haya publicado se conserva. Si está en el árbol genealógico, seguirá ahí.',
     action: 'Quitar',
   );
-  if (!ok) return;
-  await ref.read(repoProvider).removeFromFamily(session, pv);
+  if (!ok || !context.mounted) return;
+  // Quitar a un admin le quita el rol: eso va firmado.
+  if (pv.isAdmin) {
+    if (!await signedAction(context, () => ref.read(repoProvider).removeFromFamily(session, pv))) return;
+  } else {
+    await ref.read(repoProvider).removeFromFamily(session, pv);
+  }
   if (!context.mounted) return;
   showMessage(context, '$name ya no está en la familia de la app');
   Navigator.maybePop(context);
+}
+
+/// Cambia el rol (con huella). Al hacer admin, pregunta qué dispositivos
+/// suyos se confirman.
+Future<void> changeRole(BuildContext context, WidgetRef ref, Session session, PersonView pv, String role) async {
+  final repo = ref.read(repoProvider);
+  var keys = const <String>[];
+  if (role == 'admin') {
+    final picked = await pickDevicesToConfirm(context, displayName(pv.person), await repo.devicesOf(pv.membership));
+    if (picked == null) return;
+    keys = picked;
+  }
+  if (!context.mounted) return;
+  await signedAction(context, () => repo.setRole(session, pv.membership, role, confirmKeys: keys));
 }

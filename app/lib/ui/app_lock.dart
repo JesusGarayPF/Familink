@@ -47,6 +47,13 @@ Future<bool?> unlockWithDevice(String reason) async {
   }
 }
 
+/// Antes de algo delicado (firmar como admin): pide la huella o el PIN del
+/// móvil si lo tiene. Sin bloqueo en el móvil (o en el ordenador), sigue.
+Future<bool> confirmIdentity(String reason) async {
+  if (!await canLockApp()) return true;
+  return await unlockWithDevice(reason) != false;
+}
+
 class AppLock extends ConsumerStatefulWidget {
   const AppLock({super.key, required this.child});
   final Widget child;

@@ -11,6 +11,7 @@ import '../../data/providers.dart';
 import '../../data/repository.dart' show PersonView;
 import '../common.dart';
 import '../memory_date.dart';
+import '../people_picker.dart';
 
 /// Publicar rápido, organizar después: solo las fotos son necesarias.
 /// La fecha sale de la propia foto; texto y personas son opcionales.
@@ -47,8 +48,6 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
   final List<MediaFile> _media = [];
   final Set<String> _tagged = {};
 
-  /// Lo escrito en el buscador de «¿Quién sale?» (con árboles grandes).
-  String _tagQuery = '';
   DateTime _memoryDate = DateTime.now();
   DatePrecision _precision = DatePrecision.day;
   bool _dateChosen = false;
@@ -97,7 +96,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
         if (d['date'] != null) _memoryDate = DateTime.parse(d['date'] as String);
         _precision = DatePrecision.of(d['precision'] as String?);
       });
-      if (_hasContent) showMessage(context, 'Hemos recuperado lo que estabas preparando');
+      if (_hasContent) showMessage(context, 'Hemos recuperado tu borrador');
     } catch (_) {
       await repo.clearDraft(_draftKey);
     }
@@ -131,8 +130,8 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
 
   /// Un vídeo de hasta un minuto. Se guarda tal cual (el original intacto);
   /// los demás lo descargan al verlo.
-  Future<void> _pickVideo() async {
-    final x = await ImagePicker().pickVideo(source: ImageSource.gallery, maxDuration: maxPostVideo);
+  Future<void> _pickVideo([ImageSource source = ImageSource.gallery]) async {
+    final x = await ImagePicker().pickVideo(source: source, maxDuration: maxPostVideo);
     if (x == null || !mounted) return;
     final length = await videoLength(x.path);
     if (!mounted) return;
@@ -144,6 +143,13 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
       if (mounted) showMessage(context, 'Ese vídeo es demasiado grande (más de 150 MB).');
       return;
     }
+    await _import([x]);
+  }
+
+  /// Hacer la foto en el momento, con la cámara del móvil.
+  Future<void> _takePhoto() async {
+    final x = await ImagePicker().pickImage(source: ImageSource.camera, requestFullMetadata: true);
+    if (x == null || !mounted) return;
     await _import([x]);
   }
 
@@ -266,28 +272,42 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     if (mounted) Navigator.pop(context);
   }
 
-  /// Con más personas que estas, «¿Quién sale?» lleva buscador.
-  static const _tagSearchFrom = 12;
-
-  /// Quién se ofrece en «¿Quién sale?». Sin buscar: las marcadas y quien
-  /// tiene cuenta en la app (no todo el árbol); buscando, quien encaje.
-  List<PersonView> _tagChoices(List<PersonView> persons) {
-    if (persons.length <= _tagSearchFrom) return persons;
-    if (_tagQuery.trim().isEmpty) {
-      return [
-        for (final pv in persons)
-          if (_tagged.contains(pv.person.id) || (!pv.person.treeOnly && !pv.person.deceased)) pv,
-      ];
-    }
-    return [
+  /// Quién se ofrece en «¿Quién sale?»: quien está en la familia de la app
+  /// y, además, quien ya se haya marcado (aunque sea solo del árbol).
+  List<Person> _tagChoices(List<PersonView> persons) {
+    final tree = ref.read(treeProvider).value?.persons ?? const <String, Person>{};
+    final shown = [
       for (final pv in persons)
-        if (_tagged.contains(pv.person.id) || personMatches(pv.person, _tagQuery)) pv,
-    ].take(40).toList();
+        if (_tagged.contains(pv.person.id) || (!pv.person.treeOnly && !pv.person.deceased)) pv.person,
+    ];
+    final ids = {for (final p in shown) p.id};
+    return [
+      ...shown,
+      for (final id in _tagged)
+        if (!ids.contains(id) && tree[id] != null) tree[id]!,
+    ];
+  }
+
+  /// «Añadir desde el árbol»: alguien que no está en la familia de la app
+  /// (un bisabuelo, un primo lejano…), buscándolo por su nombre.
+  Future<void> _tagFromTree() async {
+    final tree = ref.read(treeProvider).value;
+    if (tree == null) return;
+    final candidates = tree.persons.values.where((p) => !_tagged.contains(p.id)).toList()
+      ..sort((a, b) => searchKey(a.name).compareTo(searchKey(b.name)));
+    final id = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => PersonSearchSheet(title: '¿Quién sale?', candidates: candidates),
+    );
+    if (id != null && mounted) _changed(() => _tagged.add(id));
   }
 
   @override
   Widget build(BuildContext context) {
     final persons = ref.watch(personsProvider).value ?? const <PersonView>[];
+    ref.watch(treeProvider);
     final progress = _progress;
     return PopScope(
       canPop: !_hasContent,
@@ -312,6 +332,29 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
               label: const Text('Añadir un vídeo (hasta 1 minuto)'),
               onPressed: _busy ? null : _pickVideo,
             ),
+            // En el móvil, también en el momento con la cámara.
+            if (ImagePicker().supportsImageSource(ImageSource.camera)) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.photo_camera_outlined),
+                      label: const Text('Hacer una foto'),
+                      onPressed: _busy ? null : _takePhoto,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.videocam_outlined),
+                      label: const Text('Grabar un vídeo'),
+                      onPressed: _busy ? null : () => _pickVideo(ImageSource.camera),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             if (progress != null && progress.$2 > 1) ...[
               const SizedBox(height: 12),
               Text('Preparando ${progress.$1} de ${progress.$2} fotos…'),
@@ -398,27 +441,22 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
               const SizedBox(height: 8),
               Text('¿Quién sale? (opcional)', style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: 8),
-              if (persons.length > _tagSearchFrom) ...[
-                TextField(
-                  textInputAction: TextInputAction.search,
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search),
-                    hintText: 'Buscar a alguien del árbol',
-                  ),
-                  onChanged: (v) => setState(() => _tagQuery = v),
-                ),
-                const SizedBox(height: 8),
-              ],
+              // Primero la familia de la app; los demás del árbol, buscándolos.
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final pv in _tagChoices(persons))
+                  for (final p in _tagChoices(persons))
                     FilterChip(
-                      label: Text(displayName(pv.person)),
-                      selected: _tagged.contains(pv.person.id),
-                      onSelected: (v) => _changed(() => v ? _tagged.add(pv.person.id) : _tagged.remove(pv.person.id)),
+                      label: Text(displayName(p)),
+                      selected: _tagged.contains(p.id),
+                      onSelected: (v) => _changed(() => v ? _tagged.add(p.id) : _tagged.remove(p.id)),
                     ),
+                  ActionChip(
+                    avatar: const Icon(Icons.account_tree_outlined),
+                    label: const Text('Añadir desde el árbol'),
+                    onPressed: _tagFromTree,
+                  ),
                 ],
               ),
             ],

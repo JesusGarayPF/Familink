@@ -23,7 +23,7 @@ void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   testWidgets('líneas del árbol entre padres e hijos', (tester) async {
-    tester.view.physicalSize = const Size(1400, 1100);
+    tester.view.physicalSize = const Size(1900, 1300);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final tmp = await tester.runAsync(() => Directory.systemTemp.createTemp('arbol'));
@@ -44,6 +44,20 @@ void main() {
       final hermana = await person('Hermana Robles');
       final pareja = await person('Pareja Robles');
       final hijo = await person('Hijo Robles');
+      final abueloM = await person('Abuelo Pla');
+      final tiaM = await person('Tía Pla');
+      final tioPolitico = await person('Tío Soler');
+      final primaM1 = await person('Prima Soler');
+      final primaM2 = await person('Primo Soler');
+      final nieto = await person('Nieto Robles');
+      await repo.addRelationship(s, abueloM, madre, 'parent');
+      await repo.addRelationship(s, abueloM, tiaM, 'parent');
+      await repo.addRelationship(s, tiaM, tioPolitico, 'partner');
+      for (final c in [primaM1, primaM2]) {
+        await repo.addRelationship(s, tiaM, c, 'parent');
+        await repo.addRelationship(s, tioPolitico, c, 'parent');
+      }
+      await repo.addRelationship(s, hijo, nieto, 'parent');
       for (final g in [abuelo, abuela]) {
         await repo.addRelationship(s, g, padre, 'parent');
         await repo.addRelationship(s, g, tio, 'parent');

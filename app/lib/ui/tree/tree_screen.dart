@@ -10,6 +10,7 @@ import '../../data/gramps.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
+import '../people_picker.dart';
 import '../family/person_form_screen.dart';
 import '../family/person_screen.dart';
 import '../sync/invite_sheet.dart';
@@ -105,7 +106,7 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (sheet) => _RelativeSheet(title: title, candidates: candidates),
+      builder: (sheet) => PersonSearchSheet(title: title, candidates: candidates, allowNew: true, subtitle: _years),
     );
     if (choice == null || !mounted) return;
     var other = choice;
@@ -420,14 +421,7 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
       body: ref.watch(treeProvider).ui((tree) {
         final center = tree.persons[_center];
         if (center == null) return const SizedBox.shrink();
-        final parents = tree.parentsOf(_center);
-        final grandparents = [for (final p in parents) ...tree.parentsOf(p.id)];
-        final partners = tree.partnersOf(_center);
-        final siblings = tree.siblingsOf(_center);
-        final children = tree.childrenOf(_center);
-        final grandchildren = [for (final c in children) ...tree.childrenOf(c.id)];
-        final uncles = tree.auntsUnclesOf(_center);
-        final cousins = tree.cousinsOf(_center);
+        final layout = _familyLayout(tree, center);
 
         // Cada ficha dice qué es de la persona del centro («Tía», «Primo»…).
         // Si alguien saliera dos veces, solo la primera lleva llave (y líneas).
@@ -443,6 +437,7 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
         );
         Widget add(String label, String kind) => _AddNode(label, onTap: () => _addRelative(tree, kind));
 
+        final rows = layout.lastRow - layout.firstRow + 1;
         return InteractiveViewer(
           transformationController: _transform,
           constrained: false,
@@ -453,69 +448,49 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
             constraints: BoxConstraints(minWidth: MediaQuery.sizeOf(context).width),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-              child: Stack(
-                key: _linesKey,
+              child: Column(
                 children: [
-                  // Debajo de las fichas, una línea de cada persona a cada uno de
-                  // sus padres que esté a la vista.
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: _LinesPainter(
-                        stack: _linesKey,
-                        keys: _nodeKeys,
-                        shown: shown,
-                        parentsOf: (id) => [for (final p in tree.parentsOf(id)) p.id],
-                        color: Theme.of(context).colorScheme.outline,
-                      ),
+                  SizedBox(
+                    width: layout.width * _slot,
+                    height: (rows - 1) * _pitch + 170,
+                    child: Stack(
+                      key: _linesKey,
+                      clipBehavior: Clip.none,
+                      children: [
+                        // Debajo de las fichas, una línea de cada persona a cada uno de
+                        // sus padres que esté a la vista.
+                        Positioned.fill(
+                          child: CustomPaint(
+                            painter: _LinesPainter(
+                              stack: _linesKey,
+                              keys: _nodeKeys,
+                              shown: shown,
+                              parentsOf: (id) => [for (final p in tree.parentsOf(id)) p.id],
+                              color: Theme.of(context).colorScheme.outline,
+                            ),
+                          ),
+                        ),
+                        for (final c in layout.cells)
+                          Positioned(
+                            left: c.x * _slot - (c.kind == _CellKind.me ? 75 : 62),
+                            top: (c.row - layout.firstRow) * _pitch,
+                            child: switch (c.kind) {
+                              _CellKind.me => node(c.person!, main: true),
+                              _CellKind.heart => const Padding(
+                                padding: EdgeInsets.only(left: 49, top: 56),
+                                child: Icon(Icons.favorite, size: 26, color: Color(0xFFB0643F)),
+                              ),
+                              _CellKind.add => add(c.label!, c.addKind!),
+                              _ => node(c.person!, faded: c.faded, role: c.role),
+                            },
+                          ),
+                      ],
                     ),
                   ),
-                  Column(
-                    children: [
-                      if (grandparents.isNotEmpty) ...[
-                        _Generation('Abuelos', [for (final g in grandparents) node(g, role: 'Abuelo')]),
-                        const _Link(),
-                      ],
-                      _Side([
-                        _Generation('Padres', [
-                          for (final p in parents) node(p, role: 'Padre'),
-                          if (parents.length < 2) add('Padre o madre', 'parent'),
-                        ]),
-                        if (uncles.isNotEmpty)
-                          _Generation('Tíos', [for (final t in uncles) node(t, faded: true, role: 'Tío')]),
-                      ]),
-                      const _Link(),
-                      _Side([
-                        _Generation('', [
-                          add('Hermano o hermana', 'sibling'),
-                          for (final s in siblings) node(s, faded: true, role: 'Hermano'),
-                          node(center, main: true),
-                          for (final p in partners) ...[
-                            const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 2),
-                              child: Icon(Icons.favorite, color: Color(0xFFB0643F)),
-                            ),
-                            node(p, role: 'Pareja'),
-                          ],
-                          if (partners.isEmpty) add('Pareja', 'partner'),
-                        ]),
-                        if (cousins.isNotEmpty)
-                          _Generation('Primos', [for (final c in cousins) node(c, faded: true, role: 'Primo')]),
-                      ]),
-                      const _Link(),
-                      _Generation('Hijos', [
-                        for (final c in children) node(c, role: 'Hijo'),
-                        add('Hijo o hija', 'child'),
-                      ]),
-                      if (grandchildren.isNotEmpty) ...[
-                        const _Link(),
-                        _Generation('Nietos', [for (final g in grandchildren) node(g, role: 'Nieto')]),
-                      ],
-                      const SizedBox(height: 32),
-                      Text(
-                        'Toca a alguien para ver su árbol · mantén pulsado para más opciones · pellizca para acercar',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
+                  const SizedBox(height: 32),
+                  Text(
+                    'Toca a alguien para ver su árbol · mantén pulsado para más opciones · pellizca para acercar',
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
               ),
@@ -525,6 +500,187 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
       }),
     );
   }
+
+  /// Ancho de cada hueco y alto de cada generación, en píxeles.
+  static const _slot = 164.0;
+  static const _pitch = 210.0;
+
+  /// Coloca el árbol por familias, como en los árboles de Gramps: cada
+  /// pareja encima de sus hijos. Filas: 0 abuelos, 1 padres y tíos, 2 la
+  /// persona (con hermanos, pareja y primos), 3 hijos, 4 nietos. A la
+  /// izquierda la familia de un padre (sus hermanos con sus hijos) y a la
+  /// derecha la del otro. Las posiciones van en huecos (x es el centro).
+  _Layout _familyLayout(TreeData tree, Person center) {
+    final cells = <_Cell>[];
+    final taken = <String>{center.id};
+    List<Person> fresh(Iterable<Person> people) => [
+      for (final p in people)
+        if (taken.add(p.id)) p,
+    ];
+
+    final parents = fresh(tree.parentsOf(center.id));
+    final siblings = fresh(tree.siblingsOf(center.id));
+    final partners = fresh(tree.partnersOf(center.id));
+    final children = fresh(tree.childrenOf(center.id));
+    final grandkids = {for (final c in children) c.id: fresh(tree.childrenOf(c.id))};
+    final left = parents.isNotEmpty ? parents[0] : null;
+    final right = parents.length > 1 ? parents[1] : null;
+    final leftGrand = left == null ? <Person>[] : fresh(tree.parentsOf(left.id));
+    final rightGrand = right == null ? <Person>[] : fresh(tree.parentsOf(right.id));
+
+    // Cada tío con su pareja arriba y sus hijos (primos) debajo.
+    List<({List<Person> top, List<Person> kids})> unitsOf(Person? parent) {
+      if (parent == null) return const [];
+      final out = <({List<Person> top, List<Person> kids})>[];
+      for (final u in fresh(tree.siblingsOf(parent.id))) {
+        final top = [u, ...fresh(tree.partnersOf(u.id))];
+        out.add((top: top, kids: fresh([for (final t in top) ...tree.childrenOf(t.id)])));
+      }
+      return out;
+    }
+
+    final leftUnits = unitsOf(left);
+    final rightUnits = unitsOf(right);
+
+    var cursor = 0.0;
+    void row(List<_Cell> items, double start) {
+      for (final (i, c) in items.indexed) {
+        cells.add(c.at(start + i + 0.5));
+      }
+    }
+
+    void unit(({List<Person> top, List<Person> kids}) u) {
+      final w = math.max(u.top.length, u.kids.length).toDouble();
+      row([for (final t in u.top) _Cell.person(t, 1, role: 'Tío', faded: true)], cursor + (w - u.top.length) / 2);
+      row([for (final k in u.kids) _Cell.person(k, 2, role: 'Primo', faded: true)], cursor + (w - u.kids.length) / 2);
+      cursor += w;
+    }
+
+    final leftStart = cursor;
+    for (final u in leftUnits.reversed) {
+      unit(u);
+    }
+
+    // El centro: padres, la persona con hermanos y pareja, hijos y nietos.
+    final me = [
+      _Cell.add('Hermano o hermana', 'sibling', 2),
+      for (final s in siblings) _Cell.person(s, 2, role: 'Hermano', faded: true),
+      _Cell.me(center),
+      for (final p in partners) ...[_Cell.heart(), _Cell.person(p, 2, role: 'Pareja')],
+      if (partners.isEmpty) _Cell.add('Pareja', 'partner', 2),
+    ];
+    // El corazón no ocupa hueco: va entre la persona y su pareja.
+    final meSlots = me.where((c) => c.kind != _CellKind.heart).length;
+    double kidWidth(Person c) => math.max(1, grandkids[c.id]!.length).toDouble();
+    final childrenWidth = children.fold(0.0, (a, c) => a + kidWidth(c)) + 1;
+    final centerStart = cursor;
+    final centerWidth = [2.0, meSlots.toDouble(), childrenWidth].reduce(math.max);
+    final mid = centerStart + centerWidth / 2;
+
+    // Padres (o el hueco para añadirlos), juntos en el medio.
+    final parentRow = [
+      if (left != null) _Cell.person(left, 1, role: 'Padre'),
+      if (right != null) _Cell.person(right, 1, role: 'Padre'),
+      if (parents.length < 2) _Cell.add('Padre o madre', 'parent', 1),
+    ];
+    row(parentRow, mid - parentRow.length / 2);
+
+    var x = centerStart + (centerWidth - meSlots) / 2;
+    double? meX;
+    final partnerXs = <double>[];
+    for (final c in me) {
+      if (c.kind == _CellKind.heart) {
+        cells.add(c.at(x)); // en el borde entre las dos fichas
+        continue;
+      }
+      cells.add(c.at(x + 0.5));
+      if (c.kind == _CellKind.me) meX = x + 0.5;
+      if (c.role == 'Pareja') partnerXs.add(x + 0.5);
+      x += 1;
+    }
+
+    // Hijos debajo de la persona y su pareja; cada nieto, debajo de su padre.
+    final anchor = [meX!, ...partnerXs].reduce((a, b) => a + b) / (1 + partnerXs.length);
+    var kx = (anchor - childrenWidth / 2).clamp(centerStart, centerStart + centerWidth - childrenWidth);
+    for (final c in children) {
+      final w = kidWidth(c);
+      cells.add(_Cell.person(c, 3, role: 'Hijo').at(kx + w / 2));
+      row([
+        for (final g in grandkids[c.id]!) _Cell.person(g, 4, role: 'Nieto'),
+      ], kx + (w - grandkids[c.id]!.length) / 2);
+      kx += w;
+    }
+    cells.add(_Cell.add('Hijo o hija', 'child', 3).at(kx + 0.5));
+    cursor = centerStart + centerWidth;
+
+    for (final u in rightUnits) {
+      unit(u);
+    }
+
+    // Abuelos encima de la familia de cada padre, sin pasar del medio.
+    double xOf(Person? p) => p == null ? mid : cells.firstWhere((c) => c.person?.id == p.id).x;
+    if (leftGrand.isNotEmpty) {
+      final from = leftUnits.isEmpty ? xOf(left) : leftStart + 0.5;
+      final c = math.min((from + xOf(left)) / 2, mid - leftGrand.length / 2);
+      row([for (final g in leftGrand) _Cell.person(g, 0, role: 'Abuelo')], c - leftGrand.length / 2);
+    }
+    if (rightGrand.isNotEmpty) {
+      final to = rightUnits.isEmpty ? xOf(right) : cursor - 0.5;
+      final c = math.max((xOf(right) + to) / 2, mid + rightGrand.length / 2);
+      row([for (final g in rightGrand) _Cell.person(g, 0, role: 'Abuelo')], c - rightGrand.length / 2);
+    }
+
+    // Todo a la vista: que nada quede a la izquierda del principio.
+    final minX = cells.map((c) => c.x).reduce(math.min) - 0.5;
+    final maxX = cells.map((c) => c.x).reduce(math.max) + 0.5;
+    return _Layout(
+      [for (final c in cells) c.at(c.x - minX)],
+      width: maxX - minX,
+      firstRow: cells.map((c) => c.row).reduce(math.min),
+      lastRow: cells.map((c) => c.row).reduce(math.max),
+    );
+  }
+}
+
+enum _CellKind { person, me, add, heart }
+
+/// Una ficha del árbol colocada: su fila y el centro de su hueco.
+class _Cell {
+  const _Cell._(
+    this.kind,
+    this.row, {
+    this.person,
+    this.role,
+    this.faded = false,
+    this.label,
+    this.addKind,
+    this.x = 0,
+  });
+  _Cell.person(Person p, int row, {String? role, bool faded = false})
+    : this._(_CellKind.person, row, person: p, role: role, faded: faded);
+  _Cell.me(Person p) : this._(_CellKind.me, 2, person: p);
+  _Cell.add(String label, String kind, int row) : this._(_CellKind.add, row, label: label, addKind: kind);
+  _Cell.heart() : this._(_CellKind.heart, 2);
+
+  final _CellKind kind;
+  final int row;
+  final double x;
+  final Person? person;
+  final String? role;
+  final bool faded;
+  final String? label;
+  final String? addKind;
+
+  _Cell at(double x) =>
+      _Cell._(kind, row, person: person, role: role, faded: faded, label: label, addKind: addKind, x: x);
+}
+
+class _Layout {
+  const _Layout(this.cells, {required this.width, required this.firstRow, required this.lastRow});
+  final List<_Cell> cells;
+  final double width;
+  final int firstRow;
+  final int lastRow;
 }
 
 Future<bool> confirmCreateAccount(BuildContext context, String name) async =>
@@ -543,77 +699,6 @@ Future<bool> confirmCreateAccount(BuildContext context, String name) async =>
       ),
     ) ??
     false;
-
-class _Generation extends StatelessWidget {
-  const _Generation(this.label, this.children);
-  final String label;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        if (label.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            // Con el fondo de la pantalla, para que las líneas pasen por detrás.
-            child: ColoredBox(
-              color: Theme.of(context).scaffoldBackgroundColor,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Text(
-                  label.toUpperCase(),
-                  style: TextStyle(
-                    letterSpacing: 1.5,
-                    fontWeight: FontWeight.w700,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [for (final c in children) Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: c)],
-        ),
-      ],
-    );
-  }
-}
-
-/// Grupos de la misma generación uno al lado del otro (padres y tíos;
-/// la persona con sus hermanos y los primos), separados por una línea.
-class _Side extends StatelessWidget {
-  const _Side(this.groups);
-  final List<Widget> groups;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.end,
-    children: [
-      for (final (i, g) in groups.indexed) ...[
-        if (i > 0)
-          Container(
-            width: 1,
-            height: 120,
-            margin: const EdgeInsets.symmetric(horizontal: 14),
-            color: Theme.of(context).colorScheme.outlineVariant,
-          ),
-        g,
-      ],
-    ],
-  );
-}
-
-class _Link extends StatelessWidget {
-  const _Link();
-
-  // Solo el hueco entre generaciones: las líneas las dibuja [_LinesPainter].
-  @override
-  Widget build(BuildContext context) => const SizedBox(height: 40);
-}
 
 /// Dibuja, de cada padre o madre a su hijo, una línea en escuadra: baja
 /// desde debajo de la ficha del padre, cruza y entra por arriba en la del
@@ -788,86 +873,6 @@ class _AddNode extends StatelessWidget {
               style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w600),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Hoja para elegir el pariente: «Persona nueva» y, debajo, quien ya está en
-/// el árbol, con un buscador (en árboles grandes la lista es muy larga).
-class _RelativeSheet extends StatefulWidget {
-  const _RelativeSheet({required this.title, required this.candidates});
-  final String title;
-  final List<Person> candidates;
-
-  @override
-  State<_RelativeSheet> createState() => _RelativeSheetState();
-}
-
-class _RelativeSheetState extends State<_RelativeSheet> {
-  String _q = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final found = widget.candidates.where((p) => personMatches(p, _q)).toList();
-    final media = MediaQuery.of(context);
-    return Padding(
-      // Que el teclado no tape la lista.
-      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
-      child: SafeArea(
-        child: SizedBox(
-          height: (media.size.height - media.viewInsets.bottom - media.padding.top - 48).clamp(
-            240.0,
-            media.size.height * 0.75,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ListTile(title: Text(widget.title, style: Theme.of(context).textTheme.titleLarge)),
-              ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.person_add_alt_1)),
-                title: const Text('Persona nueva'),
-                onTap: () => Navigator.pop(context, '__nueva__'),
-              ),
-              if (widget.candidates.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: TextField(
-                    textInputAction: TextInputAction.search,
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search),
-                      labelText: 'O busca a alguien del árbol',
-                      hintText: 'Nombre o apellido',
-                    ),
-                    onChanged: (v) => setState(() => _q = v),
-                  ),
-                ),
-              Expanded(
-                child: found.isEmpty && _q.trim().isNotEmpty
-                    ? Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          'No hay nadie en el árbol con «${_q.trim()}». Si es alguien nuevo, toca «Persona nueva».',
-                          textAlign: TextAlign.center,
-                        ),
-                      )
-                    : ListView.builder(
-                        itemCount: found.length,
-                        itemBuilder: (_, i) {
-                          final p = found[i];
-                          final years = _years(p);
-                          return ListTile(
-                            leading: PersonAvatar(p),
-                            title: Text(p.name),
-                            subtitle: years.isEmpty ? null : Text(years),
-                            onTap: () => Navigator.pop(context, p.id),
-                          );
-                        },
-                      ),
-              ),
-            ],
-          ),
         ),
       ),
     );

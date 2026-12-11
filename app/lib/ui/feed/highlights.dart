@@ -35,47 +35,46 @@ class Highlight {
   final Widget child;
 }
 
-/// Coloca [items] (ya ordenados por prioridad) en filas: una grande ocupa
-/// la fila; las medianas, una columna; las pequeñas, media columna (dos,
-/// una encima de otra). Como mucho [maxRows] filas.
+/// Coloca [items] en filas: cada grande ocupa una fila (como mucho
+/// [maxRows]); lo demás va en una sola fila que se desliza de lado (un
+/// carrusel), en columnas: una mediana o dos pequeñas una encima de otra.
+/// Así no se queda nada fuera (antes, con muchas cosas, desaparecía la
+/// pregunta de la semana). La fila del carrusel va antes o después de las
+/// grandes según lo urgente que sea.
 List<List<List<Highlight>>> layoutHighlights(List<Highlight> items, {int maxRows = 2}) {
   final sorted = [...items]..sort((a, b) => a.priority.compareTo(b.priority));
   final larges = sorted.where((h) => h.size == HighlightSize.large).take(maxRows).toList();
-  final rest = sorted.where((h) => h.size != HighlightSize.large).toList();
-  final columnsLeft = (maxRows - larges.length) * 2;
   final columns = <List<Highlight>>[];
-  for (final h in rest) {
+  for (final h in sorted.where((h) => h.size != HighlightSize.large)) {
     if (h.size == HighlightSize.medium) {
-      if (columns.length < columnsLeft) columns.add([h]);
+      columns.add([h]);
     } else {
       final open = columns.where((c) => c.length == 1 && c.single.size == HighlightSize.small).firstOrNull;
-      if (open != null) {
-        open.add(h);
-      } else if (columns.length < columnsLeft) {
-        columns.add([h]);
-      }
+      open != null ? open.add(h) : columns.add([h]);
     }
   }
-  // Las grandes van arriba si son más urgentes que lo demás; si no, abajo.
-  final rows = <List<List<Highlight>>>[];
-  final pairs = <List<List<Highlight>>>[
-    for (var i = 0; i < columns.length; i += 2) columns.sublist(i, (i + 2).clamp(0, columns.length)),
+  if (columns.isEmpty) {
+    return [
+      for (final l in larges)
+        [
+          [l],
+        ],
+    ];
+  }
+  final first = columns.expand((c) => c).map((h) => h.priority).reduce((a, b) => a < b ? a : b);
+  return [
+    for (final l in larges)
+      if (l.priority <= first)
+        [
+          [l],
+        ],
+    columns,
+    for (final l in larges)
+      if (l.priority > first)
+        [
+          [l],
+        ],
   ];
-  var li = 0, pi = 0;
-  while (li < larges.length || pi < pairs.length) {
-    final takeLarge =
-        pi >= pairs.length ||
-        (li < larges.length &&
-            larges[li].priority <= pairs[pi].expand((c) => c).map((h) => h.priority).reduce((a, b) => a < b ? a : b));
-    if (takeLarge) {
-      rows.add([
-        [larges[li++]],
-      ]);
-    } else {
-      rows.add(pairs[pi++]);
-    }
-  }
-  return rows;
 }
 
 class Highlights extends ConsumerWidget {
@@ -179,14 +178,32 @@ class Highlights extends ConsumerWidget {
             else if (row.length == 1)
               // Sola en su fila: ocupa todo el ancho para no dejar un hueco.
               column(row.single)
-            else
+            else if (row.length == 2)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(child: column(row[0])),
                   const SizedBox(width: gap),
-                  Expanded(child: row.length > 1 ? column(row[1]) : const SizedBox.shrink()),
+                  Expanded(child: column(row[1])),
                 ],
+              )
+            else
+              // Más de dos: un carrusel. Se ve un trozo de la siguiente para
+              // que se note que hay más deslizando.
+              LayoutBuilder(
+                builder: (context, c) {
+                  final width = (c.maxWidth - gap) / 2 * 0.9;
+                  return SizedBox(
+                    height: medium,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      clipBehavior: Clip.none,
+                      itemCount: row.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: gap),
+                      itemBuilder: (_, i) => SizedBox(width: width, child: column(row[i])),
+                    ),
+                  );
+                },
               ),
           ],
         ],

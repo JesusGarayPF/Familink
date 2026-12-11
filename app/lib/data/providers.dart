@@ -6,6 +6,7 @@ import '../ui/design.dart' show Look;
 import '../notify/notifier.dart';
 import '../notify/notify_controller.dart';
 import '../sync/node_server.dart';
+import '../sync/role_guard.dart';
 import '../sync/sync_service.dart';
 import '../sync/sync_store.dart';
 import '../update/update_check.dart';
@@ -88,6 +89,11 @@ Session _session(Ref ref) => ref.watch(sessionProvider).requireValue!;
 final personsProvider = StreamProvider<List<PersonView>>(
   (ref) => ref.watch(repoProvider).watchPersons(_session(ref).family.id),
 );
+
+final adminDevicesProvider = StreamProvider<List<AdminDevice>>((ref) => ref.watch(repoProvider).watchAdminDevices());
+
+/// ¿Puedo administrar desde este dispositivo? (su clave está confirmada)
+final canSignProvider = StreamProvider<bool>((ref) => ref.watch(repoProvider).watchCanSign(_session(ref)));
 
 final privateDetailProvider = StreamProvider.family<PrivateDetail?, String>(
   (ref, personId) => ref.watch(repoProvider).watchPrivate(personId),
