@@ -8,6 +8,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../data/database.dart';
 import '../../data/providers.dart';
+import '../../data/repository.dart' show PersonView;
 import '../common.dart';
 import '../memory_date.dart';
 
@@ -45,6 +46,9 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
   final _body = TextEditingController();
   final List<MediaFile> _media = [];
   final Set<String> _tagged = {};
+
+  /// Lo escrito en el buscador de «¿Quién sale?» (con árboles grandes).
+  String _tagQuery = '';
   DateTime _memoryDate = DateTime.now();
   DatePrecision _precision = DatePrecision.day;
   bool _dateChosen = false;
@@ -262,9 +266,28 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     if (mounted) Navigator.pop(context);
   }
 
+  /// Con más personas que estas, «¿Quién sale?» lleva buscador.
+  static const _tagSearchFrom = 12;
+
+  /// Quién se ofrece en «¿Quién sale?». Sin buscar: las marcadas y quien
+  /// tiene cuenta en la app (no todo el árbol); buscando, quien encaje.
+  List<PersonView> _tagChoices(List<PersonView> persons) {
+    if (persons.length <= _tagSearchFrom) return persons;
+    if (_tagQuery.trim().isEmpty) {
+      return [
+        for (final pv in persons)
+          if (_tagged.contains(pv.person.id) || (!pv.person.treeOnly && !pv.person.deceased)) pv,
+      ];
+    }
+    return [
+      for (final pv in persons)
+        if (_tagged.contains(pv.person.id) || personMatches(pv.person, _tagQuery)) pv,
+    ].take(40).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final persons = ref.watch(personsProvider).value ?? const [];
+    final persons = ref.watch(personsProvider).value ?? const <PersonView>[];
     final progress = _progress;
     return PopScope(
       canPop: !_hasContent,
@@ -375,11 +398,22 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
               const SizedBox(height: 8),
               Text('¿Quién sale? (opcional)', style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: 8),
+              if (persons.length > _tagSearchFrom) ...[
+                TextField(
+                  textInputAction: TextInputAction.search,
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.search),
+                    hintText: 'Buscar a alguien del árbol',
+                  ),
+                  onChanged: (v) => setState(() => _tagQuery = v),
+                ),
+                const SizedBox(height: 8),
+              ],
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final pv in persons)
+                  for (final pv in _tagChoices(persons))
                     FilterChip(
                       label: Text(displayName(pv.person)),
                       selected: _tagged.contains(pv.person.id),

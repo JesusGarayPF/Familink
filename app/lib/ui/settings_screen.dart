@@ -199,11 +199,12 @@ class SettingsScreen extends ConsumerWidget {
                 secondary: const Icon(Icons.notifications_active_outlined),
                 title: const Text('Avisos al instante'),
                 subtitle: const Text(
-                  'Los mensajes llegan en un minuto como mucho, pero Android obliga a '
-                  'dejar un aviso fijo de Familink y gasta algo más de batería. Apagado, los avisos '
-                  'llegan igual, con hasta un cuarto de hora de retraso.',
+                  'Los mensajes llegan en un minuto como mucho. Android obliga a dejar un aviso '
+                  'fijo de Familink; para que no se vea, mantenlo pulsado en la lista de avisos y '
+                  'desactiva «Familink conectado»: todo sigue llegando igual de rápido. Apagado, '
+                  'los avisos llegan con hasta un cuarto de hora de retraso.',
                 ),
-                value: snap.data == 'si',
+                value: snap.data != 'no',
                 onChanged: (on) async {
                   final store = ref.read(syncStoreProvider);
                   await store.setSetting(liveSetting, on ? 'si' : 'no');

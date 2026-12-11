@@ -2893,8 +2893,27 @@ class AppRepository {
               ? Value(both(keep.notes, gone.notes))
               : const Value.absent(),
           grampsRef: keep.grampsRef == null && gone.grampsRef != null ? Value(gone.grampsRef) : const Value.absent(),
+          // Si cualquiera de las dos estaba en la familia de la app (no solo
+          // en el árbol), la que queda también lo está.
+          treeOnly: keep.treeOnly && !gone.treeOnly ? const Value(false) : const Value.absent(),
+          showBirthday: keep.showBirthday == null && gone.showBirthday != null
+              ? Value(gone.showBirthday)
+              : const Value.absent(),
         ),
       );
+      if (keepM == null && goneM != null) {
+        await db
+            .into(db.memberships)
+            .insert(
+              MembershipsCompanion.insert(
+                id: newId(),
+                personId: keepId,
+                familyId: s.family.id,
+                role: goneM.role,
+                joinedAt: goneM.joinedAt,
+              ),
+            );
+      }
       if (keep.grampsRef == null && gone.grampsRef != null) {
         await (db.update(
           db.persons,
@@ -3817,18 +3836,26 @@ class AppRepository {
   /// Hasta cuándo ha llegado y han leído *todos* los demás de la
   /// conversación (null si alguien aún nada).
   Future<({DateTime? delivered, DateTime? read, bool alone})> _receipts(Session s, Chat c) async {
+    // Solo cuentan quienes tienen la app (una cuenta con dispositivos): las
+    // fichas sin cuenta, los niños y las personas del árbol nunca leen, y con
+    // ellas el mensaje se quedaba siempre en un tick.
+    final withApp =
+        (await (db.select(db.users).join([
+                  innerJoin(db.memberships, db.memberships.personId.equalsExp(db.users.personId)),
+                  innerJoin(db.persons, db.persons.id.equalsExp(db.users.personId)),
+                ])..where(
+                  db.memberships.familyId.equals(s.family.id) &
+                      db.memberships.leftAt.isNull() &
+                      db.persons.deceased.equals(false) &
+                      db.users.personId.equals(s.person.id).not(),
+                ))
+                .map((r) => r.readTable(db.users).personId)
+                .get())
+            .toSet();
     final List<String> others;
     if (c.kind == 'family') {
-      others =
-          await (db.select(db.memberships)..where(
-                (t) => t.familyId.equals(s.family.id) & t.leftAt.isNull() & t.personId.equals(s.person.id).not(),
-              ))
-              .map((m) => m.personId)
-              .get();
+      others = withApp.toList();
     } else {
-      final withApp = (await (db.select(
-        db.memberships,
-      )..where((t) => t.leftAt.isNull())).map((m) => m.personId).get()).toSet();
       others =
           await (db.select(db.chatMembers)
                   ..where((t) => t.chatId.equals(c.id) & t.leftAt.isNull() & t.personId.equals(s.person.id).not()))
@@ -3899,28 +3926,40 @@ class AppRepository {
 
   /// Reenvía un mensaje (texto, foto, nota de voz o documento) a otras
   /// conversaciones. La foto y los archivos no se copian: se comparten.
-  Future<void> forwardMessage(Session s, String messageId, Set<String> chatIds) async {
-    final m = await (db.select(db.chatMessages)..where((t) => t.id.equals(messageId))).getSingle();
-    final now = DateTime.now();
+  Future<void> forwardMessage(Session s, String messageId, Set<String> chatIds) =>
+      forwardMessages(s, [messageId], chatIds);
+
+  /// Reenvía varios mensajes, en el orden dado (el primero, el más antiguo).
+  /// La base de datos guarda segundos: cada uno va un segundo detrás del
+  /// anterior para que lleguen en ese orden.
+  Future<void> forwardMessages(Session s, List<String> messageIds, Set<String> chatIds) async {
+    final byId = {
+      for (final m in await (db.select(db.chatMessages)..where((t) => t.id.isIn(messageIds))).get()) m.id: m,
+    };
+    final originals = [for (final id in messageIds) ?byId[id]];
+    final last = DateTime.now();
     await db.transaction(() async {
-      for (final chatId in chatIds) {
-        await db
-            .into(db.chatMessages)
-            .insert(
-              ChatMessagesCompanion.insert(
-                id: newId(),
-                chatId: chatId,
-                authorMembershipId: s.membership.id,
-                body: m.body,
-                mediaId: Value(m.mediaId),
-                audioPath: Value(m.audioPath),
-                audioSeconds: Value(m.audioSeconds),
-                filePath: Value(m.filePath),
-                fileName: Value(m.fileName),
-                forwarded: const Value(true),
-                createdAt: now,
-              ),
-            );
+      for (final (i, m) in originals.indexed) {
+        final now = last.subtract(Duration(seconds: originals.length - 1 - i));
+        for (final chatId in chatIds) {
+          await db
+              .into(db.chatMessages)
+              .insert(
+                ChatMessagesCompanion.insert(
+                  id: newId(),
+                  chatId: chatId,
+                  authorMembershipId: s.membership.id,
+                  body: m.body,
+                  mediaId: Value(m.mediaId),
+                  audioPath: Value(m.audioPath),
+                  audioSeconds: Value(m.audioSeconds),
+                  filePath: Value(m.filePath),
+                  fileName: Value(m.fileName),
+                  forwarded: const Value(true),
+                  createdAt: now,
+                ),
+              );
+        }
       }
     });
   }

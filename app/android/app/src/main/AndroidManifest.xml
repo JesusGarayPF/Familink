@@ -20,11 +20,14 @@
         android:usesCleartextTraffic="true"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Sin taskAffinity="" (venía en la plantilla de Flutter): con ella, abrir
+             desde un aviso o desde el instalador creaba otra tarjeta de Familink en
+             recientes. singleTop y no singleTask, para que volver desde el icono no
+             cierre la cámara o el selector de fotos que estén abiertos encima. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:taskAffinity=""
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"

@@ -19,6 +19,42 @@ String fmtMonthShort(DateTime d) => DateFormat('MMM', 'es').format(d).toUpperCas
 
 String displayName(Person p) => (p.nickname?.isNotEmpty ?? false) ? p.nickname! : p.name;
 
+const _accents = {
+  'á': 'a',
+  'à': 'a',
+  'ä': 'a',
+  'â': 'a',
+  'é': 'e',
+  'è': 'e',
+  'ë': 'e',
+  'ê': 'e',
+  'í': 'i',
+  'ì': 'i',
+  'ï': 'i',
+  'î': 'i',
+  'ó': 'o',
+  'ò': 'o',
+  'ö': 'o',
+  'ô': 'o',
+  'ú': 'u',
+  'ù': 'u',
+  'ü': 'u',
+  'û': 'u',
+  'ç': 'c',
+};
+
+/// Texto para buscar y ordenar sin mayúsculas ni acentos: «jose» encuentra
+/// a «José» (la ñ se queda, que es otra letra).
+String searchKey(String s) => s.toLowerCase().split('').map((c) => _accents[c] ?? c).join();
+
+/// ¿Encaja la persona con lo escrito en un buscador? Por nombre o por cómo
+/// le llamáis; cada palabra puede ir en cualquier orden («garcia ana»).
+bool personMatches(Person p, String query) {
+  final words = searchKey(query).split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+  final text = searchKey('${p.name} ${p.nickname ?? ''}');
+  return words.every(text.contains);
+}
+
 int? ageOf(Person p, [DateTime? at]) {
   final b = p.birthDate;
   if (b == null) return null;
@@ -321,7 +357,7 @@ class DiscardGuard extends StatelessWidget {
         final ok = await confirmAction(
           context,
           title: title,
-          message: 'Si sales ahora, se perderá lo que has escrito.',
+          message: 'Si sales ahora, se perderán los cambios que no has guardado.',
           action: 'Descartar',
           cancel: 'Seguir',
         );
@@ -330,6 +366,81 @@ class DiscardGuard extends StatelessWidget {
       child: child,
     );
   }
+}
+
+/// Huella de lo que hay en un formulario, para saber si ha cambiado algo
+/// desde que se abrió: textos (sin espacios de los lados), fechas, casillas,
+/// conjuntos (sin importar el orden)…
+String formSnapshot(List<Object?> values) => [
+  for (final v in values)
+    switch (v) {
+      TextEditingController c => c.text.trim(),
+      Set s => (s.map((e) => '$e').toList()..sort()).join(','),
+      _ => '$v',
+    },
+].join('|');
+
+/// Para pantallas con formulario: recuerda cómo estaba al abrirse y dice
+/// si ahora es distinto. Se llama en cada `build`; la primera vez guarda
+/// el estado de partida.
+class FormChanges {
+  String? _initial;
+  bool _saved = false;
+
+  bool dirty(List<Object?> values) {
+    final now = formSnapshot(values);
+    _initial ??= now;
+    return !_saved && now != _initial;
+  }
+
+  /// Tras guardar ya no hay nada que perder.
+  void saved() => _saved = true;
+}
+
+/// [DiscardGuard] para ventanas o pantallas que solo tienen textos: pregunta
+/// «¿Descartar?» si alguno ha cambiado desde que se abrió.
+class TextDiscardGuard extends StatefulWidget {
+  const TextDiscardGuard({
+    super.key,
+    required this.controllers,
+    required this.child,
+    this.title = '¿Descartar los cambios?',
+  });
+  final List<TextEditingController> controllers;
+  final Widget child;
+  final String title;
+
+  @override
+  State<TextDiscardGuard> createState() => _TextDiscardGuardState();
+}
+
+class _TextDiscardGuardState extends State<TextDiscardGuard> {
+  late final List<String> _initial = [for (final c in widget.controllers) c.text.trim()];
+  var _dirty = false;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final c in widget.controllers) {
+      c.addListener(_check);
+    }
+  }
+
+  void _check() {
+    final dirty = [for (final c in widget.controllers) c.text.trim()].join('\u0000') != _initial.join('\u0000');
+    if (dirty != _dirty && mounted) setState(() => _dirty = dirty);
+  }
+
+  @override
+  void dispose() {
+    for (final c in widget.controllers) {
+      c.removeListener(_check);
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => DiscardGuard(dirty: _dirty, title: widget.title, child: widget.child);
 }
 
 Future<bool> confirmAction(

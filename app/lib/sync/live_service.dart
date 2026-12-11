@@ -14,10 +14,12 @@ import 'background.dart';
 
 const liveSetting = 'avisos_al_instante';
 
-/// Apagado salvo que se encienda en Ajustes: Android obliga a dejar un aviso
-/// fijo mientras está encendido y resultaba molesto. Sin él, los avisos
-/// llegan igual, con hasta un cuarto de hora de retraso.
-Future<bool> liveWanted(SyncStore store) async => await store.setting(liveSetting) == 'si';
+/// Encendido salvo que se apague en Ajustes. Android obliga a dejar un aviso
+/// fijo mientras está encendido: va con la prioridad mínima (plegado, sin
+/// icono arriba ni sonido) y se puede ocultar desde los ajustes del móvil sin
+/// perder la rapidez. Apagado, los avisos llegan igual, con hasta un cuarto
+/// de hora de retraso.
+Future<bool> liveWanted(SyncStore store) async => await store.setting(liveSetting) != 'no';
 
 Future<void> applyLiveService(SyncStore store) async {
   if (!Platform.isAndroid) return;

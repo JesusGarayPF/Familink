@@ -272,30 +272,33 @@ Future<String?> _askCancel(BuildContext context) {
   final note = TextEditingController();
   return showDialog<String>(
     context: context,
-    builder: (dialog) => AlertDialog(
-      title: const Text('¿Cancelar el plan?'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text('Seguirá en el calendario, tachado, y se avisará a los invitados. Podrás volver a activarlo.'),
-          const SizedBox(height: 16),
-          TextField(
-            controller: note,
-            minLines: 2,
-            maxLines: 4,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Unas palabras para la familia (opcional)',
-              hintText: 'Lo dejamos para la semana que viene',
+    builder: (dialog) => TextDiscardGuard(
+      controllers: [note],
+      child: AlertDialog(
+        title: const Text('¿Cancelar el plan?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Seguirá en el calendario, tachado, y se avisará a los invitados. Podrás volver a activarlo.'),
+            const SizedBox(height: 16),
+            TextField(
+              controller: note,
+              minLines: 2,
+              maxLines: 4,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Unas palabras para la familia (opcional)',
+                hintText: 'Lo dejamos para la semana que viene',
+              ),
             ),
-          ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('No, dejarlo')),
+          FilledButton(onPressed: () => Navigator.pop(dialog, note.text), child: const Text('Sí, cancelarlo')),
         ],
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('No, dejarlo')),
-        FilledButton(onPressed: () => Navigator.pop(dialog, note.text), child: const Text('Sí, cancelarlo')),
-      ],
     ),
   );
 }

@@ -67,11 +67,13 @@ void main() {
 
   test('Gramps: importar solo añade; completa a quien ya está sin cambiar sus datos', () async {
     final f = await Fam.create(); // «Daniel», sin apellidos
-    await (f.db.update(f.db.persons)..where((t) => t.id.equals(f.s.person.id)))
-        .write(const PersonsCompanion(name: Value('Daniel Robles')));
+    await (f.db.update(
+      f.db.persons,
+    )..where((t) => t.id.equals(f.s.person.id))).write(const PersonsCompanion(name: Value('Daniel Robles')));
     final rosario = await f.addPerson('Rosario Ferrer');
-    await (f.db.update(f.db.persons)..where((t) => t.id.equals(rosario)))
-        .write(const PersonsCompanion(notes: Value('Lo que ya había')));
+    await (f.db.update(
+      f.db.persons,
+    )..where((t) => t.id.equals(rosario))).write(const PersonsCompanion(notes: Value('Lo que ya había')));
     final pepe = await f.addPerson('Luis Soler');
     final before = (await f.db.select(f.db.persons).get()).length;
 
@@ -141,8 +143,11 @@ void main() {
     expect(me.gender, 'M');
     expect(me.grampsRef, '_c');
     expect((await f.repo.watchFacts(f.s.person.id).first).map((x) => x.kind), contains('birth'));
-    expect(await (f.db.select(f.db.persons)..where((t) => t.id.equals(dup.id))).getSingleOrNull(), isNotNull,
-        reason: 'la fila no se borra');
+    expect(
+      await (f.db.select(f.db.persons)..where((t) => t.id.equals(dup.id))).getSingleOrNull(),
+      isNotNull,
+      reason: 'la fila no se borra',
+    );
 
     // Reimportar ya me reconoce: ni personas ni hechos nuevos.
     final before = (await f.db.select(f.db.persons).get()).length;
@@ -166,20 +171,37 @@ void main() {
     await f.close();
   });
 
+  test('Unir una ficha de la familia sin cuenta con la del árbol: sigue en la familia', () async {
+    final f = await Fam.create();
+    final arbol = await f.repo.addTreePerson(f.s, name: 'Lucía Robles Pla');
+    final familia = await f.addPerson('Lucía Robles');
+    await f.repo.mergePersons(f.s, keepId: arbol, goneId: familia);
+    final persons = await f.repo.watchPersons(f.s.family.id).first;
+    expect(persons.map((pv) => pv.person.id), contains(arbol), reason: 'tiene que seguir en la lista de la familia');
+    expect(persons.map((pv) => pv.person.id), isNot(contains(familia)));
+    await f.close();
+  });
+
   // Un árbol real, solo en tu PC: FAMILINK_GRAMPS=ruta\al\archivo.gramps
   final path = Platform.environment['FAMILINK_GRAMPS'];
   final real = File(path ?? '');
-  test('Gramps: un árbol real completo (si se indica en FAMILINK_GRAMPS)', () async {
-    final g = parseGramps(grampsText(await real.readAsBytes()));
-    expect(g.persons.values.where((p) => p.name.isEmpty), isEmpty);
-    final f = await Fam.create();
-    final r = await f.repo.importGramps(f.s, g);
-    expect(r.created + r.matched, g.persons.length);
-    final again = await f.repo.importGramps(f.s, g);
-    expect(again.created, 0);
-    expect(again.facts, 0);
-    // ignore: avoid_print
-    print('Árbol real: ${r.created} nuevas, ${r.matched} ya estaban, ${r.links} parentescos, ${r.facts} hechos');
-    await f.close();
-  }, skip: path != null && real.existsSync() ? false : 'Sin FAMILINK_GRAMPS: el árbol de la familia no va en el repositorio');
+  test(
+    'Gramps: un árbol real completo (si se indica en FAMILINK_GRAMPS)',
+    () async {
+      final g = parseGramps(grampsText(await real.readAsBytes()));
+      expect(g.persons.values.where((p) => p.name.isEmpty), isEmpty);
+      final f = await Fam.create();
+      final r = await f.repo.importGramps(f.s, g);
+      expect(r.created + r.matched, g.persons.length);
+      final again = await f.repo.importGramps(f.s, g);
+      expect(again.created, 0);
+      expect(again.facts, 0);
+      // ignore: avoid_print
+      print('Árbol real: ${r.created} nuevas, ${r.matched} ya estaban, ${r.links} parentescos, ${r.facts} hechos');
+      await f.close();
+    },
+    skip: path != null && real.existsSync()
+        ? false
+        : 'Sin FAMILINK_GRAMPS: el árbol de la familia no va en el repositorio',
+  );
 }

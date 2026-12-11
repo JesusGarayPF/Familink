@@ -155,7 +155,8 @@ class Highlights extends ConsumerWidget {
     const gap = 16.0;
 
     Widget column(List<Highlight> col) {
-      if (col.single.size == HighlightSize.medium) return SizedBox(height: medium, child: col.single.child);
+      // Una columna es una mediana o hasta dos pequeñas, una encima de otra.
+      if (col.first.size == HighlightSize.medium) return SizedBox(height: medium, child: col.first.child);
       return Column(
         children: [
           for (final (i, h) in col.indexed) ...[
@@ -173,8 +174,8 @@ class Highlights extends ConsumerWidget {
         children: [
           for (final (r, row) in rows.indexed) ...[
             if (r > 0) const SizedBox(height: gap),
-            if (row.length == 1 && row.single.single.size == HighlightSize.large)
-              row.single.single.child
+            if (row.length == 1 && row.single.first.size == HighlightSize.large)
+              row.single.first.child
             else if (row.length == 1)
               // Sola en su fila: ocupa todo el ancho para no dejar un hueco.
               column(row.single)

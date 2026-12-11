@@ -162,27 +162,30 @@ Future<String?> askText(
   final c = TextEditingController(text: initial);
   return showDialog<String>(
     context: context,
-    builder: (dialog) => AlertDialog(
-      title: Text(title),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (message != null) ...[Text(message), const SizedBox(height: 12)],
-          TextField(
-            controller: c,
-            autofocus: true,
-            minLines: multiline ? 3 : 1,
-            maxLines: multiline ? 6 : 1,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(hintText: hint),
-          ),
+    builder: (dialog) => TextDiscardGuard(
+      controllers: [c],
+      child: AlertDialog(
+        title: Text(title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (message != null) ...[Text(message), const SizedBox(height: 12)],
+            TextField(
+              controller: c,
+              autofocus: true,
+              minLines: multiline ? 3 : 1,
+              maxLines: multiline ? 6 : 1,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(hintText: hint),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(dialog, c.text), child: Text(action)),
         ],
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancelar')),
-        FilledButton(onPressed: () => Navigator.pop(dialog, c.text), child: Text(action)),
-      ],
     ),
   );
 }

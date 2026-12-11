@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
@@ -99,35 +100,12 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
       _ => 'Añadir pareja',
     };
     final candidates = tree.persons.values.where((p) => p.id != _center).toList()
-      ..sort((a, b) => a.name.compareTo(b.name));
+      ..sort((a, b) => searchKey(a.name).compareTo(searchKey(b.name)));
     final choice = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * 0.75),
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              ListTile(title: Text(title, style: Theme.of(sheet).textTheme.titleLarge)),
-              ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.person_add_alt_1)),
-                title: const Text('Persona nueva'),
-                onTap: () => Navigator.pop(sheet, '__nueva__'),
-              ),
-              const Divider(),
-              for (final p in candidates)
-                ListTile(
-                  leading: PersonAvatar(p),
-                  title: Text(p.name),
-                  subtitle: Text(_years(p)),
-                  onTap: () => Navigator.pop(sheet, p.id),
-                ),
-            ],
-          ),
-        ),
-      ),
+      builder: (sheet) => _RelativeSheet(title: title, candidates: candidates),
     );
     if (choice == null || !mounted) return;
     var other = choice;
@@ -219,66 +197,69 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
     return showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: const Text('Persona nueva'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  controller: given,
-                  autofocus: true,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'Nombre'),
-                ),
-                TextField(
-                  controller: surnames,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'Apellidos (opcional)'),
-                ),
-                const SizedBox(height: 12),
-                GenderChoice(value: gender, onChanged: (g) => setState(() => gender = g)),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.cake_outlined),
-                  label: Text(birth == null ? 'Fecha de nacimiento (opcional)' : fmtDay(birth!)),
-                  onPressed: () async {
-                    final d = await pickDate(context, birth ?? DateTime(1950));
-                    if (d != null) setState(() => birth = d);
-                  },
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Ya no está con nosotros'),
-                  value: deceased,
-                  onChanged: (v) => setState(() => deceased = v),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Quedará solo en el árbol. Si más adelante quieres que use la app, mantenla pulsada '
-                  'y elige «Crear su cuenta en la app».',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
+        builder: (context, setState) => TextDiscardGuard(
+          controllers: [given, surnames],
+          child: AlertDialog(
+            title: const Text('Persona nueva'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: given,
+                    autofocus: true,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(labelText: 'Nombre'),
+                  ),
+                  TextField(
+                    controller: surnames,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(labelText: 'Apellidos (opcional)'),
+                  ),
+                  const SizedBox(height: 12),
+                  GenderChoice(value: gender, onChanged: (g) => setState(() => gender = g)),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.cake_outlined),
+                    label: Text(birth == null ? 'Fecha de nacimiento (opcional)' : fmtDay(birth!)),
+                    onPressed: () async {
+                      final d = await pickDate(context, birth ?? DateTime(1950));
+                      if (d != null) setState(() => birth = d);
+                    },
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Ya no está con nosotros'),
+                    value: deceased,
+                    onChanged: (v) => setState(() => deceased = v),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Quedará solo en el árbol. Si más adelante quieres que use la app, mantenla pulsada '
+                    'y elige «Crear su cuenta en la app».',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
             ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+              FilledButton(
+                onPressed: () {
+                  if (given.text.trim().isEmpty) return;
+                  Navigator.pop(context, (
+                    given: given.text.trim(),
+                    surnames: surnames.text.trim(),
+                    gender: gender,
+                    birth: birth,
+                    deceased: deceased,
+                  ));
+                },
+                child: const Text('Añadir'),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-            FilledButton(
-              onPressed: () {
-                if (given.text.trim().isEmpty) return;
-                Navigator.pop(context, (
-                  given: given.text.trim(),
-                  surnames: surnames.text.trim(),
-                  gender: gender,
-                  birth: birth,
-                  deceased: deceased,
-                ));
-              },
-              child: const Text('Añadir'),
-            ),
-          ],
         ),
       ),
     );
@@ -410,6 +391,11 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
     );
   }
 
+  /// Una llave por persona para saber dónde ha quedado su ficha y unirla con
+  /// líneas a sus padres.
+  final Map<String, GlobalKey> _nodeKeys = {};
+  final _linesKey = GlobalKey();
+
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider).requireValue!;
@@ -444,8 +430,11 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
         final cousins = tree.cousinsOf(_center);
 
         // Cada ficha dice qué es de la persona del centro («Tía», «Primo»…).
+        // Si alguien saliera dos veces, solo la primera lleva llave (y líneas).
+        final shown = <String>{};
         Widget node(Person p, {bool main = false, bool faded = false, String? role}) => _Node(
           p,
+          key: shown.add(p.id) ? _nodeKeys.putIfAbsent(p.id, GlobalKey.new) : null,
           main: main,
           faded: faded,
           role: role == null ? null : kinshipName(role, p.gender),
@@ -464,48 +453,69 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
             constraints: BoxConstraints(minWidth: MediaQuery.sizeOf(context).width),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-              child: Column(
+              child: Stack(
+                key: _linesKey,
                 children: [
-                  if (grandparents.isNotEmpty) ...[
-                    _Generation('Abuelos', [for (final g in grandparents) node(g, role: 'Abuelo')]),
-                    const _Link(),
-                  ],
-                  _Side([
-                    _Generation('Padres', [
-                      for (final p in parents) node(p, role: 'Padre'),
-                      if (parents.length < 2) add('Padre o madre', 'parent'),
-                    ]),
-                    if (uncles.isNotEmpty)
-                      _Generation('Tíos', [for (final t in uncles) node(t, faded: true, role: 'Tío')]),
-                  ]),
-                  const _Link(),
-                  _Side([
-                    _Generation('', [
-                      add('Hermano o hermana', 'sibling'),
-                      for (final s in siblings) node(s, faded: true, role: 'Hermano'),
-                      node(center, main: true),
-                      for (final p in partners) ...[
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 2),
-                          child: Icon(Icons.favorite, color: Color(0xFFB0643F)),
-                        ),
-                        node(p, role: 'Pareja'),
+                  // Debajo de las fichas, una línea de cada persona a cada uno de
+                  // sus padres que esté a la vista.
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: _LinesPainter(
+                        stack: _linesKey,
+                        keys: _nodeKeys,
+                        shown: shown,
+                        parentsOf: (id) => [for (final p in tree.parentsOf(id)) p.id],
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
+                    ),
+                  ),
+                  Column(
+                    children: [
+                      if (grandparents.isNotEmpty) ...[
+                        _Generation('Abuelos', [for (final g in grandparents) node(g, role: 'Abuelo')]),
+                        const _Link(),
                       ],
-                      if (partners.isEmpty) add('Pareja', 'partner'),
-                    ]),
-                    if (cousins.isNotEmpty)
-                      _Generation('Primos', [for (final c in cousins) node(c, faded: true, role: 'Primo')]),
-                  ]),
-                  const _Link(),
-                  _Generation('Hijos', [for (final c in children) node(c, role: 'Hijo'), add('Hijo o hija', 'child')]),
-                  if (grandchildren.isNotEmpty) ...[
-                    const _Link(),
-                    _Generation('Nietos', [for (final g in grandchildren) node(g, role: 'Nieto')]),
-                  ],
-                  const SizedBox(height: 32),
-                  Text(
-                    'Toca a alguien para ver su árbol · mantén pulsado para más opciones · pellizca para acercar',
-                    style: Theme.of(context).textTheme.bodySmall,
+                      _Side([
+                        _Generation('Padres', [
+                          for (final p in parents) node(p, role: 'Padre'),
+                          if (parents.length < 2) add('Padre o madre', 'parent'),
+                        ]),
+                        if (uncles.isNotEmpty)
+                          _Generation('Tíos', [for (final t in uncles) node(t, faded: true, role: 'Tío')]),
+                      ]),
+                      const _Link(),
+                      _Side([
+                        _Generation('', [
+                          add('Hermano o hermana', 'sibling'),
+                          for (final s in siblings) node(s, faded: true, role: 'Hermano'),
+                          node(center, main: true),
+                          for (final p in partners) ...[
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 2),
+                              child: Icon(Icons.favorite, color: Color(0xFFB0643F)),
+                            ),
+                            node(p, role: 'Pareja'),
+                          ],
+                          if (partners.isEmpty) add('Pareja', 'partner'),
+                        ]),
+                        if (cousins.isNotEmpty)
+                          _Generation('Primos', [for (final c in cousins) node(c, faded: true, role: 'Primo')]),
+                      ]),
+                      const _Link(),
+                      _Generation('Hijos', [
+                        for (final c in children) node(c, role: 'Hijo'),
+                        add('Hijo o hija', 'child'),
+                      ]),
+                      if (grandchildren.isNotEmpty) ...[
+                        const _Link(),
+                        _Generation('Nietos', [for (final g in grandchildren) node(g, role: 'Nieto')]),
+                      ],
+                      const SizedBox(height: 32),
+                      Text(
+                        'Toca a alguien para ver su árbol · mantén pulsado para más opciones · pellizca para acercar',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -546,12 +556,19 @@ class _Generation extends StatelessWidget {
         if (label.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              label.toUpperCase(),
-              style: TextStyle(
-                letterSpacing: 1.5,
-                fontWeight: FontWeight.w700,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+            // Con el fondo de la pantalla, para que las líneas pasen por detrás.
+            child: ColoredBox(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text(
+                  label.toUpperCase(),
+                  style: TextStyle(
+                    letterSpacing: 1.5,
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ),
             ),
           ),
@@ -593,21 +610,85 @@ class _Side extends StatelessWidget {
 class _Link extends StatelessWidget {
   const _Link();
 
+  // Solo el hueco entre generaciones: las líneas las dibuja [_LinesPainter].
   @override
-  Widget build(BuildContext context) => Container(
-    width: 3,
-    height: 28,
-    margin: const EdgeInsets.symmetric(vertical: 6),
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.outlineVariant,
-      borderRadius: BorderRadius.circular(2),
-    ),
-  );
+  Widget build(BuildContext context) => const SizedBox(height: 40);
+}
+
+/// Dibuja, de cada padre o madre a su hijo, una línea en escuadra: baja
+/// desde debajo de la ficha del padre, cruza y entra por arriba en la del
+/// hijo. Las posiciones se leen de las fichas ya colocadas.
+class _LinesPainter extends CustomPainter {
+  _LinesPainter({
+    required this.stack,
+    required this.keys,
+    required this.shown,
+    required this.parentsOf,
+    required this.color,
+  });
+  final GlobalKey stack;
+  final Map<String, GlobalKey> keys;
+
+  /// Quién tiene ficha a la vista (se llena al construir las fichas, antes
+  /// de pintar).
+  final Set<String> shown;
+  final List<String> Function(String id) parentsOf;
+  final Color color;
+
+  Rect? _rect(String id, RenderBox origin) {
+    final box = keys[id]?.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero, ancestor: origin) & box.size;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final origin = stack.currentContext?.findRenderObject();
+    if (origin is! RenderBox) return;
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    final links = [
+      for (final child in shown)
+        for (final parent in parentsOf(child))
+          if (shown.contains(parent)) (parent, child),
+    ];
+    // Los padres de un mismo hijo se juntan a la misma altura, aunque sus
+    // fichas no midan lo mismo.
+    final lowest = <String, double>{};
+    for (final (parent, child) in links) {
+      final a = _rect(parent, origin);
+      if (a != null) lowest[child] = math.max(lowest[child] ?? a.bottom, a.bottom);
+    }
+    for (final (parent, child) in links) {
+      final a = _rect(parent, origin);
+      final b = _rect(child, origin);
+      if (a == null || b == null || b.top <= a.bottom) continue;
+      final from = a.bottomCenter;
+      final to = b.topCenter;
+      // El codo, en el hueco que hay bajo la fila de los padres.
+      final elbow = math.min(lowest[child]! + 18, to.dy - 6);
+      canvas.drawPath(
+        Path()
+          ..moveTo(from.dx, from.dy)
+          ..lineTo(from.dx, elbow)
+          ..lineTo(to.dx, elbow)
+          ..lineTo(to.dx, to.dy),
+        paint,
+      );
+    }
+  }
+
+  // Las fichas pueden moverse sin que cambie nada de esto: se repinta siempre.
+  @override
+  bool shouldRepaint(_LinesPainter old) => true;
 }
 
 class _Node extends StatelessWidget {
   const _Node(
     this.person, {
+    super.key,
     required this.onTap,
     required this.onLongPress,
     this.main = false,
@@ -707,6 +788,86 @@ class _AddNode extends StatelessWidget {
               style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w600),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Hoja para elegir el pariente: «Persona nueva» y, debajo, quien ya está en
+/// el árbol, con un buscador (en árboles grandes la lista es muy larga).
+class _RelativeSheet extends StatefulWidget {
+  const _RelativeSheet({required this.title, required this.candidates});
+  final String title;
+  final List<Person> candidates;
+
+  @override
+  State<_RelativeSheet> createState() => _RelativeSheetState();
+}
+
+class _RelativeSheetState extends State<_RelativeSheet> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final found = widget.candidates.where((p) => personMatches(p, _q)).toList();
+    final media = MediaQuery.of(context);
+    return Padding(
+      // Que el teclado no tape la lista.
+      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+      child: SafeArea(
+        child: SizedBox(
+          height: (media.size.height - media.viewInsets.bottom - media.padding.top - 48).clamp(
+            240.0,
+            media.size.height * 0.75,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ListTile(title: Text(widget.title, style: Theme.of(context).textTheme.titleLarge)),
+              ListTile(
+                leading: const CircleAvatar(child: Icon(Icons.person_add_alt_1)),
+                title: const Text('Persona nueva'),
+                onTap: () => Navigator.pop(context, '__nueva__'),
+              ),
+              if (widget.candidates.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: TextField(
+                    textInputAction: TextInputAction.search,
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      labelText: 'O busca a alguien del árbol',
+                      hintText: 'Nombre o apellido',
+                    ),
+                    onChanged: (v) => setState(() => _q = v),
+                  ),
+                ),
+              Expanded(
+                child: found.isEmpty && _q.trim().isNotEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          'No hay nadie en el árbol con «${_q.trim()}». Si es alguien nuevo, toca «Persona nueva».',
+                          textAlign: TextAlign.center,
+                        ),
+                      )
+                    : ListView.builder(
+                        itemCount: found.length,
+                        itemBuilder: (_, i) {
+                          final p = found[i];
+                          final years = _years(p);
+                          return ListTile(
+                            leading: PersonAvatar(p),
+                            title: Text(p.name),
+                            subtitle: years.isEmpty ? null : Text(years),
+                            onTap: () => Navigator.pop(context, p.id),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
     );

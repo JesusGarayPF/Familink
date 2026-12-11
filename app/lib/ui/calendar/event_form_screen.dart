@@ -113,13 +113,11 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     if (mounted) Navigator.pop(context);
   }
 
-  @override
-  bool get _dirty {
-    final e = widget.event;
-    String t(TextEditingController c) => c.text.trim();
-    if (e == null) return t(_title).isNotEmpty || t(_location).isNotEmpty || t(_notes).isNotEmpty;
-    return t(_title) != e.title || t(_location) != (e.location ?? '') || t(_notes) != (e.notes ?? '');
-  }
+  final _changes = FormChanges();
+
+  /// Cualquier cambio cuenta: textos, fecha, hora, todo el día, votación e invitados.
+  bool get _dirty =>
+      _changes.dirty([_title, _location, _notes, _date, _time, _allDay, _poll, _options.join(','), _invitees]);
 
   @override
   Widget build(BuildContext context) {

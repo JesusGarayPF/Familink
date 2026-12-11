@@ -139,6 +139,7 @@ class _SpecialDateFormScreenState extends ConsumerState<SpecialDateFormScreen> {
   late bool _knowYear = widget.date == null ? false : widget.date!.year != null;
   late Set<String>? _who = widget.date == null ? null : specialVisibleTo(widget.date!);
   bool _saving = false;
+  final _changes = FormChanges();
 
   Future<void> _pickDay() async {
     final d = await showDatePicker(
@@ -192,10 +193,7 @@ class _SpecialDateFormScreenState extends ConsumerState<SpecialDateFormScreen> {
   @override
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
-    final d = widget.date;
-    final dirty = d == null
-        ? _title.text.trim().isNotEmpty || _note.text.trim().isNotEmpty
-        : _title.text.trim() != d.title || _note.text.trim() != (d.note ?? '');
+    final dirty = _changes.dirty([_title, _note, _icon, _day, _knowYear, _who]);
     return DiscardGuard(
       dirty: dirty && !_saving,
       child: Scaffold(

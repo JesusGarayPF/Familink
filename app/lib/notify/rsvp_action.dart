@@ -2,7 +2,9 @@
 // sin abrir la app. Android lo ejecuta aparte de la app (otro isolate), por
 // eso abre su propia conexión a la base de datos; la respuesta viaja a los
 // demás en la siguiente sincronización.
-import 'package:flutter/foundation.dart';
+import 'dart:ui' show DartPluginRegistrant;
+
+import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../data/database.dart';
@@ -51,7 +53,12 @@ Future<bool> answerFromNotification(NotificationResponse r, {AppRepository? repo
   return true;
 }
 
+/// Android lo llama en un proceso aparte, sin la app: hay que registrar los
+/// complementos (el que dice dónde está la base de datos, entre otros) y
+/// esperar a que se guarde la respuesta antes de terminar.
 @pragma('vm:entry-point')
-void notificationBackgroundAction(NotificationResponse r) {
-  answerFromNotification(r);
+Future<void> notificationBackgroundAction(NotificationResponse r) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  DartPluginRegistrant.ensureInitialized();
+  await answerFromNotification(r);
 }

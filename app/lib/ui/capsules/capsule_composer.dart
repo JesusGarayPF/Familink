@@ -19,7 +19,8 @@ class CapsuleComposer extends ConsumerStatefulWidget {
 class _CapsuleComposerState extends ConsumerState<CapsuleComposer> {
   late final _title = TextEditingController(text: widget.existing?.capsule.title);
   late final _message = TextEditingController(text: widget.existing?.capsule.message);
-  late DateTime _opensAt = widget.existing?.capsule.opensAt ?? DateTime(DateTime.now().year + 1, DateTime.now().month, DateTime.now().day);
+  late DateTime _opensAt =
+      widget.existing?.capsule.opensAt ?? DateTime(DateTime.now().year + 1, DateTime.now().month, DateTime.now().day);
   late final List<MediaFile> _media = [...?widget.existing?.media];
   late final Set<String> _recipients = {...?widget.existing?.recipients.map((p) => p.id)};
   bool _busy = false;
@@ -43,7 +44,9 @@ class _CapsuleComposerState extends ConsumerState<CapsuleComposer> {
   Future<void> _save() async {
     setState(() => _busy = true);
     final s = ref.read(sessionProvider).requireValue!;
-    await ref.read(repoProvider).saveCapsule(
+    await ref
+        .read(repoProvider)
+        .saveCapsule(
           s,
           id: widget.existing?.capsule.id,
           title: _title.text.trim(),
@@ -57,9 +60,18 @@ class _CapsuleComposerState extends ConsumerState<CapsuleComposer> {
     showMessage(context, 'Cápsula guardada. Se abrirá el ${fmtDay(_opensAt)}.');
   }
 
+  final _changes = FormChanges();
+
   @override
-  Widget build(BuildContext context) {
-    final persons = (ref.watch(personsProvider).value ?? const <PersonView>[]).where((p) => !p.person.deceased).toList();
+  Widget build(BuildContext context) => DiscardGuard(
+    dirty: _changes.dirty([_title, _message, _opensAt, _media.map((m) => m.id).join(','), _recipients]),
+    child: _form(context),
+  );
+
+  Widget _form(BuildContext context) {
+    final persons = (ref.watch(personsProvider).value ?? const <PersonView>[])
+        .where((p) => !p.person.deceased)
+        .toList();
     final now = DateTime.now();
     // Atajo: cuando un menor de la familia cumpla 18.
     final eighteens = [
@@ -182,7 +194,8 @@ class _CapsuleComposerState extends ConsumerState<CapsuleComposer> {
                   avatar: PersonAvatar(pv.person, radius: 10),
                   label: Text(displayName(pv.person)),
                   selected: _recipients.contains(pv.person.id),
-                  onSelected: (v) => setState(() => v ? _recipients.add(pv.person.id) : _recipients.remove(pv.person.id)),
+                  onSelected: (v) =>
+                      setState(() => v ? _recipients.add(pv.person.id) : _recipients.remove(pv.person.id)),
                 ),
             ],
           ),

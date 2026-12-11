@@ -30,7 +30,8 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
 
   Future<void> _pickPhoto() async {
     final f = await pickAndCropPhoto(context, title: 'Foto del grupo');
-    if (f != null && mounted) setState(() {
+    if (f != null && mounted)
+      setState(() {
         _newPhoto = f;
         _photo = f.path;
       });
@@ -56,8 +57,13 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
     }
   }
 
+  final _changes = FormChanges();
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      DiscardGuard(dirty: _changes.dirty([_title, _emoji, _members, _photo]), child: _form(context));
+
+  Widget _form(BuildContext context) {
     final me = ref.watch(sessionProvider).requireValue!.person.id;
     final persons = (ref.watch(personsProvider).value ?? const [])
         .where((p) => !p.person.deceased && !p.person.treeOnly && p.person.id != me)
@@ -134,7 +140,8 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
               secondary: PersonAvatar(pv.person),
               title: Text(displayName(pv.person)),
               value: _members.contains(pv.person.id),
-              onChanged: (on) => setState(() => on == true ? _members.add(pv.person.id) : _members.remove(pv.person.id)),
+              onChanged: (on) =>
+                  setState(() => on == true ? _members.add(pv.person.id) : _members.remove(pv.person.id)),
             ),
           const SizedBox(height: 16),
           const Text(

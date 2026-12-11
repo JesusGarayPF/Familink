@@ -72,6 +72,8 @@ class _PersonFormScreenState extends ConsumerState<PersonFormScreen> {
   /// cumpleaños no sale en el calendario si no se enciende.
   bool _showBirthday = false;
 
+  final _changes = FormChanges();
+
   @override
   void initState() {
     super.initState();
@@ -116,72 +118,86 @@ class _PersonFormScreenState extends ConsumerState<PersonFormScreen> {
   @override
   Widget build(BuildContext context) {
     final isMe = widget.existing?.person.id == ref.watch(sessionProvider).requireValue!.person.id;
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.existing == null ? 'Añadir persona' : 'Editar ficha')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          TextField(
-            controller: _given,
-            autofocus: widget.existing == null,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Nombre'),
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _name,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Apellidos (opcional)'),
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 16),
-          GenderChoice(value: _genderChoice, onChanged: (g) => setState(() => _genderChoice = g)),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _nickname,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(
-              labelText: 'Cómo le llamáis (opcional)',
-              hintText: 'Abuela Carmen, Sofi…',
+    final dirty = _changes.dirty([
+      _given,
+      _name,
+      _genderChoice,
+      _nickname,
+      _birth,
+      _guardian,
+      _showBirthday,
+      _deceased,
+    ]);
+    return DiscardGuard(
+      dirty: dirty,
+      child: Scaffold(
+        appBar: AppBar(title: Text(widget.existing == null ? 'Añadir persona' : 'Editar ficha')),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            TextField(
+              controller: _given,
+              autofocus: widget.existing == null,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Nombre'),
+              onChanged: (_) => setState(() {}),
             ),
-          ),
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.cake_outlined),
-            label: Text(_birth == null ? 'Fecha de nacimiento (opcional)' : 'Nació el ${fmtDay(_birth!)}'),
-            onPressed: () async {
-              final d = await pickDate(context, _birth ?? DateTime(1990), help: 'Fecha de nacimiento');
-              if (d != null) setState(() => _birth = d);
-            },
-          ),
-          const SizedBox(height: 8),
-          if (!isMe) ...[
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Es menor y soy su tutor/a'),
-              value: _guardian,
-              onChanged: (v) => setState(() => _guardian = v),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _name,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Apellidos (opcional)'),
+              onChanged: (_) => setState(() {}),
             ),
-            if (widget.existing == null && !_deceased)
+            const SizedBox(height: 16),
+            GenderChoice(value: _genderChoice, onChanged: (g) => setState(() => _genderChoice = g)),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _nickname,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                labelText: 'Cómo le llamáis (opcional)',
+                hintText: 'Abuela Carmen, Sofi…',
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.cake_outlined),
+              label: Text(_birth == null ? 'Fecha de nacimiento (opcional)' : 'Nació el ${fmtDay(_birth!)}'),
+              onPressed: () async {
+                final d = await pickDate(context, _birth ?? DateTime(1990), help: 'Fecha de nacimiento');
+                if (d != null) setState(() => _birth = d);
+              },
+            ),
+            const SizedBox(height: 8),
+            if (!isMe) ...[
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Su cumpleaños en el calendario'),
-                subtitle: const Text('Avisará a la familia ese día'),
-                value: _showBirthday,
-                onChanged: (v) => setState(() => _showBirthday = v),
+                title: const Text('Es menor y soy su tutor/a'),
+                value: _guardian,
+                onChanged: (v) => setState(() => _guardian = v),
               ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Ya no está con nosotros'),
-              subtitle: const Text('Su ficha se conserva como recuerdo, sin avisos de cumpleaños.'),
-              value: _deceased,
-              onChanged: (v) => setState(() => _deceased = v),
-            ),
+              if (widget.existing == null && !_deceased)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Su cumpleaños en el calendario'),
+                  subtitle: const Text('Avisará a la familia ese día'),
+                  value: _showBirthday,
+                  onChanged: (v) => setState(() => _showBirthday = v),
+                ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Ya no está con nosotros'),
+                subtitle: const Text('Su ficha se conserva como recuerdo, sin avisos de cumpleaños.'),
+                value: _deceased,
+                onChanged: (v) => setState(() => _deceased = v),
+              ),
+            ],
+            const SizedBox(height: 24),
+            FilledButton(onPressed: _given.text.trim().isEmpty ? null : _save, child: const Text('Guardar')),
           ],
-          const SizedBox(height: 24),
-          FilledButton(onPressed: _given.text.trim().isEmpty ? null : _save, child: const Text('Guardar')),
-        ],
+        ),
       ),
     );
   }

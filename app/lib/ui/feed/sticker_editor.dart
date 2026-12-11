@@ -8,6 +8,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -126,8 +127,15 @@ class _StickerEditorScreenState extends ConsumerState<StickerEditorScreen> {
     _focus = clampFocus(_image!, _zoom, _focus);
   });
 
+  final _changes = FormChanges();
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DiscardGuard(
+    dirty: _changes.dirty([_text, _round, _zoom, _focus, _color, _textAt, _textScale, _textAngle]),
+    child: _form(context),
+  );
+
+  Widget _form(BuildContext context) {
     final k = Tokens.of(context);
     final cameraOk = !Platform.isWindows;
     const previewSide = 260.0;
@@ -154,27 +162,38 @@ class _StickerEditorScreenState extends ConsumerState<StickerEditorScreen> {
                       label:
                           'Vista previa. Pellizca para ampliar y arrastra para elegir la parte de la foto. '
                           'Arrastra el texto para moverlo; con dos dedos sobre él, agrándalo o gíralo.',
-                      child: GestureDetector(
-                        onScaleStart: (d) {
-                          _zoomAtStart = _zoom;
-                          _textScaleAtStart = _textScale;
-                          _textAngleAtStart = _textAngle;
-                          // Si el dedo empieza sobre el texto, se mueve el texto; si no, la foto.
-                          _movingText = hitsStickerText(const Size.square(previewSide), _style, d.localFocalPoint);
-                        },
-                        onScaleUpdate: (d) {
-                          if (_movingText) {
-                            setState(() {
-                              _textAt = clampTextAt(_textAt + d.focalPointDelta / previewSide);
-                              if (d.pointerCount > 1) {
-                                _textScale = (_textScaleAtStart * d.scale).clamp(minTextScale, maxTextScale);
-                                _textAngle = normalizeAngle(_textAngleAtStart + d.rotation);
+                      // La vista previa se queda el gesto desde el primer toque: si no,
+                      // un arrastre algo vertical movía la pantalla en vez del texto o la foto.
+                      child: RawGestureDetector(
+                        gestures: {
+                          _EagerScale: GestureRecognizerFactoryWithHandlers<_EagerScale>(_EagerScale.new, (r) {
+                            r
+                              ..onStart = (d) {
+                                _zoomAtStart = _zoom;
+                                _textScaleAtStart = _textScale;
+                                _textAngleAtStart = _textAngle;
+                                // Si el dedo empieza sobre el texto, se mueve el texto; si no, la foto.
+                                _movingText = hitsStickerText(
+                                  const Size.square(previewSide),
+                                  _style,
+                                  d.localFocalPoint,
+                                );
                               }
-                            });
-                            return;
-                          }
-                          if (d.pointerCount > 1) _setZoom(_zoomAtStart * d.scale);
-                          _pan(d.focalPointDelta, previewSide);
+                              ..onUpdate = (d) {
+                                if (_movingText) {
+                                  setState(() {
+                                    _textAt = clampTextAt(_textAt + d.focalPointDelta / previewSide);
+                                    if (d.pointerCount > 1) {
+                                      _textScale = (_textScaleAtStart * d.scale).clamp(minTextScale, maxTextScale);
+                                      _textAngle = normalizeAngle(_textAngleAtStart + d.rotation);
+                                    }
+                                  });
+                                  return;
+                                }
+                                if (d.pointerCount > 1) _setZoom(_zoomAtStart * d.scale);
+                                _pan(d.focalPointDelta, previewSide);
+                              };
+                          }),
                         },
                         child: CustomPaint(
                           painter: _StickerPainter(_image!, _style),
@@ -531,4 +550,13 @@ class _StickerPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_StickerPainter old) => true;
+}
+
+/// Pellizcar y arrastrar que gana enseguida a la lista de la pantalla.
+class _EagerScale extends ScaleGestureRecognizer {
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    resolvePointer(event.pointer, GestureDisposition.accepted);
+  }
 }

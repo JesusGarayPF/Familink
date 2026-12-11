@@ -32,13 +32,16 @@ class _ListScreenState extends ConsumerState<ListScreen> {
     final c = TextEditingController(text: l.title);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Cambiar nombre'),
-        content: TextField(controller: c, autofocus: true),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Guardar')),
-        ],
+      builder: (context) => TextDiscardGuard(
+        controllers: [c],
+        child: AlertDialog(
+          title: const Text('Cambiar nombre'),
+          content: TextField(controller: c, autofocus: true),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Guardar')),
+          ],
+        ),
       ),
     );
     if (ok == true && c.text.trim().isNotEmpty) await ref.read(repoProvider).renameList(l.id, c.text.trim());
@@ -51,45 +54,47 @@ class _ListScreenState extends ConsumerState<ListScreen> {
     final repo = ref.read(repoProvider);
     final result = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(wishes ? 'Editar deseo' : 'Editar'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: body,
-              autofocus: true,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(labelText: wishes ? 'Qué te gustaría' : 'Texto'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: note,
-              minLines: 1,
-              maxLines: 4,
-              decoration: InputDecoration(
-                labelText: wishes ? 'Detalles (talla, color, dónde comprarlo…)' : 'Nota (opcional)',
+      builder: (context) => TextDiscardGuard(
+        controllers: [body, note],
+        child: AlertDialog(
+          title: Text(wishes ? 'Editar deseo' : 'Editar'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: body,
+                autofocus: true,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(labelText: wishes ? 'Qué te gustaría' : 'Texto'),
               ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: note,
+                minLines: 1,
+                maxLines: 4,
+                decoration: InputDecoration(
+                  labelText: wishes ? 'Detalles (talla, color, dónde comprarlo…)' : 'Nota (opcional)',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton.icon(
+              onPressed: () => Navigator.pop(context, 'delete'),
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Borrar'),
+              style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
             ),
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(context, 'save'), child: const Text('Guardar')),
           ],
         ),
-        actions: [
-          TextButton.icon(
-            onPressed: () => Navigator.pop(context, 'delete'),
-            icon: const Icon(Icons.delete_outline),
-            label: const Text('Borrar'),
-            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
-          ),
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(context, 'save'), child: const Text('Guardar')),
-        ],
       ),
     );
     if (result == 'save' && body.text.trim().isNotEmpty) {
-      await repo.updateItem(item.copyWith(
-        body: body.text.trim(),
-        note: Value(note.text.trim().isEmpty ? null : note.text.trim()),
-      ));
+      await repo.updateItem(
+        item.copyWith(body: body.text.trim(), note: Value(note.text.trim().isEmpty ? null : note.text.trim())),
+      );
     } else if (result == 'delete') {
       await repo.deleteItem(item.id);
       if (mounted) showMessage(context, 'Borrado', onUndo: () => repo.restoreItem(item.id));
@@ -129,14 +134,20 @@ class _ListScreenState extends ConsumerState<ListScreen> {
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider).requireValue!;
-    final persons = {for (final pv in ref.watch(personsProvider).value ?? const <PersonView>[]) pv.person.id: pv.person};
+    final persons = {
+      for (final pv in ref.watch(personsProvider).value ?? const <PersonView>[]) pv.person.id: pv.person,
+    };
     final repo = ref.read(repoProvider);
 
     return ref.watch(listProvider(widget.listId)).ui((detail) {
       if (detail == null) {
         return Scaffold(
           appBar: AppBar(),
-          body: const EmptyState(icon: Icons.inventory_2_outlined, title: 'Ya no está', message: 'Esta lista se ha borrado.'),
+          body: const EmptyState(
+            icon: Icons.inventory_2_outlined,
+            title: 'Ya no está',
+            message: 'Esta lista se ha borrado.',
+          ),
         );
       }
       final l = detail.list;
@@ -157,8 +168,11 @@ class _ListScreenState extends ConsumerState<ListScreen> {
                   case 'clear':
                     await repo.clearDone(l.id);
                   case 'delete':
-                    final ok = await confirmAction(context,
-                        title: '¿Borrar la lista?', message: 'Desaparecerá para toda la familia.');
+                    final ok = await confirmAction(
+                      context,
+                      title: '¿Borrar la lista?',
+                      message: 'Desaparecerá para toda la familia.',
+                    );
                     if (!ok || !context.mounted) return;
                     await repo.deleteList(session, l.id);
                     if (!context.mounted) return;
@@ -223,7 +237,8 @@ class _ListScreenState extends ConsumerState<ListScreen> {
                                     reservedBy: persons[item.reservedByPersonId],
                                     mine: item.reservedByPersonId == session.person.id,
                                     onReserve: (v) => repo.updateItem(
-                                        item.copyWith(reservedByPersonId: Value(v ? session.person.id : null))),
+                                      item.copyWith(reservedByPersonId: Value(v ? session.person.id : null)),
+                                    ),
                                     onEdit: iAmOwner || item.createdByMembershipId == session.membership.id
                                         ? () => _editItem(item, wishes: true)
                                         : null,
@@ -305,9 +320,9 @@ class _ItemTile extends StatelessWidget {
       title: AnimatedDefaultTextStyle(
         duration: const Duration(milliseconds: 200),
         style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-              decoration: item.done ? TextDecoration.lineThrough : null,
-              color: item.done ? scheme.onSurfaceVariant : null,
-            ),
+          decoration: item.done ? TextDecoration.lineThrough : null,
+          color: item.done ? scheme.onSurfaceVariant : null,
+        ),
         child: Text(item.body),
       ),
       subtitle: item.note == null ? null : Text(item.note!),
@@ -364,10 +379,10 @@ class _WishTile extends StatelessWidget {
       trailing: iAmOwner
           ? IconButton(tooltip: 'Editar o borrar', icon: const Icon(Icons.edit_outlined), onPressed: onEdit)
           : (!reserved
-              ? FilledButton.tonal(onPressed: () => onReserve(true), child: const Text('Lo regalo yo'))
-              : (mine
-                  ? TextButton(onPressed: () => onReserve(false), child: const Text('Liberar'))
-                  : const Icon(Icons.lock_outline))),
+                ? FilledButton.tonal(onPressed: () => onReserve(true), child: const Text('Lo regalo yo'))
+                : (mine
+                      ? TextButton(onPressed: () => onReserve(false), child: const Text('Liberar'))
+                      : const Icon(Icons.lock_outline))),
     );
   }
 }

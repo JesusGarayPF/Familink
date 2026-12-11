@@ -20,9 +20,11 @@ Future<void> newListDialog(BuildContext context, WidgetRef ref, {String? eventId
   final templates = eventId == null ? _templates : _eventTemplates;
   final c = TextEditingController(text: eventId == null ? '' : _eventTemplates.first);
   final title = await showDialog<String>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => TextDiscardGuard(
+        controllers: [c],
+        child: AlertDialog(
           title: const Text('Nueva lista'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -40,8 +42,7 @@ Future<void> newListDialog(BuildContext context, WidgetRef ref, {String? eventId
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  for (final t in templates)
-                    ActionChip(label: Text(t), onPressed: () => setState(() => c.text = t)),
+                  for (final t in templates) ActionChip(label: Text(t), onPressed: () => setState(() => c.text = t)),
                 ],
               ),
             ],
@@ -52,7 +53,8 @@ Future<void> newListDialog(BuildContext context, WidgetRef ref, {String? eventId
           ],
         ),
       ),
-    );
+    ),
+  );
   if (title == null || title.trim().isEmpty) return;
   final s = ref.read(sessionProvider).requireValue!;
   final id = await ref.read(repoProvider).createList(s, title.trim(), eventId: eventId);
@@ -64,9 +66,11 @@ Future<void> openWishes(BuildContext context, WidgetRef ref, Person owner) async
   final s = ref.read(sessionProvider).requireValue!;
   final lists = ref.read(listsProvider).value ?? const <ListSummary>[];
   final existing = lists.where((l) => l.isWishes && l.list.ownerPersonId == owner.id).firstOrNull;
-  final id = existing?.list.id ??
-      await ref.read(repoProvider).createList(s, 'Deseos de ${displayName(owner)}',
-          kind: 'wishes', ownerPersonId: owner.id);
+  final id =
+      existing?.list.id ??
+      await ref
+          .read(repoProvider)
+          .createList(s, 'Deseos de ${displayName(owner)}', kind: 'wishes', ownerPersonId: owner.id);
   if (context.mounted) openList(context, id);
 }
 
@@ -114,7 +118,8 @@ class ListsScreen extends ConsumerWidget {
               padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text('Cada uno apunta lo que le gustaría. Los demás reservan el regalo sin que se entere.'),
             ),
-            for (final l in wishes) WishCard(l, isMine: l.list.ownerPersonId == session.person.id, onTap: () => openList(context, l.list.id)),
+            for (final l in wishes)
+              WishCard(l, isMine: l.list.ownerPersonId == session.person.id, onTap: () => openList(context, l.list.id)),
             SectionTitle(
               'Amigo invisible',
               trailing: TextButton.icon(
@@ -137,7 +142,12 @@ class ListsScreen extends ConsumerWidget {
 }
 
 class ListCard extends StatelessWidget {
-  const ListCard(this.s, {super.key, required this.onTap, this.margin = const EdgeInsets.symmetric(horizontal: 12, vertical: 5)});
+  const ListCard(
+    this.s, {
+    super.key,
+    required this.onTap,
+    this.margin = const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+  });
   final ListSummary s;
   final VoidCallback onTap;
   final EdgeInsetsGeometry margin;
@@ -220,10 +230,14 @@ class WishCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(isMine ? 'Mis deseos' : s.list.title,
-                          style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-                      Text(s.total == 1 ? '1 deseo' : '${s.total} deseos',
-                          style: const TextStyle(color: Colors.white70)),
+                      Text(
+                        isMine ? 'Mis deseos' : s.list.title,
+                        style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+                      ),
+                      Text(
+                        s.total == 1 ? '1 deseo' : '${s.total} deseos',
+                        style: const TextStyle(color: Colors.white70),
+                      ),
                     ],
                   ),
                 ),

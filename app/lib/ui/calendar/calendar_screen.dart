@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
-import '../components.dart';
 import '../design.dart';
 import '../family/person_screen.dart';
 import '../lists/lists_screen.dart';

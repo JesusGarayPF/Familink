@@ -63,28 +63,31 @@ Future<void> proposeQuestion(BuildContext context, WidgetRef ref) async {
   final c = TextEditingController();
   final ok = await showDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Proponer una pregunta'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Saldrá un lunes, cuando le toque.'),
-          const SizedBox(height: 12),
-          TextField(
-            controller: c,
-            autofocus: true,
-            minLines: 2,
-            maxLines: 4,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(hintText: '¿Cuál es tu recuerdo favorito del pueblo?'),
-          ),
+    builder: (context) => TextDiscardGuard(
+      controllers: [c],
+      child: AlertDialog(
+        title: const Text('Proponer una pregunta'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Saldrá un lunes, cuando le toque.'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: c,
+              autofocus: true,
+              minLines: 2,
+              maxLines: 4,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(hintText: '¿Cuál es tu recuerdo favorito del pueblo?'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Proponer')),
         ],
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Proponer')),
-      ],
     ),
   );
   if (ok != true || c.text.trim().isEmpty) return;
@@ -218,6 +221,19 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Respuesta a medio escribir (o con foto): preguntar antes de salir.
+    final form = _form(context);
+    return ListenableBuilder(
+      listenable: _answer,
+      builder: (_, _) => DiscardGuard(
+        dirty: !_sending && (_answer.text.trim().isNotEmpty || _photo != null),
+        title: '¿Descartar tu respuesta?',
+        child: form,
+      ),
+    );
+  }
+
+  Widget _form(BuildContext context) {
     final session = ref.watch(sessionProvider).requireValue!;
     final proposals = ref.watch(proposalCountProvider).value ?? 0;
     final t = Theme.of(context).textTheme;

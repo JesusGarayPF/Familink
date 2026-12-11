@@ -73,13 +73,16 @@ class FamilyScreen extends ConsumerWidget {
     final c = TextEditingController(text: s.family.name);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Nombre de la familia'),
-        content: TextField(controller: c, autofocus: true, textCapitalization: TextCapitalization.words),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Guardar')),
-        ],
+      builder: (context) => TextDiscardGuard(
+        controllers: [c],
+        child: AlertDialog(
+          title: const Text('Nombre de la familia'),
+          content: TextField(controller: c, autofocus: true, textCapitalization: TextCapitalization.words),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Guardar')),
+          ],
+        ),
       ),
     );
     if (ok == true && c.text.trim().isNotEmpty) {
@@ -95,7 +98,11 @@ class FamilyScreen extends ConsumerWidget {
         title: Text(session.family.name),
         actions: [
           if (session.isAdmin)
-            IconButton(tooltip: 'Cambiar nombre', icon: const Icon(Icons.edit_outlined), onPressed: () => _rename(context, ref, session)),
+            IconButton(
+              tooltip: 'Cambiar nombre',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => _rename(context, ref, session),
+            ),
           IconButton(
             tooltip: 'Ajustes',
             icon: const Icon(Icons.settings_outlined),
@@ -105,11 +112,12 @@ class FamilyScreen extends ConsumerWidget {
       ),
       floatingActionButton: AboveNav(
         child: FloatingActionButton.extended(
-        heroTag: 'nueva-persona',
-        icon: const Icon(Icons.person_add_alt_1_outlined),
-        label: const Text('Añadir persona'),
-        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PersonFormScreen())),
-      )),
+          heroTag: 'nueva-persona',
+          icon: const Icon(Icons.person_add_alt_1_outlined),
+          label: const Text('Añadir persona'),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PersonFormScreen())),
+        ),
+      ),
       body: ref.watch(personsProvider).ui((persons) {
         final admins = persons.where((p) => p.isAdmin).length;
         final me = session.person;
@@ -122,8 +130,8 @@ class FamilyScreen extends ConsumerWidget {
               child: Card(
                 margin: EdgeInsets.zero,
                 child: InkWell(
-                  onTap: () => Navigator.push(
-                      context, MaterialPageRoute(builder: (_) => PersonScreen(personId: me.id))),
+                  onTap: () =>
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => PersonScreen(personId: me.id))),
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Row(
@@ -134,8 +142,10 @@ class FamilyScreen extends ConsumerWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(me.name,
-                                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.2)),
+                              Text(
+                                me.name,
+                                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.2),
+                              ),
                               const SizedBox(height: 2),
                               Text('Ver mi perfil y mi muro', style: mono(13, Tokens.of(context).textSoft)),
                             ],

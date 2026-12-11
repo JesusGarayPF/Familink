@@ -68,7 +68,7 @@ Future<void> mergeWithPicker(BuildContext context, WidgetRef ref, Person p) asyn
       .toSet();
   if (!context.mounted) return;
   final others = tree.persons.values.where((o) => o.id != p.id).toList()
-    ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    ..sort((a, b) => searchKey(a.name).compareTo(searchKey(b.name)));
   final other = await showDialog<Person>(
     context: context,
     builder: (d) => _PersonPicker(others: others, title: '¿Con quién es la misma persona que «${p.name}»?'),
@@ -78,7 +78,9 @@ Future<void> mergeWithPicker(BuildContext context, WidgetRef ref, Person p) asyn
     showMessage(context, 'Las dos fichas tienen cuenta en la app: no se pueden unir');
     return;
   }
-  final keep = members.contains(other.id) ? other : p;
+  // Queda la que tiene cuenta; si ninguna, la que está en la familia de la
+  // app (y no solo en el árbol); si no, la que se mantuvo pulsada.
+  final keep = members.contains(other.id) || (!members.contains(p.id) && p.treeOnly && !other.treeOnly) ? other : p;
   final gone = keep == p ? other : p;
   final ok = await confirmAction(
     context,
@@ -107,8 +109,7 @@ class _PersonPickerState extends State<_PersonPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final q = _q.toLowerCase();
-    final list = widget.others.where((o) => q.isEmpty || o.name.toLowerCase().contains(q)).take(60).toList();
+    final list = widget.others.where((o) => personMatches(o, _q)).take(60).toList();
     return AlertDialog(
       title: Text(widget.title),
       content: SizedBox(

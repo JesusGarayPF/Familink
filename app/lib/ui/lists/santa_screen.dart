@@ -23,32 +23,42 @@ Future<void> createSanta(BuildContext context, WidgetRef ref, {FamilyEvent? even
   final budget = TextEditingController();
   final ok = await showDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Organizar un amigo invisible'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(controller: title, decoration: const InputDecoration(labelText: 'Nombre')),
-          const SizedBox(height: 12),
-          TextField(
-            controller: budget,
-            decoration: const InputDecoration(labelText: 'Presupuesto (opcional)', hintText: 'Unos 20 €'),
-          ),
+    builder: (context) => TextDiscardGuard(
+      controllers: [title, budget],
+      child: AlertDialog(
+        title: const Text('Organizar un amigo invisible'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: title,
+              decoration: const InputDecoration(labelText: 'Nombre'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: budget,
+              decoration: const InputDecoration(labelText: 'Presupuesto (opcional)', hintText: 'Unos 20 €'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Crear')),
         ],
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Crear')),
-      ],
     ),
   );
   if (ok != true || title.text.trim().isEmpty) return;
   final s = ref.read(sessionProvider).requireValue!;
-  final id = await ref.read(repoProvider).createSanta(s,
-      title: title.text.trim(),
-      budget: budget.text.trim().isEmpty ? null : budget.text.trim(),
-      exchangeDate: event?.startsAt,
-      eventId: event?.id);
+  final id = await ref
+      .read(repoProvider)
+      .createSanta(
+        s,
+        title: title.text.trim(),
+        budget: budget.text.trim().isEmpty ? null : budget.text.trim(),
+        exchangeDate: event?.startsAt,
+        eventId: event?.id,
+      );
   // Por defecto participan todos los que están vivos.
   for (final pv in ref.read(personsProvider).value ?? const <PersonView>[]) {
     if (!pv.person.deceased) await ref.read(repoProvider).setSantaParticipant(id, pv.person.id, true);
@@ -86,7 +96,10 @@ class SantaCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(d.title, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
+                        Text(
+                          d.title,
+                          style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+                        ),
                         Text(
                           [
                             '${view.participants.length} participantes',
@@ -135,11 +148,7 @@ class SantaScreen extends ConsumerWidget {
                   spacing: 6,
                   children: [
                     for (final p in v.participants)
-                      ChoiceChip(
-                        label: Text(displayName(p)),
-                        selected: value == p.id,
-                        onSelected: (_) => set(p.id),
-                      ),
+                      ChoiceChip(label: Text(displayName(p)), selected: value == p.id, onSelected: (_) => set(p.id)),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -165,11 +174,13 @@ class SantaScreen extends ConsumerWidget {
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('Así no se podría sortear'),
-          content: Text(v.participants.length <= 3
-              ? 'Con ${v.participants.length} personas, si estas dos no pueden tocarse, alguien acabaría '
-                  'regalándose a sí mismo. Añade más participantes o quita otra exclusión.'
-              : 'Con las exclusiones que ya hay, esta dejaría a alguien sin nadie a quien regalar. '
-                  'Quita alguna antes o añade más participantes.'),
+          content: Text(
+            v.participants.length <= 3
+                ? 'Con ${v.participants.length} personas, si estas dos no pueden tocarse, alguien acabaría '
+                      'regalándose a sí mismo. Añade más participantes o quita otra exclusión.'
+                : 'Con las exclusiones que ya hay, esta dejaría a alguien sin nadie a quien regalar. '
+                      'Quita alguna antes o añade más participantes.',
+          ),
           actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Entendido'))],
         ),
       );
@@ -181,17 +192,21 @@ class SantaScreen extends ConsumerWidget {
   Future<void> _draw(BuildContext context, WidgetRef ref, SantaView v) async {
     final s = ref.read(sessionProvider).requireValue!;
     if (v.drawn) {
-      final ok = await confirmAction(context,
-          title: '¿Repetir el sorteo?',
-          message: 'A cada persona le puede tocar alguien distinto. Avisa a la familia.',
-          action: 'Repetir');
+      final ok = await confirmAction(
+        context,
+        title: '¿Repetir el sorteo?',
+        message: 'A cada persona le puede tocar alguien distinto. Avisa a la familia.',
+        action: 'Repetir',
+      );
       if (!ok) return;
     }
     final done = await ref.read(repoProvider).runSantaDraw(s, drawId);
     if (!context.mounted) return;
     showMessage(
       context,
-      done ? '¡Sorteo hecho! Cada uno verá a quién le toca.' : 'Con esas parejas excluidas no hay forma de sortear. Quita alguna.',
+      done
+          ? '¡Sorteo hecho! Cada uno verá a quién le toca.'
+          : 'Con esas parejas excluidas no hay forma de sortear. Quita alguna.',
     );
   }
 
@@ -209,10 +224,12 @@ class SantaScreen extends ConsumerWidget {
       final myReceiver = v.receiverOf(session.person.id);
       final names = {for (final p in v.participants) p.id: displayName(p)};
       // Personas sin cuenta de las que soy tutor (o admin): les enseño lo suyo.
-      final helped = persons.where((pv) =>
-          !pv.hasAccount &&
-          v.participants.any((p) => p.id == pv.person.id) &&
-          (session.isAdmin || pv.guardianIds.contains(session.person.id)));
+      final helped = persons.where(
+        (pv) =>
+            !pv.hasAccount &&
+            v.participants.any((p) => p.id == pv.person.id) &&
+            (session.isAdmin || pv.guardianIds.contains(session.person.id)),
+      );
 
       return Scaffold(
         appBar: AppBar(
@@ -223,7 +240,11 @@ class SantaScreen extends ConsumerWidget {
                 tooltip: 'Borrar',
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () async {
-                  final ok = await confirmAction(context, title: '¿Borrar el amigo invisible?', message: 'Se borra para todos.');
+                  final ok = await confirmAction(
+                    context,
+                    title: '¿Borrar el amigo invisible?',
+                    message: 'Se borra para todos.',
+                  );
                   if (!ok) return;
                   await ref.read(repoProvider).deleteSanta(session, drawId);
                   if (context.mounted) Navigator.pop(context);
@@ -235,20 +256,26 @@ class SantaScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             if (d.budget != null)
-              Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Presupuesto: ${d.budget}', style: t.titleMedium)),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text('Presupuesto: ${d.budget}', style: t.titleMedium),
+              ),
             if (v.drawn && myReceiver != null) ...[
               _Reveal(receiver: myReceiver),
               const SizedBox(height: 8),
-              Builder(builder: (context) {
-                final wishes = lists.where((l) => l.isWishes && l.list.ownerPersonId == myReceiver.id).firstOrNull;
-                if (wishes == null) return Text('${displayName(myReceiver)} aún no tiene lista de deseos.', style: t.bodyMedium);
-                return OutlinedButton.icon(
-                  icon: const Icon(Icons.card_giftcard),
-                  label: Text('Ver la lista de deseos de ${displayName(myReceiver)}'),
-                  onPressed: () => Navigator.push(
-                      context, MaterialPageRoute(builder: (_) => ListScreen(listId: wishes.list.id))),
-                );
-              }),
+              Builder(
+                builder: (context) {
+                  final wishes = lists.where((l) => l.isWishes && l.list.ownerPersonId == myReceiver.id).firstOrNull;
+                  if (wishes == null)
+                    return Text('${displayName(myReceiver)} aún no tiene lista de deseos.', style: t.bodyMedium);
+                  return OutlinedButton.icon(
+                    icon: const Icon(Icons.card_giftcard),
+                    label: Text('Ver la lista de deseos de ${displayName(myReceiver)}'),
+                    onPressed: () =>
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => ListScreen(listId: wishes.list.id))),
+                  );
+                },
+              ),
               const SizedBox(height: 16),
             ] else if (v.drawn)
               const Card(
@@ -269,8 +296,10 @@ class SantaScreen extends ConsumerWidget {
                       context: context,
                       builder: (c) => AlertDialog(
                         title: Text('A ${displayName(pv.person)} le toca…'),
-                        content: Text(names[v.assignments[pv.person.id]] ?? '—',
-                            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+                        content: Text(
+                          names[v.assignments[pv.person.id]] ?? '—',
+                          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
+                        ),
                         actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cerrar'))],
                       ),
                     ),
@@ -282,7 +311,10 @@ class SantaScreen extends ConsumerWidget {
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: [for (final p in v.participants) Chip(avatar: PersonAvatar(p, radius: 12), label: Text(displayName(p)))],
+                children: [
+                  for (final p in v.participants)
+                    Chip(avatar: PersonAvatar(p, radius: 12), label: Text(displayName(p))),
+                ],
               )
             else
               Wrap(
@@ -310,8 +342,7 @@ class SantaScreen extends ConsumerWidget {
               if (v.exclusions.isEmpty) const Text('Ninguna.'),
               // Al quitar participantes, las exclusiones que ya había pueden
               // dejar el sorteo sin solución: se avisa antes de intentarlo.
-              if (v.participants.length >= 2 &&
-                  !santaPossible([for (final p in v.participants) p.id], v.exclusions))
+              if (v.participants.length >= 2 && !santaPossible([for (final p in v.participants) p.id], v.exclusions))
                 Card(
                   color: Theme.of(context).colorScheme.errorContainer,
                   child: const ListTile(
@@ -338,15 +369,9 @@ class SantaScreen extends ConsumerWidget {
                 onPressed: v.participants.length >= 3 ? () => _draw(context, ref, v) : null,
               ),
             if (organizer && v.participants.length < 3)
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Text('Hacen falta al menos 3 participantes.'),
-              ),
+              const Padding(padding: EdgeInsets.only(top: 8), child: Text('Hacen falta al menos 3 participantes.')),
             const SizedBox(height: 16),
-            Text(
-              'Cada persona solo ve a quién le toca a ella. Nadie más, ni quien organiza.',
-              style: t.bodySmall,
-            ),
+            Text('Cada persona solo ve a quién le toca a ella. Nadie más, ni quien organiza.', style: t.bodySmall),
           ],
         ),
       );
@@ -409,8 +434,10 @@ class _RevealState extends State<_Reveal> {
                       child: PersonAvatar(widget.receiver, radius: 34),
                     ),
                     const SizedBox(height: 8),
-                    Text(displayName(widget.receiver),
-                        style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800)),
+                    Text(
+                      displayName(widget.receiver),
+                      style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800),
+                    ),
                   ],
                 )
               : const Column(
@@ -418,9 +445,11 @@ class _RevealState extends State<_Reveal> {
                   children: [
                     Icon(Icons.redeem, color: Colors.white, size: 56),
                     SizedBox(height: 10),
-                    Text('Toca para descubrir a quién le regalas',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
+                    Text(
+                      'Toca para descubrir a quién le regalas',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+                    ),
                     Text('Que no te vea nadie 🤫', style: TextStyle(color: Colors.white70)),
                   ],
                 ),

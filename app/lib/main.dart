@@ -156,7 +156,24 @@ class _FamiliaAppState extends ConsumerState<FamiliaApp> {
       // pantallas pierden la estructura y se lee peor, no mejor.
       builder: (context, child) {
         final mq = MediaQuery.of(context);
-        final scaled = AppTextScale(child: child!);
+        var scaled = AppTextScale(child: child!) as Widget;
+        // Android dibuja la app también debajo de su barra de botones: los
+        // botones al final de una pantalla («Crear el grupo», «Guardar»)
+        // quedaban debajo. La app termina justo encima de esa barra (con el
+        // teclado abierto no hace falta: el teclado ya va por encima).
+        // Siempre la misma estructura (si cambiara al abrir el teclado, se
+        // perdería lo que hay en pantalla).
+        final systemBar = mq.viewInsets.bottom > 0 ? 0.0 : mq.viewPadding.bottom;
+        scaled = ColoredBox(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: systemBar),
+            child: MediaQuery(
+              data: systemBar > 0 ? mq.removePadding(removeBottom: true).removeViewPadding(removeBottom: true) : mq,
+              child: scaled,
+            ),
+          ),
+        );
         // En pantallas muy anchas (escritorio) la app no se estira: queda
         // centrada con un ancho máximo, como una ventana de móvil grande.
         if (mq.size.width <= 1100) return scaled;

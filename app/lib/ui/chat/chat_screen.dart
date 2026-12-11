@@ -40,6 +40,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   ChatLine? _replyTo;
   bool _sending = false;
 
+  /// Mensajes elegidos para reenviarlos juntos (vacío: no se está eligiendo).
+  final Set<String> _selected = {};
+
   @override
   void initState() {
     super.initState();
@@ -346,7 +349,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       case 'reply':
         setState(() => _replyTo = line);
       case 'forward':
-        await _forward(line);
+        // Se elige este y, tocándolos, los demás que se quieran reenviar.
+        setState(
+          () => _selected
+            ..clear()
+            ..add(line.message.id),
+        );
+        showMessage(context, 'Toca otros mensajes para reenviarlos juntos');
       case 'copy':
         await Clipboard.setData(ClipboardData(text: line.message.body));
         if (mounted) showMessage(context, 'Texto copiado');
@@ -355,8 +364,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
-  /// Elegir a qué conversaciones se reenvía (una o varias).
-  Future<void> _forward(ChatLine line) async {
+  void _toggleSelected(ChatLine line) => setState(
+    () => _selected.contains(line.message.id) ? _selected.remove(line.message.id) : _selected.add(line.message.id),
+  );
+
+  /// Elegir a qué conversaciones se reenvían los mensajes elegidos (una o
+  /// varias), en el orden en que se escribieron.
+  Future<void> _forward(List<ChatLine> lines) async {
     final s = ref.read(sessionProvider).requireValue!;
     final chats = ((ref.read(chatsProvider).value ?? await ref.read(chatsProvider.future)) ?? const <ChatSummary>[])
         .where((c) => c.chat.id != widget.chatId)
@@ -417,12 +431,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ),
     );
     if (ok != true || !mounted) return;
-    await ref.read(repoProvider).forwardMessage(s, line.message.id, chosen);
-    if (mounted)
-      showMessage(
-        context,
-        chosen.length == 1 ? 'Mensaje reenviado' : 'Mensaje reenviado a ${chosen.length} conversaciones',
-      );
+    final ordered = [...lines]..sort((a, b) => a.message.createdAt.compareTo(b.message.createdAt));
+    await ref.read(repoProvider).forwardMessages(s, [for (final l in ordered) l.message.id], chosen);
+    if (!mounted) return;
+    setState(_selected.clear);
+    final what = ordered.length == 1 ? 'Mensaje reenviado' : '${ordered.length} mensajes reenviados';
+    showMessage(context, chosen.length == 1 ? what : '$what a ${chosen.length} conversaciones');
   }
 
   /// Fondo de la conversación: un color suave o una foto propia. Solo se ve
@@ -722,169 +736,229 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         );
       }
       final lines = d.lines.reversed.toList();
-      return Scaffold(
-        appBar: AppBar(
-          titleSpacing: 0,
-          title: InkWell(
-            onTap: d.chat.kind == 'group' ? () => _groupMenu(d) : null,
-            child: Row(
-              children: [
-                EditableAvatar(
-                  onTap: () => _changePhoto(d),
-                  tooltip: d.chat.photoPath == null ? 'Poner una foto' : 'Cambiar la foto',
-                  child: ChatAvatar(d.chat, radius: 20, color: scheme.primaryContainer),
+      final selecting = _selected.isNotEmpty;
+      final selectionBar = AppBar(
+        leading: IconButton(
+          tooltip: 'Dejar de elegir',
+          icon: const Icon(Icons.close),
+          onPressed: () => setState(_selected.clear),
+        ),
+        title: Text(_selected.length == 1 ? '1 mensaje elegido' : '${_selected.length} mensajes elegidos'),
+        actions: [
+          TextButton.icon(
+            icon: const Icon(Icons.forward),
+            label: const Text('Reenviar'),
+            onPressed: () => _forward([
+              for (final l in d.lines)
+                if (_selected.contains(l.message.id)) l,
+            ]),
+          ),
+          const SizedBox(width: 8),
+        ],
+      );
+      return PopScope(
+        // Atrás deja de elegir, en vez de salir de la conversación.
+        canPop: !selecting,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) setState(_selected.clear);
+        },
+        child: Scaffold(
+          appBar: selecting
+              ? selectionBar
+              : AppBar(
+                  titleSpacing: 0,
+                  title: InkWell(
+                    onTap: d.chat.kind == 'group' ? () => _groupMenu(d) : null,
+                    child: Row(
+                      children: [
+                        EditableAvatar(
+                          onTap: () => _changePhoto(d),
+                          tooltip: d.chat.photoPath == null ? 'Poner una foto' : 'Cambiar la foto',
+                          child: ChatAvatar(d.chat, radius: 20, color: scheme.primaryContainer),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(child: Text(d.chat.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                                  if (muted) ...[
+                                    const SizedBox(width: 6),
+                                    const Icon(Icons.notifications_off_outlined, size: 18, semanticLabel: 'Silenciada'),
+                                  ],
+                                ],
+                              ),
+                              Text(
+                                d.chat.kind == 'family' ? 'Toda la familia' : d.members.map(displayName).join(', '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  actions: [
+                    if (d.chat.kind == 'group')
+                      IconButton(
+                        tooltip: 'Opciones del grupo',
+                        icon: const Icon(Icons.more_vert),
+                        onPressed: () => _groupMenu(d),
+                      ),
+                    if (d.chat.kind == 'family')
+                      IconButton(
+                        tooltip: 'Opciones del chat',
+                        icon: const Icon(Icons.more_vert),
+                        onPressed: () => _familyMenu(d),
+                      ),
+                  ],
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          body: Column(
+            children: [
+              Expanded(
+                child: _ChatBackground(
+                  chatId: widget.chatId,
+                  child: lines.isEmpty
+                      ? const EmptyState(
+                          icon: Icons.waving_hand_outlined,
+                          title: 'Di hola',
+                          message: 'Escribe el primer mensaje. Lo verá todo el que esté en esta conversación.',
+                        )
+                      : ListView.builder(
+                          reverse: true,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                          itemCount: lines.length,
+                          itemBuilder: (context, i) {
+                            final line = lines[i];
+                            final older = i + 1 < lines.length ? lines[i + 1] : null;
+                            final newDay =
+                                older == null || !DateUtils.isSameDay(older.message.createdAt, line.message.createdAt);
+                            final sameAuthor = older != null && !newDay && older.author.id == line.author.id;
+                            final mine = line.message.authorMembershipId == session.membership.id;
+                            final bubble = _Bubble(
+                              line: line,
+                              mine: mine,
+                              showAuthor: !mine && !sameAuthor,
+                              onLongPress: line.message.deletedAt == null ? () => _options(line, mine) : null,
+                              onReact: line.message.deletedAt == null ? (k) => _react(line, k) : null,
+                              ticks: mine ? d.ticksFor(line.message) : null,
+                            );
+                            final picked = _selected.contains(line.message.id);
+                            return Column(
+                              children: [
+                                if (newDay) _DayChip(line.message.createdAt),
+                                if (!selecting)
+                                  bubble
+                                else
+                                  // Eligiendo: tocar el mensaje lo marca o desmarca.
+                                  Semantics(
+                                    selected: picked,
+                                    button: true,
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: line.message.deletedAt == null ? () => _toggleSelected(line) : null,
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          color: picked ? scheme.primary.withValues(alpha: 0.18) : null,
+                                          borderRadius: BorderRadius.circular(12),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Padding(
+                                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                                              child: Icon(
+                                                picked ? Icons.check_circle : Icons.radio_button_unchecked,
+                                                color: picked ? scheme.primary : scheme.outline,
+                                              ),
+                                            ),
+                                            Expanded(child: AbsorbPointer(child: bubble)),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
+                ),
+              ),
+              if (_replyTo != null)
+                Container(
+                  color: scheme.surfaceContainerHigh,
+                  padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
+                  child: Row(
                     children: [
-                      Row(
-                        children: [
-                          Flexible(child: Text(d.chat.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                          if (muted) ...[
-                            const SizedBox(width: 6),
-                            const Icon(Icons.notifications_off_outlined, size: 18, semanticLabel: 'Silenciada'),
-                          ],
-                        ],
+                      Icon(Icons.reply, color: scheme.primary),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Respondiendo a ${displayName(_replyTo!.author)}: ${_replyTo!.message.body.isEmpty ? '📷 Foto' : _replyTo!.message.body}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      Text(
-                        d.chat.kind == 'family' ? 'Toda la familia' : d.members.map(displayName).join(', '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                      IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _replyTo = null)),
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
-          actions: [
-            if (d.chat.kind == 'group')
-              IconButton(
-                tooltip: 'Opciones del grupo',
-                icon: const Icon(Icons.more_vert),
-                onPressed: () => _groupMenu(d),
-              ),
-            if (d.chat.kind == 'family')
-              IconButton(
-                tooltip: 'Opciones del chat',
-                icon: const Icon(Icons.more_vert),
-                onPressed: () => _familyMenu(d),
-              ),
-          ],
-        ),
-        body: Column(
-          children: [
-            Expanded(
-              child: _ChatBackground(
-                chatId: widget.chatId,
-                child: lines.isEmpty
-                    ? const EmptyState(
-                        icon: Icons.waving_hand_outlined,
-                        title: 'Di hola',
-                        message: 'Escribe el primer mensaje. Lo verá todo el que esté en esta conversación.',
-                      )
-                    : ListView.builder(
-                        reverse: true,
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                        itemCount: lines.length,
-                        itemBuilder: (context, i) {
-                          final line = lines[i];
-                          final older = i + 1 < lines.length ? lines[i + 1] : null;
-                          final newDay =
-                              older == null || !DateUtils.isSameDay(older.message.createdAt, line.message.createdAt);
-                          final sameAuthor = older != null && !newDay && older.author.id == line.author.id;
-                          final mine = line.message.authorMembershipId == session.membership.id;
-                          return Column(
-                            children: [
-                              if (newDay) _DayChip(line.message.createdAt),
-                              _Bubble(
-                                line: line,
-                                mine: mine,
-                                showAuthor: !mine && !sameAuthor,
-                                onLongPress: line.message.deletedAt == null ? () => _options(line, mine) : null,
-                                onReact: line.message.deletedAt == null ? (k) => _react(line, k) : null,
-                                ticks: mine ? d.ticksFor(line.message) : null,
-                              ),
-                            ],
-                          );
-                        },
+              MentionBar(controller: _text),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      IconButton(
+                        tooltip: 'Adjuntar foto o documento',
+                        icon: const Icon(Icons.attach_file),
+                        onPressed: _sending ? null : _attach,
                       ),
-              ),
-            ),
-            if (_replyTo != null)
-              Container(
-                color: scheme.surfaceContainerHigh,
-                padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
-                child: Row(
-                  children: [
-                    Icon(Icons.reply, color: scheme.primary),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Respondiendo a ${displayName(_replyTo!.author)}: ${_replyTo!.message.body.isEmpty ? '📷 Foto' : _replyTo!.message.body}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _replyTo = null)),
-                  ],
-                ),
-              ),
-            MentionBar(controller: _text),
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    IconButton(
-                      tooltip: 'Adjuntar foto o documento',
-                      icon: const Icon(Icons.attach_file),
-                      onPressed: _sending ? null : _attach,
-                    ),
-                    Expanded(
-                      child: TextField(
-                        controller: _text,
-                        minLines: 1,
-                        maxLines: 5,
-                        textCapitalization: TextCapitalization.sentences,
-                        decoration: InputDecoration(
-                          hintText: 'Escribe un mensaje',
-                          filled: true,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: BorderSide.none,
+                      Expanded(
+                        child: TextField(
+                          controller: _text,
+                          minLines: 1,
+                          maxLines: 5,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: InputDecoration(
+                            hintText: 'Escribe un mensaje',
+                            filled: true,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(24),
+                              borderSide: BorderSide.none,
+                            ),
                           ),
+                          onChanged: (_) => setState(() {}),
                         ),
-                        onChanged: (_) => setState(() {}),
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    // Sin texto, el botón graba una nota de voz.
-                    if (_text.text.trim().isEmpty)
-                      IconButton.filled(
-                        tooltip: 'Grabar una nota de voz',
-                        iconSize: 26,
-                        icon: const Icon(Icons.mic),
-                        onPressed: _sending ? null : _recordVoice,
-                      )
-                    else
-                      IconButton.filled(
-                        tooltip: 'Enviar',
-                        iconSize: 26,
-                        icon: const Icon(Icons.send),
-                        onPressed: _sending ? null : () => _send(),
-                      ),
-                  ],
+                      const SizedBox(width: 6),
+                      // Sin texto, el botón graba una nota de voz.
+                      if (_text.text.trim().isEmpty)
+                        IconButton.filled(
+                          tooltip: 'Grabar una nota de voz',
+                          iconSize: 26,
+                          icon: const Icon(Icons.mic),
+                          onPressed: _sending ? null : _recordVoice,
+                        )
+                      else
+                        IconButton.filled(
+                          tooltip: 'Enviar',
+                          iconSize: 26,
+                          icon: const Icon(Icons.send),
+                          onPressed: _sending ? null : () => _send(),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     });
