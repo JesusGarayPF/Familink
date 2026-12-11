@@ -28,9 +28,11 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
   Invite? _found;
 
   // Al volver del navegador tras copiarla, se mira otra vez.
-  late final _life = AppLifecycleListener(onResume: () {
-    if (_found == null) _lookInClipboard();
-  });
+  late final _life = AppLifecycleListener(
+    onResume: () {
+      if (_found == null) _lookInClipboard();
+    },
+  );
 
   @override
   void initState() {
@@ -66,8 +68,11 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
       return;
     }
     if (invite.expired) {
-      setState(() => _error = 'Este enlace caducó el ${fmtDay(invite.expiresAt!)}. '
-          'Pide uno nuevo a quien te lo pasó.');
+      setState(
+        () => _error =
+            'Este enlace caducó el ${fmtDay(invite.expiresAt!)}. '
+            'Pide uno nuevo a quien te lo pasó.',
+      );
       return;
     }
     await ref.read(repoProvider).startJoin(invite);
@@ -119,7 +124,9 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
               label: const Text('Escanear el QR'),
               onPressed: () async {
                 final code = await Navigator.push<String>(
-                    context, MaterialPageRoute(builder: (_) => const QrScanScreen()));
+                  context,
+                  MaterialPageRoute(builder: (_) => const QrScanScreen()),
+                );
                 if (code == null) return;
                 setState(() => _code.text = code);
                 await _join();
@@ -152,9 +159,14 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
   }
 }
 
-/// Cámara para leer el QR de invitación. Devuelve el código leído.
+/// Cámara para leer un QR: por defecto, el de invitación. Devuelve el
+/// código leído.
 class QrScanScreen extends StatefulWidget {
-  const QrScanScreen({super.key});
+  const QrScanScreen({super.key, this.accept, this.hint = 'Apunta al QR de la pantalla de quien te invita'});
+
+  /// Qué códigos vale (por defecto, solo los de invitación de la familia).
+  final bool Function(String code)? accept;
+  final String hint;
 
   @override
   State<QrScanScreen> createState() => _QrScanScreenState();
@@ -167,11 +179,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(
-        title: const Text('Escanear el QR'),
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-      ),
+      appBar: AppBar(title: const Text('Escanear el QR'), backgroundColor: Colors.black, foregroundColor: Colors.white),
       body: Stack(
         alignment: Alignment.center,
         children: [
@@ -180,8 +188,8 @@ class _QrScanScreenState extends State<QrScanScreen> {
               if (_done) return;
               for (final b in capture.barcodes) {
                 final v = b.rawValue;
-                // Solo códigos de invitación de la familia.
-                if (v != null && Invite.tryParse(v) != null) {
+                final ok = widget.accept ?? (String c) => Invite.tryParse(c) != null;
+                if (v != null && ok(v)) {
                   _done = true;
                   Navigator.pop(context, v);
                   return;
@@ -200,14 +208,14 @@ class _QrScanScreenState extends State<QrScanScreen> {
               ),
             ),
           ),
-          const Positioned(
+          Positioned(
             bottom: 48,
             left: 24,
             right: 24,
             child: Text(
-              'Apunta al QR de la pantalla de quien te invita',
+              widget.hint,
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600),
+              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -240,8 +248,7 @@ class JoinWaitingScreen extends ConsumerWidget {
             const SizedBox(height: 32),
             const Center(child: CircularProgressIndicator()),
             const SizedBox(height: 24),
-            if (hello != null)
-              Text('¡Hola, $hello!', style: t.headlineMedium, textAlign: TextAlign.center),
+            if (hello != null) Text('¡Hola, $hello!', style: t.headlineMedium, textAlign: TextAlign.center),
             Text('Uniéndote a $familyName', style: t.headlineSmall, textAlign: TextAlign.center),
             const SizedBox(height: 8),
             // Lo que está pasando de verdad: conectando, recibiendo (con
@@ -252,25 +259,27 @@ class JoinWaitingScreen extends ConsumerWidget {
                 final (text, problem) = switch (s) {
                   // Si el intento anterior falló, se dice por qué aunque ya
                   // se esté reintentando (antes solo se veía «Conectando…»).
-                  SyncStatus(running: true, :final step, lastError: final e?) when !(step ?? '').startsWith('Recibiendo') => (
+                  SyncStatus(running: true, :final step, lastError: final e?)
+                      when !(step ?? '').startsWith('Recibiendo') =>
+                    (
                       '${step ?? 'Conectando con la familia…'}\n\nEl último intento falló: $e. '
                           'Comprueba que el PC de la familia está encendido con Familink abierto.',
-                      true
+                      true,
                     ),
                   SyncStatus(running: true, :final step) => (step ?? 'Conectando con la familia…', false),
                   SyncStatus(checked: false) => ('Conectando con la familia…', false),
                   SyncStatus(peers: 0) when !isNode => (
-                      'Esta invitación no lleva la dirección del PC de la familia, así que no hay a quién '
-                          'pedir los datos. Pide una invitación nueva hecha desde el PC de la familia '
-                          '(Familia → Invitar a alguien) y pulsa «Cancelar» para usarla.',
-                      true
-                    ),
+                    'Esta invitación no lleva la dirección del PC de la familia, así que no hay a quién '
+                        'pedir los datos. Pide una invitación nueva hecha desde el PC de la familia '
+                        '(Familia → Invitar a alguien) y pulsa «Cancelar» para usarla.',
+                    true,
+                  ),
                   SyncStatus(peers: 0) => ('Esperando a que te envíen los datos de la familia.', false),
                   SyncStatus(lastError: final e?) => (
-                      '$e. Se vuelve a intentar solo cada poco; deja la app abierta. '
-                          'Si dura mucho, comprueba que el PC de la familia está encendido con Familink abierto.',
-                      true
-                    ),
+                    '$e. Se vuelve a intentar solo cada poco; deja la app abierta. '
+                        'Si dura mucho, comprueba que el PC de la familia está encendido con Familink abierto.',
+                    true,
+                  ),
                   _ => ('Recibiendo los datos de la familia…', false),
                 };
                 return Text(
@@ -316,8 +325,12 @@ class JoinWaitingScreen extends ConsumerWidget {
             const SizedBox(height: 32),
             OutlinedButton(
               onPressed: () async {
-                final ok = await confirmAction(context,
-                    title: '¿Cancelar?', message: 'Podrás volver a usar el código más tarde.', action: 'Cancelar unión');
+                final ok = await confirmAction(
+                  context,
+                  title: '¿Cancelar?',
+                  message: 'Podrás volver a usar el código más tarde.',
+                  action: 'Cancelar unión',
+                );
                 if (ok) await ref.read(repoProvider).cancelJoin();
               },
               child: const Text('Cancelar'),
@@ -398,13 +411,20 @@ class _ChooseYourself extends ConsumerWidget {
               onPressed: () => _new(context, ref),
             ),
             const SizedBox(height: 8),
-            Text('¿No te encuentras? Espera un momento: puede que aún estén llegando los datos.',
-                style: t.bodyMedium, textAlign: TextAlign.center),
+            Text(
+              '¿No te encuentras? Espera un momento: puede que aún estén llegando los datos.',
+              style: t.bodyMedium,
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 24),
             TextButton(
               onPressed: () async {
-                final ok = await confirmAction(context,
-                    title: '¿Cancelar?', message: 'Podrás volver a usar el enlace mientras no caduque.', action: 'Cancelar unión');
+                final ok = await confirmAction(
+                  context,
+                  title: '¿Cancelar?',
+                  message: 'Podrás volver a usar el enlace mientras no caduque.',
+                  action: 'Cancelar unión',
+                );
                 if (ok) await ref.read(repoProvider).cancelJoin();
               },
               child: const Text('Cancelar'),

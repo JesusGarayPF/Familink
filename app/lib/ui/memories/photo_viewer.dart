@@ -8,8 +8,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/database.dart';
 import '../../data/providers.dart';
 import '../common.dart';
+import '../design.dart';
 import '../download.dart';
 import '../memory_date.dart';
+import '../suggestions.dart';
+import '../video.dart';
 
 /// Visor a pantalla completa del original, con sus tres fechas.
 class PhotoViewer extends ConsumerStatefulWidget {
@@ -28,17 +31,60 @@ class _PhotoViewerState extends ConsumerState<PhotoViewer> {
 
   Future<void> _changeDate() async {
     final m = _items[_index];
-    final picked = await pickMemoryDate(context,
-        initial: m.memoryDate, precision: DatePrecision.of(m.datePrecision));
+    final picked = await pickMemoryDate(context, initial: m.memoryDate, precision: DatePrecision.of(m.datePrecision));
     if (picked == null) return;
     final (d, precision) = picked;
     await ref.read(repoProvider).setMediaMemoryDate(m.id, d, precision: precision.stored);
     setState(() => _items[_index] = m.copyWith(memoryDate: d, datePrecision: Value(precision.stored)));
   }
 
+  /// «Hay fechas distintas»: la de quien la subió primero y luego las
+  /// sugeridas, cada una con quién la propone.
+  void _showDates(MediaFile m, bool mine) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Hay fechas distintas', style: Theme.of(sheet).textTheme.titleLarge),
+              const SizedBox(height: 4),
+              Text(mine ? 'Tú subiste la foto: elige cuál es la buena.' : 'Solo quien subió la foto fija la buena.'),
+              const SizedBox(height: 12),
+              Text(
+                m.datePrecision == 'unknown' ? 'Sin fecha' : fmtMemory(m.memoryDate, m.datePrecision),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
+              Text(
+                'La de ${mine ? 'ti' : nameOfMembership(ref, m.authorMembershipId)}, que la subió',
+                style: mono(13, Tokens.of(sheet).textSoft),
+              ),
+              const Divider(height: 24),
+              SuggestionList(targetKind: 'media', targetId: m.id, canDecide: mine),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final m = _items[_index];
+    final me = ref.watch(sessionProvider).value?.membership.id;
+    final mine = m.authorMembershipId == me;
+    final suggestions = ref.watch(suggestionsProvider('media:${m.id}')).value ?? const [];
+    // Si se acepta una sugerencia, la fecha nueva llega por aquí.
+    final fresh = ref.watch(mediaProvider(m.id)).value;
+    if (fresh != null && (fresh.memoryDate != m.memoryDate || fresh.datePrecision != m.datePrecision)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _items[_index] = fresh);
+      });
+    }
     const white = TextStyle(color: Colors.white, fontSize: 16);
     const dim = TextStyle(color: Colors.white70, fontSize: 15);
     return Scaffold(
@@ -62,10 +108,7 @@ class _PhotoViewerState extends ConsumerState<PhotoViewer> {
               controller: _pages,
               itemCount: _items.length,
               onPageChanged: (i) => setState(() => _index = i),
-              itemBuilder: (_, i) => InteractiveViewer(
-                maxScale: 5,
-                child: Center(child: OriginalImage(_items[i])),
-              ),
+              itemBuilder: (_, i) => InteractiveViewer(maxScale: 5, child: Center(child: OriginalImage(_items[i]))),
             ),
           ),
           SafeArea(
@@ -86,12 +129,25 @@ class _PhotoViewerState extends ConsumerState<PhotoViewer> {
                         ),
                       ),
                       TextButton(
-                        onPressed: _changeDate,
+                        onPressed: mine ? _changeDate : () => suggestMediaDate(context, ref, m),
                         style: TextButton.styleFrom(foregroundColor: Colors.white),
-                        child: const Text('Cambiar fecha'),
+                        child: Text(mine ? 'Cambiar fecha' : 'Sugerir otra fecha'),
                       ),
                     ],
                   ),
+                  if (suggestions.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: ActionChip(
+                        avatar: const Icon(Icons.info_outline, size: 18),
+                        label: Text(
+                          suggestions.length == 1
+                              ? 'Hay fechas distintas · 1 sugerida'
+                              : 'Hay fechas distintas · ${suggestions.length} sugeridas',
+                        ),
+                        onPressed: () => _showDates(m, mine),
+                      ),
+                    ),
                   Text(
                     m.capturedAt == null
                         ? 'La foto no trae fecha de captura'
@@ -130,14 +186,17 @@ class _OriginalImageState extends ConsumerState<OriginalImage> {
   }
 
   Future<void> _fetch() async {
-    final ok = await ref
-        .read(syncServiceProvider)
-        .fetchFile('originales', p.basename(widget.media.originalPath));
+    final ok = await ref.read(syncServiceProvider).fetchFile('originales', p.basename(widget.media.originalPath));
     if (mounted) setState(() => ok ? _have = true : _failed = true);
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_have && widget.media.mimeType.startsWith('video/')) {
+      return LayoutBuilder(
+        builder: (context, c) => VideoPreview(path: widget.media.originalPath, width: c.maxWidth),
+      );
+    }
     if (_have) return MediaThumb(widget.media, original: true);
     return Stack(
       alignment: Alignment.center,
@@ -147,7 +206,9 @@ class _OriginalImageState extends ConsumerState<OriginalImage> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(20)),
           child: Text(
-            _failed ? 'El original está en un servidor apagado' : 'Descargando el original…',
+            _failed
+                ? 'El original está en un servidor apagado'
+                : (widget.media.mimeType.startsWith('video/') ? 'Descargando el vídeo…' : 'Descargando el original…'),
             style: const TextStyle(color: Colors.white),
           ),
         ),

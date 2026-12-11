@@ -146,14 +146,14 @@ class StoryPager extends StatefulWidget {
   final String? title;
 
   static Future<void> open(BuildContext context, StoryPager pager) => Navigator.push(
-        context,
-        PageRouteBuilder(
-          opaque: false,
-          transitionDuration: const Duration(milliseconds: 280),
-          pageBuilder: (_, _, _) => pager,
-          transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
-        ),
-      );
+    context,
+    PageRouteBuilder(
+      opaque: false,
+      transitionDuration: const Duration(milliseconds: 280),
+      pageBuilder: (_, _, _) => pager,
+      transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
+    ),
+  );
 
   @override
   State<StoryPager> createState() => _StoryPagerState();
@@ -161,7 +161,10 @@ class StoryPager extends StatefulWidget {
 
 class _StoryPagerState extends State<StoryPager> with SingleTickerProviderStateMixin {
   late int _i = widget.initial.clamp(0, widget.count - 1);
-  late final AnimationController _progress = AnimationController(vsync: this, duration: widget.auto ?? const Duration(days: 1));
+  late final AnimationController _progress = AnimationController(
+    vsync: this,
+    duration: widget.auto ?? const Duration(days: 1),
+  );
   double _drag = 0;
 
   @override
@@ -293,8 +296,10 @@ class _StoryPagerState extends State<StoryPager> with SingleTickerProviderStateM
                         children: [
                           if (widget.title != null)
                             Expanded(
-                              child: Text(widget.title!,
-                                  style: mono(13, Colors.white, weight: FontWeight.w500, letterSpacing: 0.5)),
+                              child: Text(
+                                widget.title!,
+                                style: mono(13, Colors.white, weight: FontWeight.w500, letterSpacing: 0.5),
+                              ),
                             )
                           else
                             const Spacer(),
@@ -340,15 +345,15 @@ class MemoryTile extends StatelessWidget {
   List<MemoryItem> get items => pick.items;
 
   void _open(BuildContext context, int start) => StoryPager.open(
-        context,
-        StoryPager(
-          count: items.length,
-          initial: start,
-          auto: const Duration(seconds: 6),
-          title: pick.label,
-          page: (context, i) => _MemoryPage(items[i]),
-        ),
-      );
+    context,
+    StoryPager(
+      count: items.length,
+      initial: start,
+      auto: const Duration(seconds: 6),
+      title: pick.label,
+      page: (context, i) => _MemoryPage(items[i]),
+    ),
+  );
 
   static String title(MemoryItem it) => it.caption ?? memorySubtitle(it.media);
 
@@ -358,7 +363,8 @@ class MemoryTile extends StatelessWidget {
     final pal = Palette.of(context);
     return Semantics(
       button: true,
-      label: '${pick.label.toLowerCase()}: ${title(items.first)}. '
+      label:
+          '${pick.label.toLowerCase()}: ${title(items.first)}. '
           'Ver ${items.length == 1 ? 'la foto' : 'las ${items.length} fotos'}',
       excludeSemantics: true,
       child: Container(
@@ -387,13 +393,19 @@ class MemoryTile extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('${pick.label} · ${it.media.memoryDate.year}',
-                                maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(11, k.textSoft)),
+                            Text(
+                              '${pick.label} · ${it.media.memoryDate.year}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: mono(11, k.textSoft),
+                            ),
                             const SizedBox(height: 2),
-                            Text(title(it),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: k.text)),
+                            Text(
+                              title(it),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: k.text),
+                            ),
                           ],
                         ),
                       ),
@@ -451,10 +463,12 @@ class _MemoryPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(it.caption ?? yearsAgo(m.memoryDate),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, color: Colors.white)),
+                Text(
+                  it.caption ?? yearsAgo(m.memoryDate),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, color: Colors.white),
+                ),
                 Text(memorySubtitle(m), style: mono(14, Colors.white70)),
               ],
             ),
@@ -491,7 +505,10 @@ class QuestionTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                cardTag(questions.length > 1 ? 'PREGUNTA ${i + 1} DE ${questions.length}' : 'PREGUNTA', p.glassTextSoft),
+                cardTag(
+                  questions.length > 1 ? 'PREGUNTA ${i + 1} DE ${questions.length}' : 'PREGUNTA',
+                  p.glassTextSoft,
+                ),
                 const SizedBox(height: 8),
                 Expanded(
                   child: Text(
@@ -501,7 +518,10 @@ class QuestionTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                if (n > 0) ...[AvatarStack([for (final (_, person) in q.answers) person], max: 3), const SizedBox(height: 6)],
+                if (n > 0) ...[
+                  AvatarStack([for (final (_, person) in q.answers) person], max: 3),
+                  const SizedBox(height: 6),
+                ],
                 Row(
                   children: [
                     Flexible(
@@ -529,7 +549,9 @@ class QuestionTile extends StatelessWidget {
 Future<void> openQuestions(BuildContext context, List<QuestionView> questions, int start) {
   if (questions.length == 1) {
     return Navigator.push(
-        context, MaterialPageRoute(builder: (_) => QuestionScreen(questionId: questions.first.question.id)));
+      context,
+      MaterialPageRoute(builder: (_) => QuestionScreen(questionId: questions.first.question.id)),
+    );
   }
   return StoryPager.open(
     context,
@@ -562,8 +584,10 @@ class _QuestionPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(q.question.body,
-                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w600, height: 1.2, color: Colors.white)),
+              Text(
+                q.question.body,
+                style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w600, height: 1.2, color: Colors.white),
+              ),
               if (q.proposer != null) ...[
                 const SizedBox(height: 8),
                 Text('Propuesta por ${displayName(q.proposer!)}', style: mono(13, Colors.white70)),
@@ -582,12 +606,15 @@ class _QuestionPage extends StatelessWidget {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text.rich(
-                                TextSpan(children: [
-                                  TextSpan(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
                                       text: '${displayName(person)}  ',
-                                      style: const TextStyle(fontWeight: FontWeight.w600)),
-                                  TextSpan(text: a.body),
-                                ]),
+                                      style: const TextStyle(fontWeight: FontWeight.w600),
+                                    ),
+                                    TextSpan(text: a.body.isEmpty && a.mediaId != null ? '📷 Una foto' : a.body),
+                                  ],
+                                ),
                                 maxLines: 4,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontSize: 17, color: Colors.white, height: 1.3),
@@ -604,10 +631,21 @@ class _QuestionPage extends StatelessWidget {
               FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF1C1C1A)),
                 onPressed: () => Navigator.push(
-                    context, MaterialPageRoute(builder: (_) => QuestionScreen(questionId: q.question.id))),
-                child: Text(q.answeredByMe
-                    ? 'Ver todas las respuestas'
-                    : (q.answers.isEmpty ? 'Responder' : 'Responder y ver todas')),
+                  context,
+                  MaterialPageRoute(builder: (_) => QuestionScreen(questionId: q.question.id)),
+                ),
+                child: Text(
+                  q.answeredByMe
+                      ? 'Ver todas las respuestas'
+                      : (q.answers.isEmpty ? 'Responder' : 'Responder y ver todas'),
+                ),
+              ),
+              TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                icon: const Icon(Icons.history),
+                label: const Text('Preguntas de semanas anteriores'),
+                onPressed: () =>
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const PastQuestionsScreen())),
               ),
             ],
           ),
@@ -632,14 +670,18 @@ class BirthdayTile extends StatelessWidget {
       border: p.glassBorder,
       padding: EdgeInsets.zero,
       child: Cycler(
-        onTap: (i) => Navigator.push(
-            context, MaterialPageRoute(builder: (_) => PersonScreen(personId: items[i].birthdayOf!.id))),
+        onTap: (i) =>
+            Navigator.push(context, MaterialPageRoute(builder: (_) => PersonScreen(personId: items[i].birthdayOf!.id))),
         count: items.length,
         builder: (context, i) {
           final item = items[i];
           final person = item.birthdayOf!;
           final days = DateUtils.dateOnly(item.date).difference(DateUtils.dateOnly(DateTime.now())).inDays;
-          final when = switch (days) { 0 => 'Hoy', 1 => 'Mañana', _ => 'En $days días' };
+          final when = switch (days) {
+            0 => 'Hoy',
+            1 => 'Mañana',
+            _ => 'En $days días',
+          };
           return Padding(
             padding: EdgeInsets.fromLTRB(16, items.length > 1 ? 20 : 16, 16, 16),
             child: Column(
@@ -703,14 +745,18 @@ class ReminderTile extends StatelessWidget {
                   children: [
                     Icon(PhosphorIconsRegular.check, size: 14, color: p.glassText),
                     const SizedBox(width: 6),
-                    Flexible(child: Text(planWhen(e.startsAt, allDay: e.allDay), style: mono(13, p.glassText))),
+                    Flexible(
+                      child: Text(planWhen(e.startsAt, allDay: e.allDay), style: mono(13, p.glassText)),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text(e.title,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.2, color: p.glassText)),
+                Text(
+                  e.title,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.2, color: p.glassText),
+                ),
                 if (e.location?.isNotEmpty ?? false) ...[
                   const SizedBox(height: 4),
                   Text(e.location!, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(12, p.glassTextSoft)),

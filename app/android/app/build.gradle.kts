@@ -71,4 +71,7 @@ flutter {
 dependencies {
     // Necesario para los avisos programados (flutter_local_notifications).
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Tema AppCompat al arrancar: lo pide el bloqueo con huella (local_auth)
+    // para no cerrarse en Android 8 y anteriores.
+    implementation("androidx.appcompat:appcompat:1.7.1")
 }

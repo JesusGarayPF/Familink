@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../data/providers.dart';
 import '../common.dart';
+import 'album_qr.dart';
 import 'photo_viewer.dart';
 import 'timeline_grid.dart';
 
@@ -22,7 +23,9 @@ class AlbumScreen extends ConsumerWidget {
 
   Future<void> _addFromArchive(BuildContext context, WidgetRef ref) async {
     final ids = await Navigator.push<Set<String>>(
-        context, MaterialPageRoute(builder: (_) => const _SelectFromArchive()));
+      context,
+      MaterialPageRoute(builder: (_) => const _SelectFromArchive()),
+    );
     if (ids == null || ids.isEmpty) return;
     final session = ref.read(sessionProvider).requireValue!;
     await ref.read(repoProvider).addToAlbum(session, albumId, ids);
@@ -35,7 +38,11 @@ class AlbumScreen extends ConsumerWidget {
       if (detail == null) {
         return Scaffold(
           appBar: AppBar(),
-          body: const EmptyState(icon: Icons.inventory_2_outlined, title: 'Ya no está', message: 'Este álbum se ha borrado.'),
+          body: const EmptyState(
+            icon: Icons.inventory_2_outlined,
+            title: 'Ya no está',
+            message: 'Este álbum se ha borrado.',
+          ),
         );
       }
       final a = detail.album;
@@ -45,13 +52,21 @@ class AlbumScreen extends ConsumerWidget {
         appBar: AppBar(
           title: Text(a.title),
           actions: [
+            IconButton(
+              tooltip: 'Código QR del álbum',
+              icon: const Icon(Icons.qr_code_2),
+              onPressed: () => showAlbumQr(context, session.family.id, a.id, a.title),
+            ),
             if (isOwner || session.isAdmin)
               IconButton(
                 tooltip: 'Borrar álbum',
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () async {
-                  final ok = await confirmAction(context,
-                      title: '¿Borrar el álbum?', message: 'Solo se borra el álbum. Las fotos siguen en Recuerdos.');
+                  final ok = await confirmAction(
+                    context,
+                    title: '¿Borrar el álbum?',
+                    message: 'Solo se borra el álbum. Las fotos siguen en Recuerdos.',
+                  );
                   if (!ok) return;
                   await ref.read(repoProvider).deleteAlbum(session, albumId);
                   if (context.mounted) Navigator.pop(context);
@@ -105,14 +120,20 @@ class AlbumScreen extends ConsumerWidget {
                 children: [
                   for (final (i, m) in detail.media.indexed)
                     GestureDetector(
-                      onTap: () => Navigator.push(context,
-                          MaterialPageRoute(builder: (_) => PhotoViewer(media: detail.media, initial: i))),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => PhotoViewer(media: detail.media, initial: i),
+                        ),
+                      ),
                       onLongPress: m.authorMembershipId == session.membership.id || isOwner || session.isAdmin
                           ? () async {
-                              final ok = await confirmAction(context,
-                                  title: '¿Quitar del álbum?',
-                                  message: 'La foto sigue en Recuerdos.',
-                                  action: 'Quitar');
+                              final ok = await confirmAction(
+                                context,
+                                title: '¿Quitar del álbum?',
+                                message: 'La foto sigue en Recuerdos.',
+                                action: 'Quitar',
+                              );
                               if (ok) await ref.read(repoProvider).removeFromAlbum(albumId, m.id);
                             }
                           : null,

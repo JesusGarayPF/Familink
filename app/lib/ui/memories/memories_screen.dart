@@ -6,6 +6,7 @@ import '../common.dart';
 import '../design.dart';
 import '../capsules/capsules_tab.dart';
 import '../stories/stories.dart';
+import 'album_qr.dart';
 import 'album_screen.dart';
 import 'search_screen.dart';
 import 'timeline_grid.dart';
@@ -22,15 +23,28 @@ class MemoriesScreen extends ConsumerWidget {
         appBar: AppBar(
           title: const Text('Recuerdos'),
           actions: [
+            if (canScanQr)
+              IconButton(
+                tooltip: 'Escanear el QR de un álbum',
+                icon: const Icon(Icons.qr_code_scanner),
+                onPressed: () => scanAlbumQr(context, ref),
+              ),
             IconButton(
               tooltip: 'Buscar',
               icon: const Icon(Icons.search),
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchScreen())),
             ),
           ],
-          bottom: const TabBar(isScrollable: true,
-          tabAlignment: TabAlignment.center,
-          tabs: [Tab(text: 'Fotos'), Tab(text: 'Álbumes'), Tab(text: 'Voces'), Tab(text: 'Cápsulas')]),
+          bottom: const TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.center,
+            tabs: [
+              Tab(text: 'Fotos'),
+              Tab(text: 'Álbumes'),
+              Tab(text: 'Voces'),
+              Tab(text: 'Cápsulas'),
+            ],
+          ),
         ),
         body: const TabBarView(children: [TimelineGrid(), _AlbumsTab(), StoriesTab(), CapsulesTab()]),
       ),
@@ -87,11 +101,12 @@ class _AlbumsTab extends ConsumerWidget {
     return Scaffold(
       floatingActionButton: AboveNav(
         child: FloatingActionButton.extended(
-        heroTag: 'nuevo-album',
-        icon: const Icon(Icons.add),
-        label: const Text('Nuevo álbum'),
-        onPressed: () => _create(context, ref),
-      )),
+          heroTag: 'nuevo-album',
+          icon: const Icon(Icons.add),
+          label: const Text('Nuevo álbum'),
+          onPressed: () => _create(context, ref),
+        ),
+      ),
       body: ref.watch(albumsProvider).ui((albums) {
         if (albums.isEmpty) {
           return const EmptyState(
@@ -113,8 +128,7 @@ class _AlbumsTab extends ConsumerWidget {
             final a = albums[i];
             return InkWell(
               borderRadius: BorderRadius.circular(12),
-              onTap: () =>
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => AlbumScreen(albumId: a.album.id))),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AlbumScreen(albumId: a.album.id))),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -131,8 +145,12 @@ class _AlbumsTab extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text(a.album.title,
-                      style: Theme.of(context).textTheme.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(
+                    a.album.title,
+                    style: Theme.of(context).textTheme.titleSmall,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   Text(a.count == 1 ? '1 foto' : '${a.count} fotos'),
                 ],
               ),

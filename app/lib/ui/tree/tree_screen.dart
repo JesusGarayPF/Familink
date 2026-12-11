@@ -9,8 +9,10 @@ import '../../data/gramps.dart';
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
+import '../family/person_form_screen.dart';
 import '../family/person_screen.dart';
 import '../sync/invite_sheet.dart';
+import '../suggestions.dart';
 import 'claim.dart';
 
 String _years(Person p) {
@@ -58,15 +60,18 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
       final ok = await confirmAction(
         context,
         title: 'Importar ${g.persons.length} personas',
-        message: 'No se borra ni se cambia nada de lo que ya hay: a quien ya está se le añaden los datos '
+        message:
+            'No se borra ni se cambia nada de lo que ya hay: a quien ya está se le añaden los datos '
             'que le falten (fechas, lugares, notas) y el resto entra en el árbol.',
         action: 'Importar',
       );
       if (!ok) return;
       final r = await ref.read(repoProvider).importGramps(s0, g);
       if (mounted) {
-        showMessage(context,
-            'Importado: ${r.created} personas nuevas, ${r.matched} ya estaban (${r.enriched} con datos nuevos), ${r.facts} fechas y lugares.');
+        showMessage(
+          context,
+          'Importado: ${r.created} personas nuevas, ${r.matched} ya estaban (${r.enriched} con datos nuevos), ${r.facts} fechas y lugares.',
+        );
       }
       return;
     }
@@ -87,8 +92,14 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
   Future<void> _addRelative(TreeData tree, String kind) async {
     final s = ref.read(sessionProvider).requireValue!;
     final repo = ref.read(repoProvider);
-    final title = switch (kind) { 'parent' => 'Añadir padre o madre', 'child' => 'Añadir hijo o hija', 'sibling' => 'Añadir hermano o hermana', _ => 'Añadir pareja' };
-    final candidates = tree.persons.values.where((p) => p.id != _center).toList()..sort((a, b) => a.name.compareTo(b.name));
+    final title = switch (kind) {
+      'parent' => 'Añadir padre o madre',
+      'child' => 'Añadir hijo o hija',
+      'sibling' => 'Añadir hermano o hermana',
+      _ => 'Añadir pareja',
+    };
+    final candidates = tree.persons.values.where((p) => p.id != _center).toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
     final choice = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -125,7 +136,14 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
       if (created == null) return;
       // Quien se añade desde el árbol queda solo en el árbol. Darle cuenta en
       // la app es un paso aparte (mantener pulsado → «Crear su cuenta»).
-      other = await repo.addTreePerson(s, name: created.$1, birthDate: created.$2, deceased: created.$3);
+      other = await repo.addTreePerson(
+        s,
+        name: '${created.given} ${created.surnames}'.trim(),
+        givenName: created.given,
+        gender: created.gender,
+        birthDate: created.birth,
+        deceased: created.deceased,
+      );
     }
     switch (kind) {
       case 'parent':
@@ -144,12 +162,18 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
   /// se ofrece ponerlo también como padre o madre de ellos.
   Future<void> _offerSiblings(TreeData tree, String parentId) async {
     final already = {for (final c in tree.childrenOf(parentId)) c.id};
-    final siblings = [for (final p in tree.siblingsOf(_center)) if (!already.contains(p.id) && p.id != parentId) p];
+    final siblings = [
+      for (final p in tree.siblingsOf(_center))
+        if (!already.contains(p.id) && p.id != parentId) p,
+    ];
     if (siblings.isEmpty || !mounted) return;
     final parent = tree.persons[parentId]?.name ?? 'Esta persona';
     // Marcados los que aún tienen sitio para otro padre o madre; quien ya
     // tiene dos (un medio hermano, por ejemplo) se deja sin marcar.
-    final chosen = {for (final p in siblings) if (tree.parentsOf(p.id).length < 2) p.id};
+    final chosen = {
+      for (final p in siblings)
+        if (tree.parentsOf(p.id).length < 2) p.id,
+    };
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -183,12 +207,16 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
     }
   }
 
-  /// (nombre, nacimiento, fallecido)
-  Future<(String, DateTime?, bool)?> _newPersonDialog(String kind) async {
-    final name = TextEditingController();
+  /// Nombre, apellidos, género, nacimiento y si ya no está.
+  Future<({String given, String surnames, String? gender, DateTime? birth, bool deceased})?> _newPersonDialog(
+    String kind,
+  ) async {
+    final given = TextEditingController();
+    final surnames = TextEditingController();
+    String? gender;
     DateTime? birth;
     var deceased = false;
-    return showDialog<(String, DateTime?, bool)>(
+    return showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
@@ -196,13 +224,21 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 TextField(
-                  controller: name,
+                  controller: given,
                   autofocus: true,
                   textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'Nombre y apellidos'),
+                  decoration: const InputDecoration(labelText: 'Nombre'),
                 ),
+                TextField(
+                  controller: surnames,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(labelText: 'Apellidos (opcional)'),
+                ),
+                const SizedBox(height: 12),
+                GenderChoice(value: gender, onChanged: (g) => setState(() => gender = g)),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.cake_outlined),
@@ -231,8 +267,14 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
             TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
             FilledButton(
               onPressed: () {
-                if (name.text.trim().isEmpty) return;
-                Navigator.pop(context, (name.text.trim(), birth, deceased));
+                if (given.text.trim().isEmpty) return;
+                Navigator.pop(context, (
+                  given: given.text.trim(),
+                  surnames: surnames.text.trim(),
+                  gender: gender,
+                  birth: birth,
+                  deceased: deceased,
+                ));
               },
               child: const Text('Añadir'),
             ),
@@ -251,103 +293,118 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
       context: context,
       showDragHandle: true,
       builder: (sheet) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: PersonAvatar(p, radius: 26),
-              title: Text(p.name, style: Theme.of(sheet).textTheme.titleLarge),
-              subtitle: Text(_years(p)),
-            ),
-            ListTile(
-              leading: const Icon(Icons.center_focus_strong),
-              title: const Text('Ver su árbol'),
-              onTap: () {
-                Navigator.pop(sheet);
-                _recenter(p.id);
-              },
-            ),
-            if (!p.treeOnly)
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               ListTile(
-                leading: const Icon(Icons.person_outline),
-                title: const Text('Ver su perfil'),
+                leading: PersonAvatar(p, radius: 26),
+                title: Text(p.name, style: Theme.of(sheet).textTheme.titleLarge),
+                subtitle: Text(_years(p)),
+              ),
+              ListTile(
+                leading: const Icon(Icons.center_focus_strong),
+                title: const Text('Ver su árbol'),
                 onTap: () {
                   Navigator.pop(sheet);
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => PersonScreen(personId: p.id)));
+                  _recenter(p.id);
                 },
               ),
-            if (s.isAdmin && p.treeOnly && !p.deceased)
-              ListTile(
-                leading: const Icon(Icons.person_add_alt_1),
-                title: const Text('Crear su cuenta en la app'),
-                subtitle: const Text('Pasará a la familia de la app y podrás invitarle'),
-                onTap: () async {
-                  Navigator.pop(sheet);
-                  final ok = await confirmCreateAccount(context, p.name);
-                  if (!ok || !mounted) return;
-                  await ref.read(repoProvider).setTreeOnly(p.id, false);
-                  if (mounted) await showInviteSheet(context, ref, p);
-                },
-              ),
-            if (s.isAdmin && !p.treeOnly && p.id != s.person.id)
-              SwitchListTile(
-                secondary: const Icon(Icons.family_restroom),
-                title: const Text('También en la familia de la app'),
-                value: !p.treeOnly,
-                onChanged: (v) {
-                  ref.read(repoProvider).setTreeOnly(p.id, !v);
-                  Navigator.pop(sheet);
-                },
-              ),
-            if (p.treeOnly && p.id != s.person.id && !myClaim)
-              ListTile(
-                leading: const Icon(Icons.how_to_reg_outlined),
-                title: const Text('Soy yo, reclamar ficha'),
-                subtitle: Text(s.isAdmin
-                    ? 'Se une con tu ficha sin perder nada'
-                    : 'Un administrador lo revisa y se une con tu ficha'),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  askClaim(context, ref, p);
-                },
-              ),
-            if (myClaim)
-              const ListTile(
-                leading: Icon(Icons.hourglass_top),
-                title: Text('Has dicho que eres tú'),
-                subtitle: Text('Falta que lo apruebe un administrador'),
-              ),
-            if (s.isAdmin)
-              for (final c in claims.where((c) => c.claimantId != s.person.id))
+              if (!p.treeOnly)
                 ListTile(
-                  leading: const Icon(Icons.fact_check_outlined),
-                  title: Text('${tree.persons[c.claimantId] == null ? 'Alguien' : displayName(tree.persons[c.claimantId]!)} dice que es esta persona'),
-                  subtitle: const Text('Revisar y aprobar'),
+                  leading: const Icon(Icons.person_outline),
+                  title: const Text('Ver su perfil'),
                   onTap: () {
                     Navigator.pop(sheet);
-                    decideClaim(context, ref, c);
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => PersonScreen(personId: p.id)));
                   },
                 ),
-            if (s.isAdmin)
+              if (s.isAdmin && p.treeOnly && !p.deceased)
+                ListTile(
+                  leading: const Icon(Icons.person_add_alt_1),
+                  title: const Text('Crear su cuenta en la app'),
+                  subtitle: const Text('Pasará a la familia de la app y podrás invitarle'),
+                  onTap: () async {
+                    Navigator.pop(sheet);
+                    final ok = await confirmCreateAccount(context, p.name);
+                    if (!ok || !mounted) return;
+                    await ref.read(repoProvider).setTreeOnly(p.id, false);
+                    if (mounted) await showInviteSheet(context, ref, p);
+                  },
+                ),
+              if (s.isAdmin && !p.treeOnly && p.id != s.person.id)
+                SwitchListTile(
+                  secondary: const Icon(Icons.family_restroom),
+                  title: const Text('También en la familia de la app'),
+                  value: !p.treeOnly,
+                  onChanged: (v) {
+                    ref.read(repoProvider).setTreeOnly(p.id, !v);
+                    Navigator.pop(sheet);
+                  },
+                ),
+              if (p.treeOnly && p.id != s.person.id && !myClaim)
+                ListTile(
+                  leading: const Icon(Icons.how_to_reg_outlined),
+                  title: const Text('Soy yo, reclamar ficha'),
+                  subtitle: Text(
+                    s.isAdmin
+                        ? 'Se une con tu ficha sin perder nada'
+                        : 'Un administrador lo revisa y se une con tu ficha',
+                  ),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    askClaim(context, ref, p);
+                  },
+                ),
+              if (myClaim)
+                const ListTile(
+                  leading: Icon(Icons.hourglass_top),
+                  title: Text('Has dicho que eres tú'),
+                  subtitle: Text('Falta que lo apruebe quien creó la ficha o un administrador'),
+                ),
+              if (s.isAdmin || p.createdByMembershipId == s.membership.id)
+                for (final c in claims.where((c) => c.claimantId != s.person.id))
+                  ListTile(
+                    leading: const Icon(Icons.fact_check_outlined),
+                    title: Text(
+                      '${tree.persons[c.claimantId] == null ? 'Alguien' : displayName(tree.persons[c.claimantId]!)} dice que es esta persona',
+                    ),
+                    subtitle: const Text('Revisar y aprobar'),
+                    onTap: () {
+                      Navigator.pop(sheet);
+                      decideClaim(context, ref, c);
+                    },
+                  ),
+              if (s.isAdmin)
+                ListTile(
+                  leading: const Icon(Icons.merge_type),
+                  title: const Text('Es la misma persona que…'),
+                  subtitle: const Text('Unir con otra ficha repetida'),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    mergeWithPicker(context, ref, p);
+                  },
+                ),
+              if (rel != null)
+                ListTile(
+                  leading: const Icon(Icons.link_off),
+                  title: const Text('Quitar este parentesco'),
+                  onTap: () async {
+                    Navigator.pop(sheet);
+                    await ref.read(repoProvider).removeRelationship(rel.id);
+                  },
+                ),
               ListTile(
-                leading: const Icon(Icons.merge_type),
-                title: const Text('Es la misma persona que…'),
-                subtitle: const Text('Unir con otra ficha repetida'),
+                leading: const Icon(Icons.report_outlined),
+                title: const Text('¿Algo no está bien?'),
+                subtitle: const Text('Avisa de un error en el árbol'),
                 onTap: () {
                   Navigator.pop(sheet);
-                  mergeWithPicker(context, ref, p);
+                  reportTreeProblem(context, ref, p);
                 },
               ),
-            if (rel != null)
-              ListTile(
-                leading: const Icon(Icons.link_off),
-                title: const Text('Quitar este parentesco'),
-                onTap: () async {
-                  Navigator.pop(sheet);
-                  await ref.read(repoProvider).removeRelationship(rel.id);
-                },
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -367,7 +424,11 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
               onPressed: () => _recenter(session.person.id),
             ),
           if (session.isAdmin)
-            IconButton(tooltip: 'Importar un árbol (Gramps o GEDCOM)', icon: const Icon(Icons.upload_file), onPressed: _import),
+            IconButton(
+              tooltip: 'Importar un árbol (Gramps o GEDCOM)',
+              icon: const Icon(Icons.upload_file),
+              onPressed: _import,
+            ),
         ],
       ),
       body: ref.watch(treeProvider).ui((tree) {
@@ -383,12 +444,14 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
         final cousins = tree.cousinsOf(_center);
 
         // Cada ficha dice qué es de la persona del centro («Tía», «Primo»…).
-        Widget node(Person p, {bool main = false, bool faded = false, String? role}) => _Node(p,
-            main: main,
-            faded: faded,
-            role: role == null ? null : kinshipName(role, p.gender),
-            onTap: () => _recenter(p.id),
-            onLongPress: () => _personSheet(tree, p));
+        Widget node(Person p, {bool main = false, bool faded = false, String? role}) => _Node(
+          p,
+          main: main,
+          faded: faded,
+          role: role == null ? null : kinshipName(role, p.gender),
+          onTap: () => _recenter(p.id),
+          onLongPress: () => _personSheet(tree, p),
+        );
         Widget add(String label, String kind) => _AddNode(label, onTap: () => _addRelative(tree, kind));
 
         return InteractiveViewer(
@@ -412,7 +475,8 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
                       for (final p in parents) node(p, role: 'Padre'),
                       if (parents.length < 2) add('Padre o madre', 'parent'),
                     ]),
-                    if (uncles.isNotEmpty) _Generation('Tíos', [for (final t in uncles) node(t, faded: true, role: 'Tío')]),
+                    if (uncles.isNotEmpty)
+                      _Generation('Tíos', [for (final t in uncles) node(t, faded: true, role: 'Tío')]),
                   ]),
                   const _Link(),
                   _Side([
@@ -429,7 +493,8 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
                       ],
                       if (partners.isEmpty) add('Pareja', 'partner'),
                     ]),
-                    if (cousins.isNotEmpty) _Generation('Primos', [for (final c in cousins) node(c, faded: true, role: 'Primo')]),
+                    if (cousins.isNotEmpty)
+                      _Generation('Primos', [for (final c in cousins) node(c, faded: true, role: 'Primo')]),
                   ]),
                   const _Link(),
                   _Generation('Hijos', [for (final c in children) node(c, role: 'Hijo'), add('Hijo o hija', 'child')]),
@@ -481,13 +546,20 @@ class _Generation extends StatelessWidget {
         if (label.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text(label.toUpperCase(),
-                style: TextStyle(
-                    letterSpacing: 1.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            child: Text(
+              label.toUpperCase(),
+              style: TextStyle(
+                letterSpacing: 1.5,
+                fontWeight: FontWeight.w700,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
           ),
-        Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
-          for (final c in children) Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: c),
-        ]),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [for (final c in children) Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: c)],
+        ),
       ],
     );
   }
@@ -501,21 +573,21 @@ class _Side extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (final (i, g) in groups.indexed) ...[
-            if (i > 0)
-              Container(
-                width: 1,
-                height: 120,
-                margin: const EdgeInsets.symmetric(horizontal: 14),
-                color: Theme.of(context).colorScheme.outlineVariant,
-              ),
-            g,
-          ],
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.end,
+    children: [
+      for (final (i, g) in groups.indexed) ...[
+        if (i > 0)
+          Container(
+            width: 1,
+            height: 120,
+            margin: const EdgeInsets.symmetric(horizontal: 14),
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+        g,
+      ],
+    ],
+  );
 }
 
 class _Link extends StatelessWidget {
@@ -523,19 +595,25 @@ class _Link extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: 3,
-        height: 28,
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.outlineVariant,
-          borderRadius: BorderRadius.circular(2),
-        ),
-      );
+    width: 3,
+    height: 28,
+    margin: const EdgeInsets.symmetric(vertical: 6),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.outlineVariant,
+      borderRadius: BorderRadius.circular(2),
+    ),
+  );
 }
 
 class _Node extends StatelessWidget {
-  const _Node(this.person,
-      {required this.onTap, required this.onLongPress, this.main = false, this.faded = false, this.role});
+  const _Node(
+    this.person, {
+    required this.onTap,
+    required this.onLongPress,
+    this.main = false,
+    this.faded = false,
+    this.role,
+  });
   final Person person;
 
   /// Qué es de la persona del centro: «Abuela», «Tío», «Prima»…
@@ -567,10 +645,12 @@ class _Node extends StatelessWidget {
               if (role != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(role!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: scheme.onSurfaceVariant)),
+                  child: Text(
+                    role!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: scheme.onSurfaceVariant),
+                  ),
                 ),
               Container(
                 padding: const EdgeInsets.all(2),
@@ -586,8 +666,10 @@ class _Node extends StatelessWidget {
                 style: TextStyle(fontWeight: FontWeight.w700, color: main ? Colors.white : null),
               ),
               if (_years(person).isNotEmpty)
-                Text(_years(person),
-                    style: TextStyle(fontSize: 12, color: main ? Colors.white70 : scheme.onSurfaceVariant)),
+                Text(
+                  _years(person),
+                  style: TextStyle(fontSize: 12, color: main ? Colors.white70 : scheme.onSurfaceVariant),
+                ),
             ],
           ),
         ),
@@ -619,7 +701,11 @@ class _AddNode extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.add, color: scheme.primary, size: 30),
-            Text(label, textAlign: TextAlign.center, style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w600)),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w600),
+            ),
           ],
         ),
       ),

@@ -74,8 +74,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     setState(() => _sending = true);
     try {
       final s = ref.read(sessionProvider).requireValue!;
-      await ref.read(repoProvider).sendVoiceMessage(s, widget.chatId,
-          recordedPath: note.$1, seconds: note.$2, replyToId: _replyTo?.message.id);
+      await ref
+          .read(repoProvider)
+          .sendVoiceMessage(s, widget.chatId, recordedPath: note.$1, seconds: note.$2, replyToId: _replyTo?.message.id);
       setState(() => _replyTo = null);
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -114,15 +115,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
-                  controller: nameCtl,
-                  autofocus: true,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'Nombre')),
+                controller: nameCtl,
+                autofocus: true,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Nombre'),
+              ),
               const SizedBox(height: 12),
               TextField(
-                  controller: phoneCtl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'Teléfono')),
+                controller: phoneCtl,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Teléfono'),
+              ),
             ],
           ),
           actions: [
@@ -137,9 +140,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
     if (phone == null || phone.trim().isEmpty || !mounted) return;
     final s = ref.read(sessionProvider).requireValue!;
-    await ref.read(repoProvider).sendMessage(
-        s, widget.chatId, contactMessage((name ?? '').trim().isEmpty ? phone : name!.trim(), phone.trim()),
-        replyToId: _replyTo?.message.id);
+    await ref
+        .read(repoProvider)
+        .sendMessage(
+          s,
+          widget.chatId,
+          contactMessage((name ?? '').trim().isEmpty ? phone : name!.trim(), phone.trim()),
+          replyToId: _replyTo?.message.id,
+        );
     if (mounted) setState(() => _replyTo = null);
   }
 
@@ -157,32 +165,38 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           children: [
             if (camera)
               ListTile(
-                  leading: const Icon(Icons.photo_camera_outlined),
-                  title: const Text('Hacer una foto'),
-                  onTap: () => Navigator.pop(sheet, 'camera')),
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('Hacer una foto'),
+                onTap: () => Navigator.pop(sheet, 'camera'),
+              ),
             ListTile(
-                leading: const Icon(Icons.photo_library_outlined),
-                title: const Text('Elegir una foto'),
-                onTap: () => Navigator.pop(sheet, 'gallery')),
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Elegir una foto'),
+              onTap: () => Navigator.pop(sheet, 'gallery'),
+            ),
             if (camera)
               ListTile(
-                  leading: const Icon(Icons.videocam_outlined),
-                  title: const Text('Grabar un vídeo'),
-                  onTap: () => Navigator.pop(sheet, 'video-camera')),
+                leading: const Icon(Icons.videocam_outlined),
+                title: const Text('Grabar un vídeo'),
+                onTap: () => Navigator.pop(sheet, 'video-camera'),
+              ),
             ListTile(
-                leading: const Icon(Icons.video_library_outlined),
-                title: const Text('Elegir un vídeo'),
-                onTap: () => Navigator.pop(sheet, 'video-gallery')),
+              leading: const Icon(Icons.video_library_outlined),
+              title: const Text('Elegir un vídeo'),
+              onTap: () => Navigator.pop(sheet, 'video-gallery'),
+            ),
             ListTile(
-                leading: const Icon(Icons.contact_phone_outlined),
-                title: const Text('Mandar un contacto'),
-                subtitle: const Text('De la agenda del móvil'),
-                onTap: () => Navigator.pop(sheet, 'contact')),
+              leading: const Icon(Icons.contact_phone_outlined),
+              title: const Text('Mandar un contacto'),
+              subtitle: const Text('De la agenda del móvil'),
+              onTap: () => Navigator.pop(sheet, 'contact'),
+            ),
             ListTile(
-                leading: const Icon(Icons.description_outlined),
-                title: const Text('Mandar un documento'),
-                subtitle: const Text('PDF, Word, hojas de cálculo…'),
-                onTap: () => Navigator.pop(sheet, 'document')),
+              leading: const Icon(Icons.description_outlined),
+              title: const Text('Mandar un documento'),
+              subtitle: const Text('PDF, Word, hojas de cálculo…'),
+              onTap: () => Navigator.pop(sheet, 'document'),
+            ),
           ],
         ),
       ),
@@ -192,14 +206,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (choice == 'contact') return _pickContact();
     if (choice.startsWith('video')) {
       final v = await picker.pickVideo(
-          source: choice == 'video-camera' ? ImageSource.camera : ImageSource.gallery,
-          maxDuration: const Duration(minutes: 5));
+        source: choice == 'video-camera' ? ImageSource.camera : ImageSource.gallery,
+        maxDuration: const Duration(minutes: 5),
+      );
       if (v == null || !mounted) return;
-      return _sendFile(v.path, p.basename(v.path), limit: maxVideoBytes,
-          tooBig: 'Ese vídeo pesa demasiado (más de 100 MB). Prueba con uno más corto.');
+      return _sendFile(
+        v.path,
+        p.basename(v.path),
+        limit: maxVideoBytes,
+        tooBig: 'Ese vídeo pesa demasiado (más de 100 MB). Prueba con uno más corto.',
+      );
     }
     final x = await picker.pickImage(
-        source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery, requestFullMetadata: true);
+      source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
+      requestFullMetadata: true,
+    );
     if (x != null) await _send(photo: x);
   }
 
@@ -211,9 +232,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (!mounted) return;
     final limit = video ? maxVideoBytes : maxDocumentBytes;
     if (size > limit) {
-      showMessage(context, video
-          ? 'Ese vídeo pesa demasiado (más de 100 MB). Prueba con uno más corto.'
-          : 'Ese documento pesa demasiado (más de 25 MB). Prueba con uno más pequeño.');
+      showMessage(
+        context,
+        video
+            ? 'Ese vídeo pesa demasiado (más de 100 MB). Prueba con uno más corto.'
+            : 'Ese documento pesa demasiado (más de 25 MB). Prueba con uno más pequeño.',
+      );
       return;
     }
     // En Android puede no tener ruta: se copia a una temporal.
@@ -236,8 +260,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     setState(() => _sending = true);
     try {
       final s = ref.read(sessionProvider).requireValue!;
-      await ref.read(repoProvider).sendDocument(s, widget.chatId,
-          sourcePath: path, name: name, replyToId: _replyTo?.message.id);
+      await ref
+          .read(repoProvider)
+          .sendDocument(s, widget.chatId, sourcePath: path, name: name, replyToId: _replyTo?.message.id);
       if (mounted) setState(() => _replyTo = null);
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -259,45 +284,55 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       builder: (sheet) => SafeArea(
         child: SingleChildScrollView(
           child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Reaccionar: las reacciones de la familia, grandes.
-            if (kinds.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 6,
-                  children: [
-                    for (final k in kinds)
-                      InkWell(
-                        borderRadius: BorderRadius.circular(28),
-                        onTap: () => Navigator.pop(sheet, 'react:$k'),
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: k == myKind ? Theme.of(sheet).colorScheme.primaryContainer : null,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Reaccionar: las reacciones de la familia, grandes.
+              if (kinds.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 6,
+                    children: [
+                      for (final k in kinds)
+                        InkWell(
+                          borderRadius: BorderRadius.circular(28),
+                          onTap: () => Navigator.pop(sheet, 'react:$k'),
+                          child: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: k == myKind ? Theme.of(sheet).colorScheme.primaryContainer : null,
+                            ),
+                            child: Text(k, style: const TextStyle(fontSize: 32)),
                           ),
-                          child: Text(k, style: const TextStyle(fontSize: 32)),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
+              ListTile(
+                leading: const Icon(Icons.reply),
+                title: const Text('Responder'),
+                onTap: () => Navigator.pop(sheet, 'reply'),
               ),
-            ListTile(leading: const Icon(Icons.reply), title: const Text('Responder'), onTap: () => Navigator.pop(sheet, 'reply')),
-            ListTile(
+              ListTile(
                 leading: const Icon(PhosphorIconsRegular.arrowRight),
                 title: const Text('Reenviar a otra conversación'),
-                onTap: () => Navigator.pop(sheet, 'forward')),
-            if (line.message.body.isNotEmpty && !line.isVoice)
-              ListTile(leading: const Icon(Icons.copy), title: const Text('Copiar el texto'), onTap: () => Navigator.pop(sheet, 'copy')),
-            if (mine)
-              ListTile(
+                onTap: () => Navigator.pop(sheet, 'forward'),
+              ),
+              if (line.message.body.isNotEmpty && !line.isVoice)
+                ListTile(
+                  leading: const Icon(Icons.copy),
+                  title: const Text('Copiar el texto'),
+                  onTap: () => Navigator.pop(sheet, 'copy'),
+                ),
+              if (mine)
+                ListTile(
                   leading: const Icon(Icons.delete_outline),
                   title: const Text('Borrar para todos'),
-                  onTap: () => Navigator.pop(sheet, 'delete')),
-          ],
+                  onTap: () => Navigator.pop(sheet, 'delete'),
+                ),
+            ],
           ),
         ),
       ),
@@ -353,7 +388,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     children: [
                       for (final c in chats)
                         CheckboxListTile(
-                          secondary: ChatAvatar(c.chat, radius: 22, color: Theme.of(sheet).colorScheme.primaryContainer),
+                          secondary: ChatAvatar(
+                            c.chat,
+                            radius: 22,
+                            color: Theme.of(sheet).colorScheme.primaryContainer,
+                          ),
                           title: Text(c.chat.title),
                           value: chosen.contains(c.chat.id),
                           onChanged: (v) => setSheet(() => v! ? chosen.add(c.chat.id) : chosen.remove(c.chat.id)),
@@ -379,7 +418,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
     if (ok != true || !mounted) return;
     await ref.read(repoProvider).forwardMessage(s, line.message.id, chosen);
-    if (mounted) showMessage(context, chosen.length == 1 ? 'Mensaje reenviado' : 'Mensaje reenviado a ${chosen.length} conversaciones');
+    if (mounted)
+      showMessage(
+        context,
+        chosen.length == 1 ? 'Mensaje reenviado' : 'Mensaje reenviado a ${chosen.length} conversaciones',
+      );
   }
 
   /// Fondo de la conversación: un color suave o una foto propia. Solo se ve
@@ -454,9 +497,73 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
-  /// Foto del grupo: la cambia cualquiera del grupo; la del chat de toda la
-  /// familia, los admins.
-  bool _canChangePhoto(ChatDetail d) => d.chat.kind == 'group' || ref.read(sessionProvider).requireValue!.isAdmin;
+  /// Silenciar la conversación en este móvil: 8 horas, 1 semana o siempre.
+  /// Las menciones con @ avisan igualmente.
+  Future<void> _mute() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
+              child: Text('Silenciar la conversación', style: Theme.of(sheet).textTheme.titleLarge),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text('No te llegarán avisos de sus mensajes en este móvil. Si alguien te menciona con @, sí.'),
+            ),
+            for (final (key, label) in const [('8h', '8 horas'), ('semana', '1 semana'), ('siempre', 'Siempre')])
+              ListTile(
+                leading: const Icon(Icons.notifications_off_outlined),
+                title: Text(label),
+                onTap: () => Navigator.pop(sheet, key),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    final now = DateTime.now();
+    await ref
+        .read(repoProvider)
+        .muteChat(
+          widget.chatId,
+          until: switch (choice) {
+            '8h' => now.add(const Duration(hours: 8)),
+            'semana' => now.add(const Duration(days: 7)),
+            _ => null,
+          },
+        );
+    if (mounted) showMessage(context, 'Conversación silenciada');
+  }
+
+  /// La opción de silenciar (o quitar el silencio) de los menús.
+  Widget _muteTile(BuildContext sheet, DateTime? mutedUntil) => mutedUntil == null
+      ? ListTile(
+          leading: const Icon(Icons.notifications_off_outlined),
+          title: const Text('Silenciar'),
+          onTap: () => Navigator.pop(sheet, 'mute'),
+        )
+      : ListTile(
+          leading: const Icon(Icons.notifications_active_outlined),
+          title: const Text('Quitar el silencio'),
+          subtitle: Text(
+            mutedUntil == chatMutedForever ? 'Silenciada siempre' : 'Silenciada hasta ${fmtMutedUntil(mutedUntil)}',
+          ),
+          onTap: () => Navigator.pop(sheet, 'unmute'),
+        );
+
+  Future<void> _muteAction(String action) async {
+    if (action == 'mute') await _mute();
+    if (action == 'unmute') {
+      await ref.read(repoProvider).unmuteChat(widget.chatId);
+      if (mounted) showMessage(context, 'Vuelves a recibir sus avisos');
+    }
+  }
 
   Future<void> _changePhoto(ChatDetail d) async {
     final x = await pickAndCropPhoto(context, title: d.chat.kind == 'family' ? 'Foto de la familia' : 'Foto del grupo');
@@ -465,8 +572,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (mounted) showMessage(context, 'Foto cambiada');
   }
 
-  /// Opciones del chat de toda la familia (solo admins: la foto).
+  /// Opciones del chat de toda la familia, para todos: foto, fondo y
+  /// silenciar.
   Future<void> _familyMenu(ChatDetail d) async {
+    final muted = ref.read(chatMutedProvider(widget.chatId)).value;
     final action = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -475,26 +584,43 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-                leading: const Icon(Icons.photo_camera_outlined),
-                title: Text(d.chat.photoPath == null ? 'Poner una foto' : 'Cambiar la foto'),
-                onTap: () => Navigator.pop(sheet, 'photo')),
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: Text(d.chat.photoPath == null ? 'Poner una foto' : 'Cambiar la foto'),
+              onTap: () => Navigator.pop(sheet, 'photo'),
+            ),
             if (d.chat.photoPath != null)
               ListTile(
-                  leading: const Icon(Icons.hide_image_outlined),
-                  title: const Text('Quitar la foto'),
-                  onTap: () => Navigator.pop(sheet, 'nophoto')),
+                leading: const Icon(Icons.hide_image_outlined),
+                title: const Text('Quitar la foto'),
+                onTap: () => Navigator.pop(sheet, 'nophoto'),
+              ),
+            ListTile(
+              leading: const Icon(Icons.wallpaper_outlined),
+              title: const Text('Fondo de la conversación'),
+              onTap: () => Navigator.pop(sheet, 'fondo'),
+            ),
+            _muteTile(sheet, muted),
           ],
         ),
       ),
     );
-    if (!mounted) return;
-    if (action == 'photo') await _changePhoto(d);
-    if (action == 'nophoto') await ref.read(repoProvider).setChatPhoto(d.chat.id, null);
+    if (!mounted || action == null) return;
+    switch (action) {
+      case 'photo':
+        await _changePhoto(d);
+      case 'nophoto':
+        await ref.read(repoProvider).setChatPhoto(d.chat.id, null);
+      case 'fondo':
+        await _background();
+      default:
+        await _muteAction(action);
+    }
   }
 
   Future<void> _groupMenu(ChatDetail d) async {
     final s = ref.read(sessionProvider).requireValue!;
     final canManage = d.chat.createdByMembershipId == s.membership.id || s.isAdmin;
+    final muted = ref.read(chatMutedProvider(widget.chatId)).value;
     final action = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -507,23 +633,32 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               subtitle: Text(d.members.map(displayName).join(', ')),
             ),
             ListTile(
-                leading: const Icon(Icons.photo_camera_outlined),
-                title: Text(d.chat.photoPath == null ? 'Poner una foto' : 'Cambiar la foto'),
-                onTap: () => Navigator.pop(sheet, 'photo')),
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: Text(d.chat.photoPath == null ? 'Poner una foto' : 'Cambiar la foto'),
+              onTap: () => Navigator.pop(sheet, 'photo'),
+            ),
             ListTile(
-                leading: const Icon(Icons.edit_outlined),
-                title: const Text('Cambiar nombre o personas'),
-                onTap: () => Navigator.pop(sheet, 'edit')),
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Cambiar nombre o personas'),
+              onTap: () => Navigator.pop(sheet, 'edit'),
+            ),
             ListTile(
-                leading: const Icon(Icons.wallpaper_outlined),
-                title: const Text('Fondo de la conversación'),
-                onTap: () => Navigator.pop(sheet, 'fondo')),
-            ListTile(leading: const Icon(Icons.logout), title: const Text('Salir del grupo'), onTap: () => Navigator.pop(sheet, 'leave')),
+              leading: const Icon(Icons.wallpaper_outlined),
+              title: const Text('Fondo de la conversación'),
+              onTap: () => Navigator.pop(sheet, 'fondo'),
+            ),
+            _muteTile(sheet, muted),
+            ListTile(
+              leading: const Icon(Icons.logout),
+              title: const Text('Salir del grupo'),
+              onTap: () => Navigator.pop(sheet, 'leave'),
+            ),
             if (canManage)
               ListTile(
-                  leading: const Icon(Icons.delete_outline),
-                  title: const Text('Borrar el grupo'),
-                  onTap: () => Navigator.pop(sheet, 'delete')),
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('Borrar el grupo'),
+                onTap: () => Navigator.pop(sheet, 'delete'),
+              ),
           ],
         ),
       ),
@@ -537,21 +672,34 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         await _background();
       case 'edit':
         await Navigator.push(
-            context, MaterialPageRoute(builder: (_) => GroupFormScreen(chat: d.chat, members: d.members)));
+          context,
+          MaterialPageRoute(
+            builder: (_) => GroupFormScreen(chat: d.chat, members: d.members),
+          ),
+        );
       case 'leave':
-        if (!await confirmAction(context,
-            title: '¿Salir del grupo?', message: 'Dejarás de ver sus mensajes. Te pueden volver a añadir.', action: 'Salir')) {
+        if (!await confirmAction(
+          context,
+          title: '¿Salir del grupo?',
+          message: 'Dejarás de ver sus mensajes. Te pueden volver a añadir.',
+          action: 'Salir',
+        )) {
           return;
         }
         await repo.leaveGroup(s, d.chat.id);
         if (mounted) Navigator.pop(context);
       case 'delete':
-        if (!await confirmAction(context,
-            title: '¿Borrar el grupo?', message: 'Desaparecerá para todos, con sus mensajes.')) {
+        if (!await confirmAction(
+          context,
+          title: '¿Borrar el grupo?',
+          message: 'Desaparecerá para todos, con sus mensajes.',
+        )) {
           return;
         }
         await repo.deleteGroup(s, d.chat.id);
         if (mounted) Navigator.pop(context);
+      default:
+        await _muteAction(action);
     }
   }
 
@@ -561,6 +709,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final scheme = Theme.of(context).colorScheme;
     // Para que estén listas al mantener pulsado un mensaje.
     ref.watch(reactionKindsProvider);
+    final muted = ref.watch(chatMutedProvider(widget.chatId)).value != null;
     // Lo que llega mientras la conversación está abierta ya está leído.
     ref.listen(chatProvider(widget.chatId), (_, next) {
       if (next.hasValue) ref.read(repoProvider).markChatRead(widget.chatId, s: session);
@@ -578,36 +727,52 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           titleSpacing: 0,
           title: InkWell(
             onTap: d.chat.kind == 'group' ? () => _groupMenu(d) : null,
-            child: Row(children: [
-              EditableAvatar(
-                onTap: _canChangePhoto(d) ? () => _changePhoto(d) : null,
-                tooltip: d.chat.photoPath == null ? 'Poner una foto' : 'Cambiar la foto',
-                child: ChatAvatar(d.chat, radius: 20, color: scheme.primaryContainer),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(d.chat.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    Text(
-                      d.chat.kind == 'family' ? 'Toda la familia' : d.members.map(displayName).join(', '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
+            child: Row(
+              children: [
+                EditableAvatar(
+                  onTap: () => _changePhoto(d),
+                  tooltip: d.chat.photoPath == null ? 'Poner una foto' : 'Cambiar la foto',
+                  child: ChatAvatar(d.chat, radius: 20, color: scheme.primaryContainer),
                 ),
-              ),
-            ]),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(child: Text(d.chat.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                          if (muted) ...[
+                            const SizedBox(width: 6),
+                            const Icon(Icons.notifications_off_outlined, size: 18, semanticLabel: 'Silenciada'),
+                          ],
+                        ],
+                      ),
+                      Text(
+                        d.chat.kind == 'family' ? 'Toda la familia' : d.members.map(displayName).join(', '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
           actions: [
             if (d.chat.kind == 'group')
-              IconButton(tooltip: 'Opciones del grupo', icon: const Icon(Icons.more_vert), onPressed: () => _groupMenu(d)),
+              IconButton(
+                tooltip: 'Opciones del grupo',
+                icon: const Icon(Icons.more_vert),
+                onPressed: () => _groupMenu(d),
+              ),
             if (d.chat.kind == 'family')
-              IconButton(tooltip: 'Fondo de la conversación', icon: const Icon(Icons.wallpaper_outlined), onPressed: _background),
-            if (d.chat.kind == 'family' && _canChangePhoto(d))
-              IconButton(tooltip: 'Opciones del chat', icon: const Icon(Icons.more_vert), onPressed: () => _familyMenu(d)),
+              IconButton(
+                tooltip: 'Opciones del chat',
+                icon: const Icon(Icons.more_vert),
+                onPressed: () => _familyMenu(d),
+              ),
           ],
         ),
         body: Column(
@@ -616,55 +781,57 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               child: _ChatBackground(
                 chatId: widget.chatId,
                 child: lines.isEmpty
-                  ? const EmptyState(
-                      icon: Icons.waving_hand_outlined,
-                      title: 'Di hola',
-                      message: 'Escribe el primer mensaje. Lo verá todo el que esté en esta conversación.',
-                    )
-                  : ListView.builder(
-                      reverse: true,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                      itemCount: lines.length,
-                      itemBuilder: (context, i) {
-                        final line = lines[i];
-                        final older = i + 1 < lines.length ? lines[i + 1] : null;
-                        final newDay =
-                            older == null || !DateUtils.isSameDay(older.message.createdAt, line.message.createdAt);
-                        final sameAuthor = older != null && !newDay && older.author.id == line.author.id;
-                        final mine = line.message.authorMembershipId == session.membership.id;
-                        return Column(
-                          children: [
-                            if (newDay) _DayChip(line.message.createdAt),
-                            _Bubble(
-                              line: line,
-                              mine: mine,
-                              showAuthor: !mine && !sameAuthor,
-                              onLongPress: line.message.deletedAt == null ? () => _options(line, mine) : null,
-                              onReact: line.message.deletedAt == null ? (k) => _react(line, k) : null,
-                              ticks: mine ? d.ticksFor(line.message) : null,
-                            ),
-                          ],
-                        );
-                      },
-                    ),
+                    ? const EmptyState(
+                        icon: Icons.waving_hand_outlined,
+                        title: 'Di hola',
+                        message: 'Escribe el primer mensaje. Lo verá todo el que esté en esta conversación.',
+                      )
+                    : ListView.builder(
+                        reverse: true,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                        itemCount: lines.length,
+                        itemBuilder: (context, i) {
+                          final line = lines[i];
+                          final older = i + 1 < lines.length ? lines[i + 1] : null;
+                          final newDay =
+                              older == null || !DateUtils.isSameDay(older.message.createdAt, line.message.createdAt);
+                          final sameAuthor = older != null && !newDay && older.author.id == line.author.id;
+                          final mine = line.message.authorMembershipId == session.membership.id;
+                          return Column(
+                            children: [
+                              if (newDay) _DayChip(line.message.createdAt),
+                              _Bubble(
+                                line: line,
+                                mine: mine,
+                                showAuthor: !mine && !sameAuthor,
+                                onLongPress: line.message.deletedAt == null ? () => _options(line, mine) : null,
+                                onReact: line.message.deletedAt == null ? (k) => _react(line, k) : null,
+                                ticks: mine ? d.ticksFor(line.message) : null,
+                              ),
+                            ],
+                          );
+                        },
+                      ),
               ),
             ),
             if (_replyTo != null)
               Container(
                 color: scheme.surfaceContainerHigh,
                 padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
-                child: Row(children: [
-                  Icon(Icons.reply, color: scheme.primary),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Respondiendo a ${displayName(_replyTo!.author)}: ${_replyTo!.message.body.isEmpty ? '📷 Foto' : _replyTo!.message.body}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                child: Row(
+                  children: [
+                    Icon(Icons.reply, color: scheme.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Respondiendo a ${displayName(_replyTo!.author)}: ${_replyTo!.message.body.isEmpty ? '📷 Foto' : _replyTo!.message.body}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                  IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _replyTo = null)),
-                ]),
+                    IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _replyTo = null)),
+                  ],
+                ),
               ),
             MentionBar(controller: _text),
             SafeArea(
@@ -675,9 +842,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     IconButton(
-                        tooltip: 'Adjuntar foto o documento',
-                        icon: const Icon(Icons.attach_file),
-                        onPressed: _sending ? null : _attach),
+                      tooltip: 'Adjuntar foto o documento',
+                      icon: const Icon(Icons.attach_file),
+                      onPressed: _sending ? null : _attach,
+                    ),
                     Expanded(
                       child: TextField(
                         controller: _text,
@@ -688,7 +856,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           hintText: 'Escribe un mensaje',
                           filled: true,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: BorderSide.none,
+                          ),
                         ),
                         onChanged: (_) => setState(() {}),
                       ),
@@ -730,8 +901,8 @@ class _DayChip extends StatelessWidget {
     final label = DateUtils.isSameDay(day, now)
         ? 'Hoy'
         : DateUtils.isSameDay(day, now.subtract(const Duration(days: 1)))
-            ? 'Ayer'
-            : '${fmtWeekday(day)}, ${fmtDay(day)}';
+        ? 'Ayer'
+        : '${fmtWeekday(day)}, ${fmtDay(day)}';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Chip(label: Text(label), visualDensity: VisualDensity.compact),
@@ -768,10 +939,14 @@ class _ChatBackground extends ConsumerWidget {
           ? base
           : (dark ? ThemeData.dark() : ThemeData.light()).copyWith(
               textTheme: base.textTheme.apply(
-                  bodyColor: dark ? Colors.white : const Color(0xFF1C1C1A),
-                  displayColor: dark ? Colors.white : const Color(0xFF1C1C1A)),
+                bodyColor: dark ? Colors.white : const Color(0xFF1C1C1A),
+                displayColor: dark ? Colors.white : const Color(0xFF1C1C1A),
+              ),
             );
-      return ColoredBox(color: c, child: dark == (base.brightness == Brightness.dark) ? child : Theme(data: theme, child: child));
+      return ColoredBox(
+        color: c,
+        child: dark == (base.brightness == Brightness.dark) ? child : Theme(data: theme, child: child),
+      );
     }
     final file = File(raw.substring(5));
     if (!file.existsSync()) return child;
@@ -781,7 +956,10 @@ class _ChatBackground extends ConsumerWidget {
           image: FileImage(file),
           fit: BoxFit.cover,
           // Un velo para que los mensajes se lean sobre cualquier foto.
-          colorFilter: ColorFilter.mode(Theme.of(context).colorScheme.surface.withValues(alpha: 0.35), BlendMode.srcOver),
+          colorFilter: ColorFilter.mode(
+            Theme.of(context).colorScheme.surface.withValues(alpha: 0.35),
+            BlendMode.srcOver,
+          ),
         ),
       ),
       child: child,
@@ -790,8 +968,14 @@ class _ChatBackground extends ConsumerWidget {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble(
-      {required this.line, required this.mine, required this.showAuthor, this.onLongPress, this.onReact, this.ticks});
+  const _Bubble({
+    required this.line,
+    required this.mine,
+    required this.showAuthor,
+    this.onLongPress,
+    this.onReact,
+    this.ticks,
+  });
   final ChatLine line;
   final bool mine;
   final bool showAuthor;
@@ -829,16 +1013,27 @@ class _Bubble extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (showAuthor)
-              Text(displayName(line.author),
-                  style: TextStyle(fontWeight: FontWeight.w700, color: personGradient(line.author).colors.first)),
+              Text(
+                displayName(line.author),
+                style: TextStyle(fontWeight: FontWeight.w700, color: personGradient(line.author).colors.first),
+              ),
             if (m.forwarded && !deleted)
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(PhosphorIconsRegular.arrowRight, size: 14, color: fg.withValues(alpha: 0.7)),
-                const SizedBox(width: 4),
-                Text('Reenviado', style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: fg.withValues(alpha: 0.7))),
-              ]),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(PhosphorIconsRegular.arrowRight, size: 14, color: fg.withValues(alpha: 0.7)),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Reenviado',
+                    style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: fg.withValues(alpha: 0.7)),
+                  ),
+                ],
+              ),
             if (deleted)
-              Text('Mensaje borrado', style: TextStyle(fontStyle: FontStyle.italic, color: fg.withValues(alpha: 0.6)))
+              Text(
+                'Mensaje borrado',
+                style: TextStyle(fontStyle: FontStyle.italic, color: fg.withValues(alpha: 0.6)),
+              )
             else ...[
               if (line.replyTo != null)
                 Container(
@@ -850,7 +1045,11 @@ class _Bubble extends StatelessWidget {
                     border: Border(left: BorderSide(color: scheme.primary, width: 3)),
                   ),
                   child: Text(
-                    '${displayName(line.replyTo!.author)}: ${line.replyTo!.message.deletedAt != null ? 'mensaje borrado' : line.replyTo!.message.body.isEmpty ? '📷 Foto' : line.replyTo!.message.body}',
+                    '${displayName(line.replyTo!.author)}: ${line.replyTo!.message.deletedAt != null
+                        ? 'mensaje borrado'
+                        : line.replyTo!.message.body.isEmpty
+                        ? '📷 Foto'
+                        : line.replyTo!.message.body}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: fg.withValues(alpha: 0.8)),
@@ -860,8 +1059,8 @@ class _Bubble extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: GestureDetector(
-                    onTap: () => Navigator.push(
-                        context, MaterialPageRoute(builder: (_) => PhotoViewer(media: [line.media!]))),
+                    onTap: () =>
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => PhotoViewer(media: [line.media!]))),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
                       child: ConstrainedBox(
@@ -894,7 +1093,11 @@ class _Bubble extends StatelessWidget {
                   if (ticks != null && !deleted) ...[
                     const SizedBox(width: 4),
                     Semantics(
-                      label: switch (ticks) { 3 => 'Visto', 2 => 'Entregado', _ => 'Enviado' },
+                      label: switch (ticks) {
+                        3 => 'Visto',
+                        2 => 'Entregado',
+                        _ => 'Enviado',
+                      },
                       child: Icon(
                         ticks == 1 ? Icons.check : PhosphorIconsRegular.checks,
                         size: 18,
@@ -966,13 +1169,13 @@ class DocumentChip extends StatelessWidget {
   final Color color;
 
   IconData get _icon => switch (p.extension(name).toLowerCase()) {
-        '.pdf' => Icons.picture_as_pdf_outlined,
-        '.xls' || '.xlsx' || '.csv' || '.ods' => Icons.table_chart_outlined,
-        '.jpg' || '.jpeg' || '.png' || '.heic' => Icons.image_outlined,
-        '.mp3' || '.m4a' || '.wav' => Icons.audio_file_outlined,
-        '.mp4' || '.mov' => Icons.video_file_outlined,
-        _ => Icons.description_outlined,
-      };
+    '.pdf' => Icons.picture_as_pdf_outlined,
+    '.xls' || '.xlsx' || '.csv' || '.ods' => Icons.table_chart_outlined,
+    '.jpg' || '.jpeg' || '.png' || '.heic' => Icons.image_outlined,
+    '.mp3' || '.m4a' || '.wav' => Icons.audio_file_outlined,
+    '.mp4' || '.mov' => Icons.video_file_outlined,
+    _ => Icons.description_outlined,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -983,8 +1186,8 @@ class DocumentChip extends StatelessWidget {
     final sizeText = !here
         ? 'Descargando…'
         : kb < 1024
-            ? '${kb.ceil()} KB'
-            : '${(kb / 1024).toStringAsFixed(1).replaceAll('.', ',')} MB';
+        ? '${kb.ceil()} KB'
+        : '${(kb / 1024).toStringAsFixed(1).replaceAll('.', ',')} MB';
     return Semantics(
       button: true,
       label: 'Documento $name. Tocar para abrir',
@@ -1003,10 +1206,7 @@ class DocumentChip extends StatelessWidget {
         },
         child: Container(
           padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(12),
-          ),
+          decoration: BoxDecoration(color: color.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12)),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1016,10 +1216,12 @@ class DocumentChip extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: color, fontSize: 16, fontWeight: FontWeight.w600)),
+                    Text(
+                      name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: color, fontSize: 16, fontWeight: FontWeight.w600),
+                    ),
                     Text(sizeText, style: TextStyle(color: color.withValues(alpha: 0.75), fontSize: 14)),
                   ],
                 ),

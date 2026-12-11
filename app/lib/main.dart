@@ -11,6 +11,7 @@ import 'sync/background.dart';
 import 'sync/live_service.dart';
 import 'sync/keep_awake.dart';
 import 'sync/mobile_data.dart';
+import 'ui/app_lock.dart';
 import 'ui/home_shell.dart';
 import 'ui/onboarding_screen.dart';
 import 'ui/sync/join_screens.dart';
@@ -74,6 +75,7 @@ class _FamiliaAppState extends ConsumerState<FamiliaApp> {
       final s = ref.read(sessionProvider).value;
       if (s != null) refreshLocation(ref.read(repoProvider), store, s.person.id);
     }
+
     if (on) {
       mark();
       _beat = Timer.periodic(const Duration(minutes: 1), (_) => mark());
@@ -170,7 +172,7 @@ class _FamiliaAppState extends ConsumerState<FamiliaApp> {
       },
       home: session.when(
         data: (s) => s != null
-            ? (s.removed ? RemovedScreen(familyName: s.family.name) : const HomeShell())
+            ? (s.removed ? RemovedScreen(familyName: s.family.name) : const AppLock(child: HomeShell()))
             : (joining != null ? JoinWaitingScreen(familyName: joining) : const OnboardingScreen()),
         loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
         error: (e, _) => Scaffold(
@@ -179,11 +181,15 @@ class _FamiliaAppState extends ConsumerState<FamiliaApp> {
               padding: const EdgeInsets.all(24),
               children: [
                 const SizedBox(height: 48),
-                const Text('No se ha podido abrir el archivo de la familia',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+                const Text(
+                  'No se ha podido abrir el archivo de la familia',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
+                ),
                 const SizedBox(height: 12),
-                const Text('Tus datos siguen guardados. Prueba otra vez; si vuelve a pasar, '
-                    'manda una captura de esta pantalla.'),
+                const Text(
+                  'Tus datos siguen guardados. Prueba otra vez; si vuelve a pasar, '
+                  'manda una captura de esta pantalla.',
+                ),
                 const SizedBox(height: 24),
                 FilledButton(
                   onPressed: () {
@@ -214,7 +220,10 @@ class AppTextScale extends ConsumerWidget {
     final mq = MediaQuery.of(context);
     final chosen = ref.watch(textSizeProvider).value ?? 1.0;
     final factor = (mq.textScaler.scale(1) * 1.1 * chosen).clamp(1.0, maxTextScale);
-    return MediaQuery(data: mq.copyWith(textScaler: TextScaler.linear(factor)), child: child);
+    return MediaQuery(
+      data: mq.copyWith(textScaler: TextScaler.linear(factor)),
+      child: child,
+    );
   }
 }
 

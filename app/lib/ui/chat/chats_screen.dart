@@ -41,55 +41,85 @@ class ChatsScreen extends ConsumerWidget {
         label: const Text('Nuevo grupo'),
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GroupFormScreen())),
       ),
-      body: ref.watch(chatsProvider).ui((chats) => ListView(
-            padding: const EdgeInsets.only(bottom: 96),
-            children: [
-              for (final c in chats) ...[
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                  leading: ChatAvatar(c.chat, radius: 26,
-                      color: c.chat.kind == 'family' ? scheme.primaryContainer : scheme.secondaryContainer),
-                  title: Text(c.chat.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontWeight: c.unread > 0 ? FontWeight.w800 : FontWeight.w600)),
-                  subtitle: Text(
-                    c.last == null
-                        ? (c.chat.kind == 'family' ? 'Todos los de la familia' : '${c.members.length} personas')
-                        : '${displayName(c.last!.author)}: ${c.last!.message.deletedAt != null ? 'mensaje borrado' : c.last!.message.body.isEmpty ? '📷 Foto' : c.last!.message.body}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      if (c.last != null) Text(fmtRelative(c.last!.message.createdAt), style: Theme.of(context).textTheme.bodySmall),
-                      if (c.unread > 0) ...[
-                        const SizedBox(height: 4),
-                        Badge(label: Text('${c.unread}'), largeSize: 22),
+      body: ref
+          .watch(chatsProvider)
+          .ui(
+            (chats) => ListView(
+              padding: const EdgeInsets.only(bottom: 96),
+              children: [
+                for (final c in chats) ...[
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                    leading: ChatAvatar(
+                      c.chat,
+                      radius: 26,
+                      color: c.chat.kind == 'family' ? scheme.primaryContainer : scheme.secondaryContainer,
+                    ),
+                    title: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            c.chat.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontWeight: c.unread > 0 ? FontWeight.w800 : FontWeight.w600),
+                          ),
+                        ),
+                        if (ref.watch(chatMutedProvider(c.chat.id)).value != null) ...[
+                          const SizedBox(width: 6),
+                          Icon(
+                            Icons.notifications_off_outlined,
+                            size: 18,
+                            semanticLabel: 'Silenciado',
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
+                    subtitle: Text(
+                      c.last == null
+                          ? (c.chat.kind == 'family' ? 'Todos los de la familia' : '${c.members.length} personas')
+                          : '${displayName(c.last!.author)}: ${c.last!.message.deletedAt != null
+                                ? 'mensaje borrado'
+                                : c.last!.message.body.isEmpty
+                                ? '📷 Foto'
+                                : c.last!.message.body}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        if (c.last != null)
+                          Text(fmtRelative(c.last!.message.createdAt), style: Theme.of(context).textTheme.bodySmall),
+                        if (c.unread > 0) ...[
+                          const SizedBox(height: 4),
+                          Badge(label: Text('${c.unread}'), largeSize: 22),
+                        ],
+                      ],
+                    ),
+                    onTap: () =>
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(chatId: c.chat.id))),
                   ),
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(chatId: c.chat.id))),
-                ),
-                if (c.chat.kind == 'family' && chats.length > 1)
+                  if (c.chat.kind == 'family' && chats.length > 1)
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+                      child: Text('GRUPOS', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1.2)),
+                    ),
+                ],
+                if (chats.length <= 1)
                   const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-                    child: Text('GRUPOS', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1.2)),
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'Crea grupos para hablar solo con una parte de la familia: los primos, los que organizan '
+                      'la comida del domingo, los hermanos…',
+                      textAlign: TextAlign.center,
+                    ),
                   ),
               ],
-              if (chats.length <= 1)
-                const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text(
-                    'Crea grupos para hablar solo con una parte de la familia: los primos, los que organizan '
-                    'la comida del domingo, los hermanos…',
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-            ],
-          )),
+            ),
+          ),
     );
   }
 }

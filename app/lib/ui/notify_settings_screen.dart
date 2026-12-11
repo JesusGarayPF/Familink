@@ -55,22 +55,19 @@ class _NotifySettingsScreenState extends ConsumerState<NotifySettingsScreen> {
                   child: Text(
                     _isMine
                         ? 'La app solo avisa de lo importante. No hay avisos para que publiques ni recordatorios '
-                            'para entrar: aquí nadie tiene que estar pendiente del móvil. Lo que elijas vale en '
-                            'todos tus dispositivos.'
+                              'para entrar: aquí nadie tiene que estar pendiente del móvil. Lo que elijas vale en '
+                              'todos tus dispositivos.'
                         : 'Lo que elijas aquí le llegará a todos sus dispositivos en cuanto se sincronicen.',
                   ),
                 ),
                 if (!notifier.supported)
                   const Card(
                     margin: EdgeInsets.all(16),
-                    child: Padding(
-                      padding: EdgeInsets.all(12),
-                      child: Text('Este dispositivo no admite avisos.'),
-                    ),
+                    child: Padding(padding: EdgeInsets.all(12), child: Text('Este dispositivo no admite avisos.')),
                   ),
                 SwitchListTile(
                   secondary: const Icon(Icons.cake_outlined),
-                  title: const Text('Cumpleaños'),
+                  title: const Text('Cumpleaños y fechas señaladas'),
                   subtitle: const Text('El mismo día, a las 9 de la mañana'),
                   value: p.birthdays,
                   onChanged: (v) => _set('notif_birthdays', v),
@@ -78,7 +75,9 @@ class _NotifySettingsScreenState extends ConsumerState<NotifySettingsScreen> {
                 SwitchListTile(
                   secondary: const Icon(Icons.event_outlined),
                   title: const Text('Recordatorios de planes'),
-                  subtitle: const Text('Por defecto, la tarde anterior y dos horas antes. En cada plan puedes elegir otros.'),
+                  subtitle: const Text(
+                    'Por defecto, la tarde anterior y dos horas antes. En cada plan puedes elegir otros.',
+                  ),
                   value: p.events,
                   onChanged: (v) => _set('notif_events', v),
                 ),
@@ -119,25 +118,29 @@ class _NotifySettingsScreenState extends ConsumerState<NotifySettingsScreen> {
                 ),
                 const SizedBox(height: 16),
                 if (_isMine)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: OutlinedButton.icon(
-                    icon: const Icon(Icons.notifications_active_outlined),
-                    label: const Text('Probar: enviarme un aviso ahora'),
-                    onPressed: notifier.supported
-                        ? () async {
-                            final ok = await notifier.requestPermission();
-                            if (!ok) {
-                              if (context.mounted) {
-                                showMessage(context, 'Los avisos están desactivados en los ajustes del móvil.');
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.notifications_active_outlined),
+                      label: const Text('Probar: enviarme un aviso ahora'),
+                      onPressed: notifier.supported
+                          ? () async {
+                              final ok = await notifier.requestPermission();
+                              if (!ok) {
+                                if (context.mounted) {
+                                  showMessage(context, 'Los avisos están desactivados en los ajustes del móvil.');
+                                }
+                                return;
                               }
-                              return;
+                              await notifier.showNow(
+                                'prueba',
+                                'Así se verán los avisos',
+                                'Todo funciona correctamente.',
+                              );
                             }
-                            await notifier.showNow('prueba', 'Así se verán los avisos', 'Todo funciona correctamente.');
-                          }
-                        : null,
+                          : null,
+                    ),
                   ),
-                ),
                 if (_isMine)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -155,10 +158,11 @@ class _NotifySettingsScreenState extends ConsumerState<NotifySettingsScreen> {
                               await notifier.testReminder();
                               if (context.mounted) {
                                 showMessage(
-                                    context,
-                                    notifier.closesWithApp
-                                        ? 'Listo. En un minuto te llegará un recordatorio de prueba (deja la app abierta).'
-                                        : 'Listo. En un minuto te llegará un recordatorio de prueba, aunque cierres la app o bloquees el móvil.');
+                                  context,
+                                  notifier.closesWithApp
+                                      ? 'Listo. En un minuto te llegará un recordatorio de prueba (deja la app abierta).'
+                                      : 'Listo. En un minuto te llegará un recordatorio de prueba, aunque cierres la app o bloquees el móvil.',
+                                );
                               }
                             }
                           : null,

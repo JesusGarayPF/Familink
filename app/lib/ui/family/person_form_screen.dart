@@ -6,6 +6,33 @@ import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
 
+/// Género, para que el árbol diga «tía» o «tío», «abuela» o «abuelo».
+/// Con «Prefiero no decirlo», formas neutras («familiar», «pariente»).
+class GenderChoice extends StatelessWidget {
+  const GenderChoice({super.key, required this.value, required this.onChanged});
+  final String? value;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Género', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (v, label) in const [('M', 'Masculino'), ('F', 'Femenino'), (null, 'Prefiero no decirlo')])
+              ChoiceChip(label: Text(label), selected: value == v, onSelected: (_) => onChanged(v)),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 /// Alta o edición de una persona. Puede no tener cuenta: bebés, abuelos
 /// sin móvil o familiares que ya no están.
 class PersonFormScreen extends ConsumerStatefulWidget {
@@ -41,6 +68,10 @@ class _PersonFormScreenState extends ConsumerState<PersonFormScreen> {
   late bool _deceased = widget.existing?.person.deceased ?? false;
   late bool _guardian;
 
+  /// Solo al añadir: una persona nueva aún no tiene cuenta, así que su
+  /// cumpleaños no sale en el calendario si no se enciende.
+  bool _showBirthday = false;
+
   @override
   void initState() {
     super.initState();
@@ -54,14 +85,17 @@ class _PersonFormScreenState extends ConsumerState<PersonFormScreen> {
     final nickname = _nickname.text.trim().isEmpty ? null : _nickname.text.trim();
     final existing = widget.existing;
     if (existing == null) {
-      await repo.addPerson(s,
-          name: _fullName,
-          givenName: _given.text.trim(),
-          gender: _genderChoice,
-          nickname: nickname,
-          birthDate: _birth,
-          deceased: _deceased,
-          iAmGuardian: _guardian);
+      await repo.addPerson(
+        s,
+        name: _fullName,
+        givenName: _given.text.trim(),
+        gender: _genderChoice,
+        nickname: nickname,
+        birthDate: _birth,
+        deceased: _deceased,
+        showBirthday: _showBirthday,
+        iAmGuardian: _guardian,
+      );
     } else {
       await repo.updatePerson(
         s,
@@ -102,23 +136,15 @@ class _PersonFormScreenState extends ConsumerState<PersonFormScreen> {
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 16),
-          // Para que el árbol diga «tía» o «tío», «abuela» o «abuelo».
-          Text('En el árbol es', style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 8),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'F', label: Text('Mujer')),
-              ButtonSegment(value: 'M', label: Text('Hombre')),
-              ButtonSegment(value: '', label: Text('Sin decir')),
-            ],
-            selected: {_genderChoice ?? ''},
-            onSelectionChanged: (v) => setState(() => _genderChoice = v.first.isEmpty ? null : v.first),
-          ),
+          GenderChoice(value: _genderChoice, onChanged: (g) => setState(() => _genderChoice = g)),
           const SizedBox(height: 16),
           TextField(
             controller: _nickname,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Cómo la llamáis (opcional)', hintText: 'Abuela Carmen, Sofi…'),
+            decoration: const InputDecoration(
+              labelText: 'Cómo le llamáis (opcional)',
+              hintText: 'Abuela Carmen, Sofi…',
+            ),
           ),
           const SizedBox(height: 16),
           OutlinedButton.icon(
@@ -137,6 +163,14 @@ class _PersonFormScreenState extends ConsumerState<PersonFormScreen> {
               value: _guardian,
               onChanged: (v) => setState(() => _guardian = v),
             ),
+            if (widget.existing == null && !_deceased)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Su cumpleaños en el calendario'),
+                subtitle: const Text('Avisará a la familia ese día'),
+                value: _showBirthday,
+                onChanged: (v) => setState(() => _showBirthday = v),
+              ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Ya no está con nosotros'),

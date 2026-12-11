@@ -88,7 +88,12 @@ class FileStore {
     final src = File(recordedPath);
     final bytes = await src.readAsBytes();
     final hash = sha256.convert(bytes).toString();
-    final dest = File(p.join((await _dir('originales')).path, '$hash${p.extension(recordedPath).isEmpty ? '.m4a' : p.extension(recordedPath)}'));
+    final dest = File(
+      p.join(
+        (await _dir('originales')).path,
+        '$hash${p.extension(recordedPath).isEmpty ? '.m4a' : p.extension(recordedPath)}',
+      ),
+    );
     if (!await dest.exists()) await dest.writeAsBytes(bytes, flush: true);
     try {
       await src.delete();
@@ -133,9 +138,12 @@ class FileStore {
 
     final thumb = File(p.join((await _dir('miniaturas')).path, '$hash.jpg'));
     var thumbPath = thumb.path;
+    final video = isVideoExtension(ext);
     if (!await thumb.exists()) {
       try {
-        await thumb.writeAsBytes(await _thumbnail(bytes), flush: true);
+        // De un vídeo, una miniatura oscura (la app le pone el botón de
+        // reproducir); el vídeo se descarga al verlo.
+        await thumb.writeAsBytes(video ? await videoPlaceholder() : await _thumbnail(bytes), flush: true);
       } catch (_) {
         // Formato que el compresor no entiende: usamos el original.
         thumbPath = original.path;
@@ -148,7 +156,7 @@ class FileStore {
       thumbPath: thumbPath,
       mimeType: _mimeFor(ext),
       sizeBytes: bytes.length,
-      capturedAt: await _captureDate(bytes),
+      capturedAt: video ? null : await _captureDate(bytes),
     );
   }
 
@@ -157,8 +165,7 @@ class FileStore {
       final tags = await readExifFromBytes(bytes);
       final raw = (tags['EXIF DateTimeOriginal'] ?? tags['Image DateTime'])?.printable;
       if (raw == null) return null;
-      final m = RegExp(r'^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})')
-          .firstMatch(raw.trim());
+      final m = RegExp(r'^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})').firstMatch(raw.trim());
       if (m == null) return null;
       final v = List.generate(6, (i) => int.parse(m.group(i + 1)!));
       if (v[0] < 1900) return null;
@@ -169,10 +176,25 @@ class FileStore {
   }
 
   String _mimeFor(String ext) => switch (ext) {
-        '.png' => 'image/png',
-        '.heic' || '.heif' => 'image/heic',
-        '.webp' => 'image/webp',
-        '.gif' => 'image/gif',
-        _ => 'image/jpeg',
-      };
+    '.mp4' || '.m4v' => 'video/mp4',
+    '.mov' => 'video/quicktime',
+    '.3gp' => 'video/3gpp',
+    '.webm' => 'video/webm',
+    '.mkv' => 'video/x-matroska',
+    '.avi' => 'video/x-msvideo',
+    '.png' => 'image/png',
+    '.heic' || '.heif' => 'image/heic',
+    '.webp' => 'image/webp',
+    '.gif' => 'image/gif',
+    _ => 'image/jpeg',
+  };
 }
+
+bool isVideoExtension(String ext) => const {'.mp4', '.mov', '.m4v', '.3gp', '.webm', '.mkv', '.avi'}.contains(ext);
+
+/// Miniatura de un vídeo: un rectángulo oscuro de 16:9.
+Future<List<int>> videoPlaceholder() => Isolate.run(() {
+  final image = img.Image(width: 480, height: 270);
+  img.fill(image, color: img.ColorRgb8(0x1C, 0x1C, 0x1A));
+  return img.encodeJpg(image, quality: 70);
+});

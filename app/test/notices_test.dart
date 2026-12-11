@@ -23,20 +23,26 @@ void main() {
 
     final now = DateTime.now();
     final in5 = DateTime(now.year, now.month, now.day).add(const Duration(days: 5));
-    await repo.addPerson(s, name: 'Lucía', birthDate: DateTime(2015, in5.month, in5.day));
+    await repo.addPerson(s, name: 'Lucía', birthDate: DateTime(2015, in5.month, in5.day), showBirthday: true);
     await repo.addPerson(s, name: 'Abuela', birthDate: DateTime(1940, in5.month, in5.day), deceased: true);
-    await repo.createEvent(s, title: 'Cena', startsAt: in5.add(const Duration(hours: 21)), allDay: false, location: 'Casa');
-    await repo.saveCapsule(s,
-        title: 'Para Lucía', message: 'Hola', opensAt: in5.add(const Duration(days: 2)), media: [], recipientIds: {});
+    await repo.createEvent(
+      s,
+      title: 'Cena',
+      startsAt: in5.add(const Duration(hours: 21)),
+      allDay: false,
+      location: 'Casa',
+    );
+    await repo.saveCapsule(
+      s,
+      title: 'Para Lucía',
+      message: 'Hola',
+      opensAt: in5.add(const Duration(days: 2)),
+      media: [],
+      recipientIds: {},
+    );
 
-    List<PlannedNotice> plan([NotifyPrefs prefs = const NotifyPrefs()]) => planNotices(
-          now: now,
-          calendar: [],
-          capsules: [],
-          answeredEventIds: {},
-          myPersonId: s.person.id,
-          prefs: prefs,
-        );
+    List<PlannedNotice> plan([NotifyPrefs prefs = const NotifyPrefs()]) =>
+        planNotices(now: now, calendar: [], capsules: [], answeredEventIds: {}, myPersonId: s.person.id, prefs: prefs);
     expect(plan(), isEmpty);
 
     final calendar = await repo.watchCalendar(s.family.id).first;
@@ -55,13 +61,22 @@ void main() {
     expect(titles, contains('Mañana: Cena'));
     expect(titles, contains('Cena a las 21:00'));
     expect(titles, contains('Se ha abierto una cápsula del tiempo'));
-    expect(notices.every((n) => !n.body.contains('Para Lucía')), isTrue, reason: 'el título de la cápsula no se adelanta');
+    expect(
+      notices.every((n) => !n.body.contains('Para Lucía')),
+      isTrue,
+      reason: 'el título de la cápsula no se adelanta',
+    );
     expect(notices.firstWhere((n) => n.title == 'Mañana: Cena').body, contains('¿Vas a ir?'));
 
     // Si ya respondí, no me lo vuelve a preguntar.
     final event = calendar.firstWhere((c) => c.event != null).event!;
     final answered = planNotices(
-        now: now, calendar: calendar, capsules: capsules, answeredEventIds: {event.id}, myPersonId: s.person.id);
+      now: now,
+      calendar: calendar,
+      capsules: capsules,
+      answeredEventIds: {event.id},
+      myPersonId: s.person.id,
+    );
     expect(answered.firstWhere((n) => n.title == 'Mañana: Cena').body, isNot(contains('¿Vas a ir?')));
 
     // Las preferencias apagan cada tipo.
@@ -99,8 +114,17 @@ void main() {
     // Otra persona de la familia comenta.
     await repo.addPerson(s, name: 'Ana');
     final ana = (await repo.watchPersons(s.family.id).first).firstWhere((pv) => pv.person.name == 'Ana');
-    await db.into(db.comments).insert(CommentsCompanion.insert(
-        id: 'c-ana', postId: post.id, authorMembershipId: ana.membership.id, body: '¡Qué bonito!', createdAt: DateTime.now()));
+    await db
+        .into(db.comments)
+        .insert(
+          CommentsCompanion.insert(
+            id: 'c-ana',
+            postId: post.id,
+            authorMembershipId: ana.membership.id,
+            body: '¡Qué bonito!',
+            createdAt: DateTime.now(),
+          ),
+        );
     final news = await repo.newCommentsOnMyPosts(s, since);
     expect(news.single.$1.author.name, 'Ana');
     expect(news.single.$1.comment.body, '¡Qué bonito!');

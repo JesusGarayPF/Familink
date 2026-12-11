@@ -1,10 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../common.dart';
 import '../design.dart';
+import '../memories/photo_viewer.dart';
 
 const questionGradient = LinearGradient(
   begin: Alignment.topLeft,
@@ -17,7 +21,8 @@ Future<void> askAnother(BuildContext context, WidgetRef ref) async {
   final ok = await confirmAction(
     context,
     title: '¿Sacar otra pregunta?',
-    message: 'Saldrá ahora la siguiente propuesta de la familia o, si no hay, una nueva. '
+    message:
+        'Saldrá ahora la siguiente propuesta de la familia o, si no hay, una nueva. '
         'La verán todos.',
     action: 'Sacarla',
   );
@@ -107,8 +112,8 @@ class QuestionCard extends ConsumerWidget {
         child: Ink(
           decoration: const BoxDecoration(gradient: questionGradient),
           child: InkWell(
-            onTap: () => Navigator.push(
-                context, MaterialPageRoute(builder: (_) => QuestionScreen(questionId: q.question.id))),
+            onTap: () =>
+                Navigator.push(context, MaterialPageRoute(builder: (_) => QuestionScreen(questionId: q.question.id))),
             child: Padding(
               padding: const EdgeInsets.all(18),
               child: Column(
@@ -118,12 +123,22 @@ class QuestionCard extends ConsumerWidget {
                     children: [
                       Icon(Icons.forum_outlined, color: Colors.white70, size: 20),
                       SizedBox(width: 6),
-                      Text('Pregunta de la semana', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w600)),
+                      Text(
+                        'Pregunta de la semana',
+                        style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w600),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Text(q.question.body,
-                      style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w700, height: 1.25)),
+                  Text(
+                    q.question.body,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 21,
+                      fontWeight: FontWeight.w700,
+                      height: 1.25,
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -146,8 +161,10 @@ class QuestionCard extends ConsumerWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                        child: Text(q.answeredByMe ? 'Ver respuestas' : 'Responder',
-                            style: const TextStyle(color: Color(0xFF4A6657), fontWeight: FontWeight.w700)),
+                        child: Text(
+                          q.answeredByMe ? 'Ver respuestas' : 'Responder',
+                          style: const TextStyle(color: Color(0xFF4A6657), fontWeight: FontWeight.w700),
+                        ),
                       ),
                     ],
                   ),
@@ -173,13 +190,30 @@ class QuestionScreen extends ConsumerStatefulWidget {
 
 class _QuestionScreenState extends ConsumerState<QuestionScreen> {
   final _answer = TextEditingController();
+  XFile? _photo;
+  bool _sending = false;
+
+  Future<void> _pickPhoto() async {
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2400, maxHeight: 2400);
+    if (x != null && mounted) setState(() => _photo = x);
+  }
 
   Future<void> _send() async {
     final text = _answer.text.trim();
-    if (text.isEmpty) return;
-    await ref.read(repoProvider).answerQuestion(ref.read(sessionProvider).requireValue!, widget.questionId, text);
-    _answer.clear();
-    if (mounted) FocusScope.of(context).unfocus();
+    if ((text.isEmpty && _photo == null) || _sending) return;
+    setState(() => _sending = true);
+    try {
+      await ref
+          .read(repoProvider)
+          .answerQuestion(ref.read(sessionProvider).requireValue!, widget.questionId, text, photo: _photo);
+      _answer.clear();
+      if (mounted) {
+        setState(() => _photo = null);
+        FocusScope.of(context).unfocus();
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   @override
@@ -189,7 +223,8 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen> {
     final t = Theme.of(context).textTheme;
     return ref.watch(questionProvider(widget.questionId)).ui((q) {
       if (q == null) return Scaffold(appBar: AppBar(), body: const SizedBox.shrink());
-      final isCurrent = q.question.weekStart != null &&
+      final isCurrent =
+          q.question.weekStart != null &&
           DateUtils.isSameDay(q.question.weekStart, AppRepository.weekStartOf(DateTime.now()));
       return Scaffold(
         appBar: AppBar(
@@ -226,24 +261,33 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('PREGUNTA',
-                              style: mono(11, Tokens.of(context).textSoft, weight: FontWeight.w500, letterSpacing: 0.88)),
+                          Text(
+                            'PREGUNTA',
+                            style: mono(11, Tokens.of(context).textSoft, weight: FontWeight.w500, letterSpacing: 0.88),
+                          ),
                           const SizedBox(height: 10),
-                          Text(q.question.body,
-                              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, height: 1.25, letterSpacing: -0.24)),
+                          Text(
+                            q.question.body,
+                            style: const TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w600,
+                              height: 1.25,
+                              letterSpacing: -0.24,
+                            ),
+                          ),
                           if (q.proposer != null) ...[
                             const SizedBox(height: 8),
-                            Text('Propuesta por ${displayName(q.proposer!)}', style: mono(13, Tokens.of(context).textSoft)),
+                            Text(
+                              'Propuesta por ${displayName(q.proposer!)}',
+                              style: mono(13, Tokens.of(context).textSoft),
+                            ),
                           ],
                         ],
                       ),
                     ),
                   ),
                   if (q.answers.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text('Sé la primera persona en responder.'),
-                    ),
+                    const Padding(padding: EdgeInsets.all(16), child: Text('Sé la primera persona en responder.')),
                   for (final (a, person) in q.answers)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -267,8 +311,11 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(displayName(person), style: t.titleSmall),
-                                  const SizedBox(height: 2),
-                                  Text(a.body, style: t.bodyLarge),
+                                  if (a.mediaId != null) ...[const SizedBox(height: 6), _AnswerPhoto(a.mediaId!)],
+                                  if (a.body.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Text(a.body, style: t.bodyLarge),
+                                  ],
                                 ],
                               ),
                             ),
@@ -278,8 +325,11 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen> {
                               tooltip: 'Borrar respuesta',
                               icon: const Icon(Icons.close, size: 20),
                               onPressed: () async {
-                                final ok = await confirmAction(context,
-                                    title: '¿Borrar la respuesta?', message: 'No se podrá recuperar.');
+                                final ok = await confirmAction(
+                                  context,
+                                  title: '¿Borrar la respuesta?',
+                                  message: 'No se podrá recuperar.',
+                                );
                                 if (ok) await ref.read(repoProvider).deleteAnswer(a.id);
                               },
                             ),
@@ -298,9 +348,11 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen> {
                   Center(
                     child: TextButton.icon(
                       icon: const Icon(Icons.lightbulb_outline),
-                      label: Text(proposals == 0
-                          ? 'Proponer una pregunta para otra semana'
-                          : 'Proponer una pregunta ($proposals en espera)'),
+                      label: Text(
+                        proposals == 0
+                            ? 'Proponer una pregunta para otra semana'
+                            : 'Proponer una pregunta ($proposals en espera)',
+                      ),
                       onPressed: () => proposeQuestion(context, ref),
                     ),
                   ),
@@ -311,20 +363,53 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen> {
               SafeArea(
                 top: false,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 4, 8, 8),
-                  child: Row(
+                  padding: const EdgeInsets.fromLTRB(4, 4, 8, 8),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _answer,
-                          minLines: 1,
-                          maxLines: 5,
-                          textCapitalization: TextCapitalization.sentences,
-                          decoration: const InputDecoration(hintText: 'Tu respuesta'),
+                      if (_photo != null)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 8, bottom: 6),
+                          child: Row(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.file(File(_photo!.path), width: 64, height: 64, fit: BoxFit.cover),
+                              ),
+                              const SizedBox(width: 8),
+                              const Expanded(child: Text('La foto irá con tu respuesta')),
+                              IconButton(
+                                tooltip: 'Quitar la foto',
+                                icon: const Icon(Icons.close),
+                                onPressed: () => setState(() => _photo = null),
+                              ),
+                            ],
+                          ),
                         ),
+                      Row(
+                        children: [
+                          IconButton(
+                            tooltip: 'Añadir una foto',
+                            icon: const Icon(Icons.add_photo_alternate_outlined),
+                            onPressed: _pickPhoto,
+                          ),
+                          Expanded(
+                            child: TextField(
+                              controller: _answer,
+                              minLines: 1,
+                              maxLines: 5,
+                              textCapitalization: TextCapitalization.sentences,
+                              decoration: const InputDecoration(hintText: 'Tu respuesta'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton.filled(
+                            tooltip: 'Enviar',
+                            icon: const Icon(Icons.send),
+                            onPressed: _sending ? null : _send,
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      IconButton.filled(tooltip: 'Enviar', icon: const Icon(Icons.send), onPressed: _send),
                     ],
                   ),
                 ),
@@ -333,6 +418,29 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen> {
         ),
       );
     });
+  }
+}
+
+/// La foto de una respuesta; al tocarla, a pantalla completa.
+class _AnswerPhoto extends ConsumerWidget {
+  const _AnswerPhoto(this.mediaId);
+  final String mediaId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final m = ref.watch(mediaProvider(mediaId)).value;
+    if (m == null || m.deletedAt != null) return const SizedBox.shrink();
+    return Semantics(
+      button: true,
+      label: 'Foto de la respuesta. Toca para verla en grande.',
+      child: GestureDetector(
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PhotoViewer(media: [m]))),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: 220), child: MediaThumb(m)),
+        ),
+      ),
+    );
   }
 }
 
@@ -356,11 +464,15 @@ class PastQuestionsScreen extends ConsumerWidget {
             for (final q in list)
               ListTile(
                 title: Text(q.question.body),
-                subtitle: Text('Semana del ${fmtShort(q.question.weekStart!)} · '
-                    '${q.answers.length == 1 ? '1 respuesta' : '${q.answers.length} respuestas'}'),
+                subtitle: Text(
+                  'Semana del ${fmtShort(q.question.weekStart!)} · '
+                  '${q.answers.length == 1 ? '1 respuesta' : '${q.answers.length} respuestas'}',
+                ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(
-                    context, MaterialPageRoute(builder: (_) => QuestionScreen(questionId: q.question.id))),
+                  context,
+                  MaterialPageRoute(builder: (_) => QuestionScreen(questionId: q.question.id)),
+                ),
               ),
           ],
         );

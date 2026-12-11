@@ -23,6 +23,7 @@ import '../design.dart';
 import '../family/person_screen.dart';
 import '../feed/composer_screen.dart';
 import '../icons.dart';
+import '../calendar/special_date_screen.dart';
 import 'home_cards.dart';
 
 enum HighlightSize { large, medium, small }
@@ -62,11 +63,13 @@ List<List<List<Highlight>>> layoutHighlights(List<Highlight> items, {int maxRows
   ];
   var li = 0, pi = 0;
   while (li < larges.length || pi < pairs.length) {
-    final takeLarge = pi >= pairs.length ||
-        (li < larges.length && larges[li].priority <= pairs[pi].expand((c) => c).map((h) => h.priority).reduce((a, b) => a < b ? a : b));
+    final takeLarge =
+        pi >= pairs.length ||
+        (li < larges.length &&
+            larges[li].priority <= pairs[pi].expand((c) => c).map((h) => h.priority).reduce((a, b) => a < b ? a : b));
     if (takeLarge) {
       rows.add([
-        [larges[li++]]
+        [larges[li++]],
       ]);
     } else {
       rows.add(pairs[pi++]);
@@ -116,10 +119,12 @@ class Highlights extends ConsumerWidget {
     }
 
     for (final c in home?.upcoming ?? const <CalendarItem>[]) {
-      if (c.birthdayOf == null) continue;
+      if (c.birthdayOf == null && c.special == null) continue;
       final days = daysTo(c.date);
       if (days < 0 || days > 3) continue;
-      items.add(Highlight(HighlightSize.small, days == 0 ? 2 : 4, SmallTile.birthday(c)));
+      items.add(
+        Highlight(HighlightSize.small, days == 0 ? 2 : 4, c.isSpecial ? SmallTile.special(c) : SmallTile.birthday(c)),
+      );
     }
 
     if (memory != null && memory.items.isNotEmpty) {
@@ -192,28 +197,48 @@ class Highlights extends ConsumerWidget {
 /// Tarjeta pequeña (½ ancho · 80): etiqueta en mono con icono y fecha
 /// («CUMPLE · Hoy», «EVENTO · Mañana») y, debajo, de quién o qué.
 class SmallTile extends StatelessWidget {
-  const SmallTile({super.key, required this.icon, required this.tag, required this.when, required this.title, this.avatar, this.today = false, this.onTap, this.semantics});
+  const SmallTile({
+    super.key,
+    required this.icon,
+    required this.tag,
+    required this.when,
+    required this.title,
+    this.avatar,
+    this.today = false,
+    this.onTap,
+    this.semantics,
+  });
 
   factory SmallTile.birthday(CalendarItem c) => SmallTile(
-        icon: PhosphorIconsRegular.cake,
-        tag: 'CUMPLE',
-        when: planDay(c.date),
-        title: displayName(c.birthdayOf!),
-        avatar: c.birthdayOf,
-        today: DateUtils.isSameDay(c.date, DateTime.now()),
-        onTap: (context) =>
-            Navigator.push(context, MaterialPageRoute(builder: (_) => PersonScreen(personId: c.birthdayOf!.id))),
-        semantics: 'Cumpleaños de ${displayName(c.birthdayOf!)}, ${planDay(c.date)}',
-      );
+    icon: PhosphorIconsRegular.cake,
+    tag: 'CUMPLE',
+    when: planDay(c.date),
+    title: displayName(c.birthdayOf!),
+    avatar: c.birthdayOf,
+    today: DateUtils.isSameDay(c.date, DateTime.now()),
+    onTap: (context) =>
+        Navigator.push(context, MaterialPageRoute(builder: (_) => PersonScreen(personId: c.birthdayOf!.id))),
+    semantics: 'Cumpleaños de ${displayName(c.birthdayOf!)}, ${planDay(c.date)}',
+  );
+
+  factory SmallTile.special(CalendarItem c) => SmallTile(
+    icon: specialIcon(c.special!.icon),
+    tag: 'FECHA',
+    when: planDay(c.date),
+    title: c.title,
+    today: DateUtils.isSameDay(c.date, DateTime.now()),
+    onTap: (context) => showSpecialDate(context, c),
+    semantics: 'Fecha señalada: ${c.title}, ${planDay(c.date)}',
+  );
 
   factory SmallTile.event(EventDetail d, {required VoidCallback onTap}) => SmallTile(
-        icon: PhosphorIconsRegular.calendarCheck,
-        tag: 'EVENTO',
-        when: planDay(d.event.startsAt),
-        title: d.event.title,
-        onTap: (_) => onTap(),
-        semantics: 'Evento ${d.event.title}, ${planDay(d.event.startsAt)}',
-      );
+    icon: PhosphorIconsRegular.calendarCheck,
+    tag: 'EVENTO',
+    when: planDay(d.event.startsAt),
+    title: d.event.title,
+    onTap: (_) => onTap(),
+    semantics: 'Evento ${d.event.title}, ${planDay(d.event.startsAt)}',
+  );
 
   factory SmallTile.capsule(CapsuleView c) {
     final days = DateUtils.dateOnly(c.capsule.opensAt).difference(DateUtils.dateOnly(DateTime.now())).inDays;
@@ -262,8 +287,12 @@ class SmallTile extends StatelessWidget {
                 Icon(icon, size: 14, color: accent),
                 const SizedBox(width: 6),
                 Flexible(
-                  child: Text('$tag · $when',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(12, accent, letterSpacing: 0.6)),
+                  child: Text(
+                    '$tag · $when',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: mono(12, accent, letterSpacing: 0.6),
+                  ),
                 ),
               ],
             ),
@@ -272,10 +301,12 @@ class SmallTile extends StatelessWidget {
               children: [
                 if (avatar != null) ...[PersonAvatar(avatar!, radius: 10), const SizedBox(width: 6)],
                 Expanded(
-                  child: Text(title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: p.glassText)),
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: p.glassText),
+                  ),
                 ),
               ],
             ),
@@ -309,17 +340,16 @@ class CapsuleOpenTile extends StatelessWidget {
             ],
           ),
           const Spacer(),
-          Text('Ya puedes abrir la cápsula de ${displayName(c.author)}',
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.2, color: p.glassText)),
+          Text(
+            'Ya puedes abrir la cápsula de ${displayName(c.author)}',
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.2, color: p.glassText),
+          ),
           const SizedBox(height: 10),
           SizedBox(
             height: 36,
-            child: FilledButton(
-              onPressed: () => openCapsule(context, c.capsule.id),
-              child: const Text('Abrir'),
-            ),
+            child: FilledButton(onPressed: () => openCapsule(context, c.capsule.id), child: const Text('Abrir')),
           ),
         ],
       ),
@@ -342,11 +372,15 @@ class WelcomeCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Te damos la bienvenida a Familink',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.2, color: p.glassText)),
+          Text(
+            'Te damos la bienvenida a Familink',
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.2, color: p.glassText),
+          ),
           const SizedBox(height: 8),
-          Text('Aquí verás lo que comparte la familia: fotos, planes y recuerdos. ¿Empiezas tú?',
-              style: TextStyle(fontSize: 16, height: 1.35, color: p.glassTextSoft)),
+          Text(
+            'Aquí verás lo que comparte la familia: fotos, planes y recuerdos. ¿Empiezas tú?',
+            style: TextStyle(fontSize: 16, height: 1.35, color: p.glassTextSoft),
+          ),
           const SizedBox(height: 16),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),

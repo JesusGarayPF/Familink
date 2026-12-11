@@ -13,6 +13,7 @@ import '../sync/mobile_data.dart';
 import '../update/installer.dart';
 import '../update/update_check.dart';
 import '../version.dart';
+import 'app_lock.dart';
 import 'common.dart';
 import 'design.dart' show Look;
 import 'family/reaction_kinds_screen.dart';
@@ -34,12 +35,12 @@ class SettingsScreen extends ConsumerWidget {
     final size = ref.watch(textSizeProvider).value ?? 1.0;
     final chosen = textSizes.map((s) => s.$1).reduce((a, b) => (a - size).abs() <= (b - size).abs() ? a : b);
     Widget tile(IconData icon, String title, Widget? subtitle, Widget screen) => ListTile(
-          leading: Icon(icon),
-          title: Text(title),
-          subtitle: subtitle,
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => screen)),
-        );
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: subtitle,
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => screen)),
+    );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Ajustes')),
@@ -97,8 +98,11 @@ class SettingsScreen extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text('«Automático» sigue al móvil (claro de día, oscuro si lo tienes así). «Colorido» pone '
-                    'tonos verdes en Inicio. Solo cambia en este dispositivo.', style: t.bodyMedium),
+                Text(
+                  '«Automático» sigue al móvil (claro de día, oscuro si lo tienes así). «Colorido» pone '
+                  'tonos verdes en Inicio. Solo cambia en este dispositivo.',
+                  style: t.bodyMedium,
+                ),
               ],
             ),
           ),
@@ -121,15 +125,22 @@ class SettingsScreen extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text('Qué fotos de otros años salen en la tarjeta de recuerdos. Si no hay ninguna, sale el último '
-                    'recuerdo; y mientras la familia no lleve un año en la app, la primera foto que se subió. '
-                    'Solo cambia en este dispositivo.', style: t.bodyMedium),
+                Text(
+                  'Qué fotos de otros años salen en la tarjeta de recuerdos. Si no hay ninguna, sale el último '
+                  'recuerdo; y mientras la familia no lleve un año en la app, la primera foto que se subió. '
+                  'Solo cambia en este dispositivo.',
+                  style: t.bodyMedium,
+                ),
               ],
             ),
           ),
           const SectionTitle('La familia'),
-          tile(Icons.notifications_outlined, 'Avisos', const Text('Cumpleaños, planes, cápsulas y comentarios'),
-              const NotifySettingsScreen()),
+          tile(
+            Icons.notifications_outlined,
+            'Avisos',
+            const Text('Cumpleaños, planes, cápsulas y comentarios'),
+            const NotifySettingsScreen(),
+          ),
           tile(
             Icons.emoji_emotions_outlined,
             'Reacciones de la familia',
@@ -142,9 +153,11 @@ class SettingsScreen extends ConsumerWidget {
             'Dispositivos y servidores',
             ValueListenableBuilder(
               valueListenable: ref.watch(syncServiceProvider).status,
-              builder: (_, s, _) => Text(s.peers == 0
-                  ? 'Solo en este dispositivo'
-                  : (s.lastError ?? (s.lastOk != null ? 'Sincronizado ${fmtRelative(s.lastOk!)}' : 'Conectando…'))),
+              builder: (_, s, _) => Text(
+                s.peers == 0
+                    ? 'Solo en este dispositivo'
+                    : (s.lastError ?? (s.lastOk != null ? 'Sincronizado ${fmtRelative(s.lastOk!)}' : 'Conectando…')),
+              ),
             ),
             const DevicesScreen(),
           ),
@@ -167,8 +180,10 @@ class SettingsScreen extends ConsumerWidget {
               builder: (context, snap) => SwitchListTile(
                 secondary: const Icon(Icons.signal_cellular_alt),
                 title: const Text('Bajar fotos con datos móviles'),
-                subtitle: const Text('Si está apagado, cuando falten muchas fotos se espera al wifi '
-                    '(o te pregunta). Las pocas fotos nuevas de cada día bajan siempre.'),
+                subtitle: const Text(
+                  'Si está apagado, cuando falten muchas fotos se espera al wifi '
+                  '(o te pregunta). Las pocas fotos nuevas de cada día bajan siempre.',
+                ),
                 value: snap.data == 'si',
                 onChanged: (on) async {
                   await ref.read(syncStoreProvider).setSetting(mobileDataSetting, on ? 'si' : 'no');
@@ -183,9 +198,11 @@ class SettingsScreen extends ConsumerWidget {
               builder: (context, snap) => SwitchListTile(
                 secondary: const Icon(Icons.notifications_active_outlined),
                 title: const Text('Avisos al instante'),
-                subtitle: const Text('Los mensajes llegan en un minuto como mucho, pero Android obliga a '
-                    'dejar un aviso fijo de Familink y gasta algo más de batería. Apagado, los avisos '
-                    'llegan igual, con hasta un cuarto de hora de retraso.'),
+                subtitle: const Text(
+                  'Los mensajes llegan en un minuto como mucho, pero Android obliga a '
+                  'dejar un aviso fijo de Familink y gasta algo más de batería. Apagado, los avisos '
+                  'llegan igual, con hasta un cuarto de hora de retraso.',
+                ),
                 value: snap.data == 'si',
                 onChanged: (on) async {
                   final store = ref.read(syncStoreProvider);
@@ -201,8 +218,10 @@ class SettingsScreen extends ConsumerWidget {
               builder: (context, snap) => SwitchListTile(
                 secondary: const Icon(Icons.power_settings_new),
                 title: const Text('No dejar que el PC se suspenda'),
-                subtitle: const Text('Mientras Familink está abierto, los móviles pueden ponerse al día '
-                    'aunque nadie use el ordenador. La pantalla sí se apaga y se bloquea como siempre.'),
+                subtitle: const Text(
+                  'Mientras Familink está abierto, los móviles pueden ponerse al día '
+                  'aunque nadie use el ordenador. La pantalla sí se apaga y se bloquea como siempre.',
+                ),
                 value: snap.data != 'no',
                 onChanged: (on) async {
                   await ref.read(syncStoreProvider).setSetting(awakeSetting, on ? 'si' : 'no');
@@ -210,17 +229,19 @@ class SettingsScreen extends ConsumerWidget {
                 },
               ),
             ),
-          tile(Icons.shield_outlined, 'Copias de seguridad', const Text('Exportar la familia y comprobar los archivos'),
-              const BackupScreen()),
+          const AppLockTile(),
+          tile(
+            Icons.shield_outlined,
+            'Copias de seguridad',
+            const Text('Exportar la familia y comprobar los archivos'),
+            const BackupScreen(),
+          ),
           const SectionTitle('Familink'),
           ListTile(
             leading: const Icon(Icons.info_outline),
             title: const Text('Versión'),
             subtitle: const Text(appVersion),
-            trailing: TextButton(
-              onPressed: () => _check(context, ref),
-              child: const Text('Buscar versión nueva'),
-            ),
+            trailing: TextButton(onPressed: () => _check(context, ref), child: const Text('Buscar versión nueva')),
           ),
         ],
       ),
@@ -268,9 +289,11 @@ Future<void> offerUpdate(BuildContext context, WidgetRef ref, {bool opening = fa
     builder: (context) => AlertDialog(
       icon: const Icon(Icons.system_update, size: 40),
       title: Text('Hay una versión nueva: la ${update!.version}'),
-      content: Text(type == '.exe'
-          ? 'Familink la descarga y se actualiza sola: se cerrará un momento y volverá a abrirse. No se pierde nada.'
-          : 'Familink la descarga y abre la instalación: solo tienes que pulsar «Instalar». No se pierde nada.'),
+      content: Text(
+        type == '.exe'
+            ? 'Familink la descarga y se actualiza sola: se cerrará un momento y volverá a abrirse. No se pierde nada.'
+            : 'Familink la descarga y abre la instalación: solo tienes que pulsar «Instalar». No se pierde nada.',
+      ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Más tarde')),
         FilledButton.icon(
@@ -336,10 +359,12 @@ Future<void> installUpdate(BuildContext context, AppUpdate update) async {
   } catch (_) {
     await closeDialog();
     if (!context.mounted) return;
-    final retry = await confirmAction(context,
-        title: 'No se ha podido descargar',
-        message: 'Puede que se haya cortado la conexión. ¿Quieres descargarla con el navegador?',
-        action: 'Abrir el navegador');
+    final retry = await confirmAction(
+      context,
+      title: 'No se ha podido descargar',
+      message: 'Puede que se haya cortado la conexión. ¿Quieres descargarla con el navegador?',
+      action: 'Abrir el navegador',
+    );
     if (retry && context.mounted) await _openInBrowser(context, update);
   } finally {
     progress.dispose();
@@ -371,14 +396,18 @@ class UpdateBanner extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(children: [
-              Icon(Icons.system_update, color: scheme.onTertiaryContainer),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text('Hay una versión nueva de Familink',
-                    style: t.titleMedium?.copyWith(color: scheme.onTertiaryContainer)),
-              ),
-            ]),
+            Row(
+              children: [
+                Icon(Icons.system_update, color: scheme.onTertiaryContainer),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Hay una versión nueva de Familink',
+                    style: t.titleMedium?.copyWith(color: scheme.onTertiaryContainer),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 6),
             Text(
               'La ${update.version}. Se instala encima en un momento: no se pierde nada.',

@@ -56,13 +56,16 @@ Future<void> _loadFonts() async {
     await loader.load();
   }
 
-  await asset('InstrumentSans', [for (final w in [400, 500, 600, 700]) 'assets/fonts/InstrumentSans-$w.ttf']);
-  await asset('GeistMono', [for (final w in [300, 400, 500]) 'assets/fonts/GeistMono-$w.ttf']);
+  await asset('InstrumentSans', [
+    for (final w in [400, 500, 600, 700]) 'assets/fonts/InstrumentSans-$w.ttf',
+  ]);
+  await asset('GeistMono', [
+    for (final w in [300, 400, 500]) 'assets/fonts/GeistMono-$w.ttf',
+  ]);
   for (final style in ['Regular', 'Fill', 'Bold']) {
     await asset('Phosphor$style', ['assets/fonts/Phosphor-$style.ttf']);
   }
 }
-
 
 /// Pantallas principales con la letra al máximo que admite la app: nada
 /// debe desbordarse. Con `FAMILINK_CAPTURAS=<carpeta>` guarda una captura de
@@ -104,50 +107,57 @@ void main() {
         await repo.createFamily(familyName: 'Robles', personName: 'Daniel');
         s = (await repo.watchSession().first)!;
         await repo.addPerson(s, name: 'María Luisa');
-        await repo.createEvent(s,
-            title: 'Cena de Nochebuena', startsAt: DateTime.now().add(const Duration(days: 3)), allDay: false);
-        await repo.createPost(s,
-            body: 'La primera foto de la familia en Familink',
-            memoryDate: DateTime.now(),
-            media: [],
-            taggedPersonIds: {});
+        await repo.createEvent(
+          s,
+          title: 'Cena de Nochebuena',
+          startsAt: DateTime.now().add(const Duration(days: 3)),
+          allDay: false,
+        );
+        await repo.createPost(
+          s,
+          body: 'La primera foto de la familia en Familink',
+          memoryDate: DateTime.now(),
+          media: [],
+          taggedPersonIds: {},
+        );
       });
 
-      await tester.pumpWidget(ProviderScope(
-        overrides: [
-          databaseProvider.overrideWithValue(db),
-          fileStoreProvider.overrideWithValue(files),
-          isNodeProvider.overrideWithValue(false),
-          notifierProvider.overrideWithValue(_NoAlerts(store)),
-        ],
-        child: RepaintBoundary(
-          key: const ValueKey('captura'),
-          child: MaterialApp(
-            debugShowCheckedModeBanner: false,
-            theme: look == 'oscuro'
-                ? buildTheme(Brightness.dark)
-                : buildTheme(Brightness.light, colorful: look == 'colorido'),
-            locale: const Locale('es'),
-            supportedLocales: const [Locale('es')],
-            localizationsDelegates: const [
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            // Como en la app: la letra del sistema (aquí, la que da [scale]
-            // tras el 10 % de la app) y el tamaño de Ajustes encima.
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale / 1.1)),
-              child: AppTextScale(child: child!),
-            ),
-            home: Consumer(
-              builder: (context, ref, _) => ref.watch(sessionProvider).value == null
-                  ? const SizedBox()
-                  : const HomeShell(),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            fileStoreProvider.overrideWithValue(files),
+            isNodeProvider.overrideWithValue(false),
+            notifierProvider.overrideWithValue(_NoAlerts(store)),
+          ],
+          child: RepaintBoundary(
+            key: const ValueKey('captura'),
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: look == 'oscuro'
+                  ? buildTheme(Brightness.dark)
+                  : buildTheme(Brightness.light, colorful: look == 'colorido'),
+              locale: const Locale('es'),
+              supportedLocales: const [Locale('es')],
+              localizationsDelegates: const [
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              // Como en la app: la letra del sistema (aquí, la que da [scale]
+              // tras el 10 % de la app) y el tamaño de Ajustes encima.
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale / 1.1)),
+                child: AppTextScale(child: child!),
+              ),
+              home: Consumer(
+                builder: (context, ref, _) =>
+                    ref.watch(sessionProvider).value == null ? const SizedBox() : const HomeShell(),
+              ),
             ),
           ),
         ),
-      ));
+      );
 
       Future<void> settle() async {
         for (var i = 0; i < 6; i++) {
@@ -187,8 +197,13 @@ void main() {
       await tester.runAsync(() async {
         String audio(String name) => (File(p.join(tmp.path, name))..writeAsBytesSync(List.filled(64, 1))).path;
         await repo.sendVoiceMessage(s, repo.familyChatId(s), recordedPath: audio('nota.m4a'), seconds: 5);
-        await repo.saveStory(s,
-            narratorId: s.person.id, prompt: '¿Cómo os conocisteis?', recordedPath: audio('voz.m4a'), durationSeconds: 8);
+        await repo.saveStory(
+          s,
+          narratorId: s.person.id,
+          prompt: '¿Cómo os conocisteis?',
+          recordedPath: audio('voz.m4a'),
+          durationSeconds: 8,
+        );
       });
       await tester.tap(find.byTooltip('Chat').first);
       await settle();
@@ -254,6 +269,8 @@ void main() {
 
       // Pantallas de planes: el plan abierto y el formulario de uno nuevo.
       await tester.tap(find.text('Eventos').last);
+      await settle();
+      await tester.ensureVisible(find.text('Cena de Nochebuena').first);
       await settle();
       await tester.tap(find.text('Cena de Nochebuena').first);
       await settle();

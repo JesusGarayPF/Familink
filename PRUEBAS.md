@@ -8,6 +8,55 @@ Para empezar: abre el **Lanzador Familink**, marca «Recompilar» y pulsa
 «Las dos a la vez». Para tu móvil real hace falta un APK nuevo (te lo genero
 cuando quieras): los recordatorios y el chat instantáneo cambian también allí.
 
+## Versión 0.2.11 (11 de diciembre): fechas señaladas, sugerencias, línea de tiempo por décadas, vídeo, QR de álbumes y huella 🤖
+
+- [ ] Al abrir la app con la 0.2.10, ofrece la 0.2.11 sola. Ajustes → la versión dice 0.2.11.
+
+Planes, pegatinas y chat
+- [ ] Un plan terminado (con hora: una hora después de empezar; de todo el día: al día siguiente): en su ficha ya no salen Voy · Quizá · No voy, sino «Este plan ya ha terminado · Fuiste» (o «No fuiste», «Dijiste "Quizá"»). 🤖
+- [ ] En ese plan terminado no están el lápiz de «Cambiar el plan», ni «Cancelar», ni «Añadir una lista», «Amigo invisible» o «Recordármelo». Sí se puede borrar (quien lo creó o un admin). Las listas que ya tenía se siguen viendo. 🤖
+- [ ] Un aviso de plan antiguo con los botones Voy / No voy: al pulsarlos no cambia nada. 🤖
+- [ ] Pegatinas: escribe un texto, arrástralo con un dedo a otro sitio de la foto; con dos dedos sobre él, agrándalo y gíralo. Arrastrando fuera del texto se sigue moviendo la foto.
+- [ ] Pegatinas: debajo del texto, la barra y los botones A− / A+ cambian el tamaño; las flechas giran 15° cada vez; «Colocar como al principio» lo devuelve abajo y recto. La pegatina guardada se ve igual que la vista previa. 🤖
+- [ ] Chat de la familia, con alguien que **no** es admin: arriba solo sale ⋮ (ya no el icono del fondo). Dentro: «Cambiar la foto», «Fondo de la conversación» y «Silenciar». Tocar la foto de arriba también deja cambiarla.
+- [ ] «Silenciar» → 8 horas, 1 semana o Siempre: sale la campana tachada junto al nombre, en la conversación y en la lista de chats. Mientras, no llegan avisos de sus mensajes, salvo si te mencionan con @. 🤖
+- [ ] Silenciado, el menú dice «Quitar el silencio» con «Silenciada hasta mañana a las 2:00» (o «Silenciada siempre»); al pulsarlo vuelven los avisos. Lo mismo en el ⋮ de los grupos. 🤖
+
+Eventos: vista del mes y fechas señaladas
+- [ ] Eventos → el mes: un punto los días con plan, una tarta los cumpleaños, el icono de la fecha señalada y un círculo discontinuo los días que se están votando. Debajo, la leyenda.
+- [ ] Al tocar un día salen sus cosas en fichas pequeñas; un día en votación dice «Es una de las fechas que se están votando».
+- [ ] «Añadir» → «Fecha señalada»: nombre, icono (aniversario, santo, fiesta…), día y mes, año si se sabe y nota. «Solo para algunas personas» deja elegir quién la ve; los demás no la ven en ningún sitio. 🤖
+- [ ] Una fecha señalada con año dice cuántos años hace. Ese día avisa por la mañana (Ajustes de avisos → «Cumpleaños y fechas señaladas»). En Inicio sale en pequeño los 3 días antes. 🤖
+- [ ] Al salir de un plan o de una fecha señalada a medio escribir, pregunta «¿Descartar?».
+- [ ] Cumpleaños de alguien sin cuenta: no sale en el calendario salvo que en su ficha se encienda «Su cumpleaños en el calendario». Quien tiene cuenta sale como siempre. Los fallecidos, no. 🤖
+
+Sugerencias y fichas
+- [ ] Foto de otra persona → «Sugerir otra fecha». Quien la subió ve «Hay fechas distintas · 1 sugerida» y la campana se lo avisa; al aceptar, la foto cambia de fecha y quien sugirió recibe el aviso. 🤖
+- [ ] Ficha de otra persona → bombilla o «Sugerir un dato» (fecha de nacimiento, cómo le llamáis, nombre, género, nota). Lo decide quien creó la ficha o un admin: «Aceptar» lo aplica; «Descartar» no. Quien sugirió puede «Retirar». 🤖
+- [ ] «¿Algo no está bien?» en la ficha o en el árbol: el aviso le llega a quien la creó (o a un admin), que responde «Ya está arreglado» o «No hace falta».
+- [ ] En la ficha: «Perfil creado por …». Quien creó una ficha sin cuenta puede editarla, aunque no sea admin, y decide sus «Soy yo».
+- [ ] Nueva persona (formulario y árbol): Masculino / Femenino / Prefiero no decirlo, y «Cómo le llamáis».
+
+Preguntas y publicar
+- [ ] Responder una pregunta con una foto (con texto o sin él). En Inicio sale «📷 Una foto»; tocarla la abre grande. Bajo la pregunta de la semana, «Preguntas de semanas anteriores».
+- [ ] Publicación con varias fotos: «Preparando 3 de 8 fotos…» con barra. Si alguna falla, «Reintentar».
+- [ ] Escribir una publicación, cerrar la app y volver: «Hemos recuperado lo que estabas escribiendo». Al salir a medias pregunta: Descartar / Guardar para luego / Seguir.
+- [ ] Sin conexión con el PC, publicar: si falla, «No se ha podido publicar. No se ha perdido nada» con «Reintentar».
+- [ ] «Añadir un vídeo (hasta 1 minuto)»: uno de más de un minuto no se deja. Publicado, sale con el botón de reproducir; en otro móvil se descarga al tocarlo y se ve entero, con la calidad original.
+
+Recuerdos
+- [ ] Fotos: cada año con su cabecera, que se queda arriba mientras bajas por ese año; dentro, los meses de diciembre a enero y al final «Sin mes». Las de fecha desconocida, al final en «Sin fecha».
+- [ ] Arriba, «Todas», «Años 2020», «Años 90»… y «Sin fecha (N)»: cada botón muestra solo esa década.
+- [ ] Los vídeos llevan el botón de reproducir y las fotos de una publicación con varias, el icono de varias fotos.
+- [ ] Una cápsula cerrada para ti sale en el mes en que se selló, con candado y «Se abre el …»; tocarla la abre (sin enseñar el contenido).
+- [ ] Álbum → icono de QR: enseña el código. En otro móvil de la familia, Recuerdos → icono de escanear → apuntar: se abre el álbum. Con un QR de otra familia dice «Ese álbum es de otra familia».
+
+Barra y seguridad
+- [ ] Barra de abajo: los nombres a 14 px; con la letra grande «Recuerdos» se encoge un poco y no pisa a «Crear».
+- [ ] Bajar mucho en Inicio (o en Recuerdos, Eventos, Familia) y tocar otra vez su pestaña: vuelve arriba.
+- [ ] Android → Ajustes → «Bloquear con huella» (solo si el móvil tiene huella o PIN): al encenderlo pide la huella. Cerrar Familink y abrirla: «Familink está bloqueada» y pide la huella o el PIN. Salir menos de 3 minutos (por ejemplo, a elegir fotos) no la bloquea.
+- [ ] En un Android 8 o anterior con el bloqueo encendido: la app no se cierra al pedir la huella.
+
 ## Versión 0.2.10 (11 de diciembre): chat con ticks y reenviar, árbol con más parientes y comentarios según Figma 🤖
 
 - [ ] Al abrir la app con la 0.2.9, ofrece la 0.2.10 sola. Ajustes → la versión dice 0.2.10.

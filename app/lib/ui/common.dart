@@ -28,14 +28,13 @@ int? ageOf(Person p, [DateTime? at]) {
   return age;
 }
 
-Future<DateTime?> pickDate(BuildContext context, DateTime initial, {String? help}) =>
-    showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: DateTime(1850),
-      lastDate: DateTime(DateTime.now().year + 10),
-      helpText: help,
-    );
+Future<DateTime?> pickDate(BuildContext context, DateTime initial, {String? help}) => showDatePicker(
+  context: context,
+  initialDate: initial,
+  firstDate: DateTime(1850),
+  lastDate: DateTime(DateTime.now().year + 10),
+  helpText: help,
+);
 
 class MediaThumb extends StatelessWidget {
   const MediaThumb(this.media, {super.key, this.original = false});
@@ -44,6 +43,27 @@ class MediaThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final image = _image(context);
+    if (original || !media.mimeType.startsWith('video/')) return image;
+    // Un vídeo: su miniatura con el botón de reproducir encima.
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        image,
+        Positioned.fill(
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: const BoxDecoration(color: Color(0x99000000), shape: BoxShape.circle),
+              child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 32, semanticLabel: 'Vídeo'),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _image(BuildContext context) {
     return Image.file(
       File(original ? media.originalPath : media.thumbPath),
       fit: original ? BoxFit.contain : BoxFit.cover,
@@ -83,10 +103,18 @@ class FamilinkLogo extends StatelessWidget {
             Padding(
               padding: EdgeInsets.only(left: size * 0.32),
               child: Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: 'Fa', style: TextStyle(color: scheme.onPrimary)),
-                  TextSpan(text: 'milink', style: TextStyle(color: scheme.onSurface)),
-                ]),
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: 'Fa',
+                      style: TextStyle(color: scheme.onPrimary),
+                    ),
+                    TextSpan(
+                      text: 'milink',
+                      style: TextStyle(color: scheme.onSurface),
+                    ),
+                  ],
+                ),
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(fontSize: size, fontWeight: FontWeight.w700, letterSpacing: -0.3),
               ),
@@ -120,15 +148,8 @@ class HeaderButton extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: IconButton(
         tooltip: tooltip,
-        style: IconButton.styleFrom(
-          backgroundColor: scheme.surfaceContainerLow,
-          fixedSize: const Size(48, 48),
-        ),
-        icon: Badge(
-          isLabelVisible: count > 0,
-          label: Text(count > 99 ? '99+' : '$count'),
-          child: Icon(icon),
-        ),
+        style: IconButton.styleFrom(backgroundColor: scheme.surfaceContainerLow, fixedSize: const Size(48, 48)),
+        icon: Badge(isLabelVisible: count > 0, label: Text(count > 99 ? '99+' : '$count'), child: Icon(icon)),
         onPressed: onPressed,
       ),
     );
@@ -149,11 +170,8 @@ const _palettes = [
 
 List<Color> personColors(Person p) => _palettes[p.id.codeUnits.fold(0, (a, b) => a + b) % _palettes.length];
 
-LinearGradient personGradient(Person p) => LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: personColors(p),
-    );
+LinearGradient personGradient(Person p) =>
+    LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: personColors(p));
 
 class PersonAvatar extends StatelessWidget {
   const PersonAvatar(this.person, {super.key, this.radius = 22, this.ring = false});
@@ -179,8 +197,10 @@ class PersonAvatar extends StatelessWidget {
       alignment: Alignment.center,
       child: photo != null
           ? null
-          : Text(initials,
-              style: TextStyle(color: Colors.white, fontSize: radius * 0.75, fontWeight: FontWeight.w700)),
+          : Text(
+              initials,
+              style: TextStyle(color: Colors.white, fontSize: radius * 0.75, fontWeight: FontWeight.w700),
+            ),
     );
     final shown = person.deceased ? ColorFiltered(colorFilter: _grey, child: avatar) : avatar;
     if (!ring) return shown;
@@ -204,6 +224,16 @@ const _grey = ColorFilter.matrix([
 ]);
 
 /// «Hace 5 min», «ayer», «12 de marzo»…
+/// «las 18:30», «mañana a las 9:00» o «el 18 de diciembre a las 9:00».
+String fmtMutedUntil(DateTime d, {DateTime? now}) {
+  final n = now ?? DateTime.now();
+  final days = DateUtils.dateOnly(d).difference(DateUtils.dateOnly(n)).inDays;
+  final h = DateFormat('H:mm', 'es').format(d);
+  if (days == 0) return 'las $h';
+  if (days == 1) return 'mañana a las $h';
+  return 'el ${fmtDayMonth(d)} a las $h';
+}
+
 String fmtRelative(DateTime d) {
   final diff = DateTime.now().difference(d);
   if (diff.inMinutes < 1) return 'ahora mismo';
@@ -257,8 +287,12 @@ class _DoubleTapLikeState extends State<DoubleTapLike> with SingleTickerProvider
                   opacity: opacity,
                   child: Transform.scale(
                     scale: 0.4 + scale * 0.8,
-                    child: const Icon(Icons.favorite, color: Colors.white, size: 110,
-                        shadows: [Shadow(blurRadius: 24, color: Colors.black38)]),
+                    child: const Icon(
+                      Icons.favorite,
+                      color: Colors.white,
+                      size: 110,
+                      shadows: [Shadow(blurRadius: 24, color: Colors.black38)],
+                    ),
                   ),
                 );
               },
@@ -266,6 +300,34 @@ class _DoubleTapLikeState extends State<DoubleTapLike> with SingleTickerProvider
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Al salir de un formulario con algo escrito, pregunta «¿Descartar?»
+/// para no perderlo sin querer.
+class DiscardGuard extends StatelessWidget {
+  const DiscardGuard({super.key, required this.dirty, required this.child, this.title = '¿Descartar lo escrito?'});
+  final bool dirty;
+  final Widget child;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !dirty,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final ok = await confirmAction(
+          context,
+          title: title,
+          message: 'Si sales ahora, se perderá lo que has escrito.',
+          action: 'Descartar',
+          cancel: 'Seguir',
+        );
+        if (ok && context.mounted) Navigator.pop(context);
+      },
+      child: child,
     );
   }
 }
@@ -294,17 +356,19 @@ Future<bool> confirmAction(
 void showMessage(BuildContext context, String text, {String? undoLabel, VoidCallback? onUndo}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
-      content: Text(text),
-      // Flotante, para no tapar la barra inferior; se cierra solo a los
-      // 5 segundos aunque tenga botón (si no, Flutter lo deja fijo) y la X
-      // lo confirma al momento.
-      behavior: SnackBarBehavior.floating,
-      duration: const Duration(seconds: 5),
-      persist: false,
-      showCloseIcon: onUndo != null,
-      action: onUndo == null ? null : SnackBarAction(label: undoLabel ?? 'Deshacer', onPressed: onUndo),
-    ));
+    ..showSnackBar(
+      SnackBar(
+        content: Text(text),
+        // Flotante, para no tapar la barra inferior; se cierra solo a los
+        // 5 segundos aunque tenga botón (si no, Flutter lo deja fijo) y la X
+        // lo confirma al momento.
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 5),
+        persist: false,
+        showCloseIcon: onUndo != null,
+        action: onUndo == null ? null : SnackBarAction(label: undoLabel ?? 'Deshacer', onPressed: onUndo),
+      ),
+    );
 }
 
 class EmptyState extends StatelessWidget {
@@ -334,9 +398,7 @@ class EmptyState extends StatelessWidget {
     // Con la letra al máximo el texto no cabe: si el hueco tiene alto fijo,
     // se deja desplazar en vez de desbordar.
     return LayoutBuilder(
-      builder: (context, c) => c.hasBoundedHeight
-          ? SingleChildScrollView(child: Center(child: body))
-          : body,
+      builder: (context, c) => c.hasBoundedHeight ? SingleChildScrollView(child: Center(child: body)) : body,
     );
   }
 }
@@ -356,7 +418,10 @@ class SectionTitle extends StatelessWidget {
           Expanded(
             child: Semantics(
               header: true,
-              child: Text(text, style: mono(14, Tokens.of(context).textSoft, weight: FontWeight.w500, letterSpacing: 0.3)),
+              child: Text(
+                text,
+                style: mono(14, Tokens.of(context).textSoft, weight: FontWeight.w500, letterSpacing: 0.3),
+              ),
             ),
           ),
           if (trailing != null) trailing!,
@@ -369,12 +434,12 @@ class SectionTitle extends StatelessWidget {
 /// Muestra un AsyncValue con estados de carga y error comprensibles.
 extension AsyncUi<T> on AsyncValue<T> {
   Widget ui(Widget Function(T data) data) => when(
-        data: data,
-        loading: () => const Center(
-          child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()),
-        ),
-        error: (e, _) => Center(
-          child: Padding(padding: const EdgeInsets.all(24), child: Text('Algo ha fallado: $e')),
-        ),
-      );
+    data: data,
+    loading: () => const Center(
+      child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()),
+    ),
+    error: (e, _) => Center(
+      child: Padding(padding: const EdgeInsets.all(24), child: Text('Algo ha fallado: $e')),
+    ),
+  );
 }

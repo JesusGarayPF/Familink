@@ -32,8 +32,8 @@ Future<File> oldDatabase(Directory dir, {required int version, bool partial = fa
   return file;
 }
 
-AppDatabase open(File f) => AppDatabase(NativeDatabase.createInBackground(f,
-    setup: (db) => db.execute('PRAGMA busy_timeout = 15000')));
+AppDatabase open(File f) =>
+    AppDatabase(NativeDatabase.createInBackground(f, setup: (db) => db.execute('PRAGMA busy_timeout = 15000')));
 
 Future<void> expectComplete(AppDatabase db) async {
   final tables = (await db.customSelect("SELECT name FROM sqlite_master WHERE type = 'table'").get())
@@ -57,7 +57,10 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('migracion');
     final file = await oldDatabase(dir, version: 14);
     final a = open(file), b = open(file);
-    await Future.wait([a.customSelect('SELECT count(*) FROM posts').get(), b.customSelect('SELECT count(*) FROM posts').get()]);
+    await Future.wait([
+      a.customSelect('SELECT count(*) FROM posts').get(),
+      b.customSelect('SELECT count(*) FROM posts').get(),
+    ]);
     await expectComplete(a);
     await a.close();
     await b.close();
@@ -70,7 +73,7 @@ void main() {
     final db = open(file);
     await expectComplete(db);
     final v = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(v.data.values.single, 20);
+    expect(v.data.values.single, 21);
     await db.close();
     await dir.delete(recursive: true);
   });

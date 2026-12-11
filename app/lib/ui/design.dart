@@ -5,6 +5,7 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+
 import 'icons.dart';
 
 import '../data/database.dart';
@@ -35,7 +36,14 @@ enum Look {
 /// Mancha de color difuminada del fondo de Inicio («orb» en Figma): un
 /// círculo de color con desenfoque gaussiano y algo de transparencia.
 class Orb {
-  const Orb(this.color, this.opacity, {required this.radius, required this.blur, required this.left, required this.top});
+  const Orb(
+    this.color,
+    this.opacity, {
+    required this.radius,
+    required this.blur,
+    required this.left,
+    required this.top,
+  });
   final Color color;
   final double opacity;
   final double radius;
@@ -210,44 +218,38 @@ class Palette extends ThemeExtension<Palette> {
   static Palette of(BuildContext context) => Theme.of(context).extension<Palette>() ?? light;
 
   @override
-  Palette copyWith({
-    List<Color>? backdrop,
-    List<double>? backdropStops,
-    Color? onBackdrop,
-    Color? sheet,
-  }) =>
-      Palette(
-        backdrop: backdrop ?? this.backdrop,
-        backdropStops: backdropStops ?? this.backdropStops,
-        orbs: orbs,
-        tint: tint,
-        onBackdrop: onBackdrop ?? this.onBackdrop,
-        headerButton: headerButton,
-        headerButtonBorder: headerButtonBorder,
-        headerIcon: headerIcon,
-        glass: glass,
-        glassBorder: glassBorder,
-        questionGlass: questionGlass,
-        glassText: glassText,
-        glassTextSoft: glassTextSoft,
-        rsvpTrack: rsvpTrack,
-        rsvpSelected: rsvpSelected,
-        onRsvpSelected: onRsvpSelected,
-        onRsvp: onRsvp,
-        sheet: sheet ?? this.sheet,
-        card: card,
-        cardText: cardText,
-        authorFade: authorFade,
-        authorText: authorText,
-        authorMeta: authorMeta,
-        actions: actions,
-        actionIcon: actionIcon,
-        actionLabel: actionLabel,
-        actionCount: actionCount,
-        nav: nav,
-        navText: navText,
-        navCenter: navCenter,
-      );
+  Palette copyWith({List<Color>? backdrop, List<double>? backdropStops, Color? onBackdrop, Color? sheet}) => Palette(
+    backdrop: backdrop ?? this.backdrop,
+    backdropStops: backdropStops ?? this.backdropStops,
+    orbs: orbs,
+    tint: tint,
+    onBackdrop: onBackdrop ?? this.onBackdrop,
+    headerButton: headerButton,
+    headerButtonBorder: headerButtonBorder,
+    headerIcon: headerIcon,
+    glass: glass,
+    glassBorder: glassBorder,
+    questionGlass: questionGlass,
+    glassText: glassText,
+    glassTextSoft: glassTextSoft,
+    rsvpTrack: rsvpTrack,
+    rsvpSelected: rsvpSelected,
+    onRsvpSelected: onRsvpSelected,
+    onRsvp: onRsvp,
+    sheet: sheet ?? this.sheet,
+    card: card,
+    cardText: cardText,
+    authorFade: authorFade,
+    authorText: authorText,
+    authorMeta: authorMeta,
+    actions: actions,
+    actionIcon: actionIcon,
+    actionLabel: actionLabel,
+    actionCount: actionCount,
+    nav: nav,
+    navText: navText,
+    navCenter: navCenter,
+  );
 
   /// Los temas no se mezclan: se cambia de uno a otro de golpe.
   @override
@@ -265,52 +267,57 @@ class Backdrop extends StatelessWidget {
     return IgnorePointer(
       child: SizedBox(
         height: 900,
-        child: LayoutBuilder(builder: (context, box) {
-          // Las posiciones del diseño son para 390 de ancho: se escalan.
-          final k = box.maxWidth / 390;
-          return Stack(
-            clipBehavior: Clip.hardEdge,
-            children: [
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: p.backdrop,
-                      stops: p.backdropStops,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            // Las posiciones del diseño son para 390 de ancho: se escalan.
+            final k = box.maxWidth / 390;
+            return Stack(
+              clipBehavior: Clip.hardEdge,
+              children: [
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: p.backdrop,
+                        stops: p.backdropStops,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              for (final o in p.orbs)
-                Positioned(
-                  left: o.left * k,
-                  top: o.top,
-                  child: ImageFiltered(
-                    imageFilter: ImageFilter.blur(sigmaX: o.blur, sigmaY: o.blur, tileMode: TileMode.decal),
-                    child: Container(
-                      width: o.radius * 2,
-                      height: o.radius * 2,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: o.color.withValues(alpha: o.opacity)),
+                for (final o in p.orbs)
+                  Positioned(
+                    left: o.left * k,
+                    top: o.top,
+                    child: ImageFiltered(
+                      imageFilter: ImageFilter.blur(sigmaX: o.blur, sigmaY: o.blur, tileMode: TileMode.decal),
+                      child: Container(
+                        width: o.radius * 2,
+                        height: o.radius * 2,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: o.color.withValues(alpha: o.opacity),
+                        ),
+                      ),
+                    ),
+                  ),
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: p.tint,
+                        stops: const [0, 0.6, 1],
+                      ),
                     ),
                   ),
                 ),
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: p.tint,
-                      stops: const [0, 0.6, 1],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          );
-        }),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -736,15 +743,19 @@ class FloatingNav extends StatelessWidget {
                     child: Icon(on ? iconOn : icon, size: 24, color: p.navText),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.visible,
-                    softWrap: false,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: p.navText,
-                      fontWeight: on ? FontWeight.w600 : FontWeight.w400,
+                  // 14 px, como en Figma; si no cabe («Recuerdos» con la letra
+                  // grande), se encoge un poco en vez de pisar a la de al lado.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: p.navText,
+                        fontWeight: on ? FontWeight.w500 : FontWeight.w400,
+                      ),
                     ),
                   ),
                 ],
@@ -780,7 +791,10 @@ class FloatingNav extends StatelessWidget {
               ),
               Transform.translate(
                 offset: const Offset(0, -12),
-                child: Text('Crear', maxLines: 1, softWrap: false, style: TextStyle(fontSize: 13, color: p.navText)),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Crear', maxLines: 1, softWrap: false, style: TextStyle(fontSize: 14, color: p.navText)),
+                ),
               ),
             ],
           ),
@@ -839,8 +853,7 @@ class NavClearance extends InheritedWidget {
   const NavClearance({super.key, required this.height, required super.child});
   final double height;
 
-  static double of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<NavClearance>()?.height ?? 0;
+  static double of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<NavClearance>()?.height ?? 0;
 
   /// Hueco al final de una lista con botón flotante: que lo último no
   /// quede tapado ni por el botón ni por la barra.
@@ -856,6 +869,8 @@ class AboveNav extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) =>
-      Padding(padding: EdgeInsets.only(bottom: NavClearance.of(context)), child: child);
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: NavClearance.of(context)),
+    child: child,
+  );
 }

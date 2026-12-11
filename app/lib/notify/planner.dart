@@ -76,8 +76,23 @@ List<PlannedNotice> planNotices({
     final p = item.birthdayOf;
     if (p != null) {
       if (!prefs.birthdays || p.id == myPersonId) continue;
-      add('cumple:${p.id}:${item.date.year}', morning(item.date), 'Hoy cumple ${displayName(p)}',
-          '${item.turningAge} años. ¡Felicítale!');
+      add(
+        'cumple:${p.id}:${item.date.year}',
+        morning(item.date),
+        'Hoy cumple ${displayName(p)}',
+        '${item.turningAge} años. ¡Felicítale!',
+      );
+      continue;
+    }
+    final sp = item.special;
+    if (sp != null) {
+      if (!prefs.birthdays) continue;
+      final note = (sp.note?.isNotEmpty ?? false)
+          ? sp.note!
+          : (item.turningAge != null && item.turningAge! > 0
+                ? 'Hace ${item.turningAge} ${item.turningAge == 1 ? 'año' : 'años'}.'
+                : 'Una fecha señalada de la familia.');
+      add('senalada:${sp.id}:${item.date.year}', morning(item.date), 'Hoy: ${sp.title}', note);
       continue;
     }
     final e = item.event;
@@ -91,11 +106,19 @@ List<PlannedNotice> planNotices({
     for (final r in reminders[e.id] ?? defaultReminders(e.allDay)) {
       switch (r) {
         case 'semana':
-          add('plan:${e.id}:semana', morning(e.startsAt).subtract(const Duration(days: 7)), 'Dentro de una semana: ${e.title}',
-              '${_cap(fmtWeekdayLong(e.startsAt))} ${e.startsAt.day}, $when$where.$ask');
+          add(
+            'plan:${e.id}:semana',
+            morning(e.startsAt).subtract(const Duration(days: 7)),
+            'Dentro de una semana: ${e.title}',
+            '${_cap(fmtWeekdayLong(e.startsAt))} ${e.startsAt.day}, $when$where.$ask',
+          );
         case 'vispera':
-          add('plan:${e.id}:antes', morning(e.startsAt).subtract(const Duration(days: 1)).add(const Duration(hours: 10)),
-              'Mañana: ${e.title}', '${_cap(when)}$where.$ask');
+          add(
+            'plan:${e.id}:antes',
+            morning(e.startsAt).subtract(const Duration(days: 1)).add(const Duration(hours: 10)),
+            'Mañana: ${e.title}',
+            '${_cap(when)}$where.$ask',
+          );
         case 'dia':
           add('plan:${e.id}:dia', morning(e.startsAt), 'Hoy: ${e.title}', '${_cap(when)}$where');
         case '2h' || '1h' || '15m':
@@ -105,7 +128,12 @@ List<PlannedNotice> planNotices({
             '1h' => (const Duration(hours: 1), 'una hora'),
             _ => (const Duration(minutes: 15), 'quince minutos'),
           };
-          add('plan:${e.id}:$r', e.startsAt.subtract(d), '${e.title} a las ${_hhmm(e.startsAt)}', 'Empieza dentro de $txt$where');
+          add(
+            'plan:${e.id}:$r',
+            e.startsAt.subtract(d),
+            '${e.title} a las ${_hhmm(e.startsAt)}',
+            'Empieza dentro de $txt$where',
+          );
       }
     }
   }
@@ -116,8 +144,14 @@ List<PlannedNotice> planNotices({
       final opens = c.capsule.opensAt;
       final at = opens.hour == 0 && opens.minute == 0 ? morning(opens) : opens;
       // El título no va en el aviso: el sistema lo guardaría antes de tiempo.
-      add('capsula:${c.capsule.id}', at, 'Se ha abierto una cápsula del tiempo',
-          c.isMine ? 'La que sellaste el ${fmtDate(c.capsule.createdAt)}.' : 'De ${displayName(c.author)}. Ábrela en la app.');
+      add(
+        'capsula:${c.capsule.id}',
+        at,
+        'Se ha abierto una cápsula del tiempo',
+        c.isMine
+            ? 'La que sellaste el ${fmtDate(c.capsule.createdAt)}.'
+            : 'De ${displayName(c.author)}. Ábrela en la app.',
+      );
     }
   }
 

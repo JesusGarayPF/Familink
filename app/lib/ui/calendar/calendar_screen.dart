@@ -11,11 +11,14 @@ import '../family/person_screen.dart';
 import '../lists/lists_screen.dart';
 import 'event_detail_screen.dart';
 import 'event_form_screen.dart';
+import 'special_date_screen.dart';
 
 const _birthdayColor = Color(0xFFCF7210);
 
-/// Calendario del mes con los días marcados; al tocar un día se ven sus
-/// planes y cumpleaños. Debajo, lo que se acerca.
+/// Calendario del mes con los días marcados (punto: plan; tarta:
+/// cumpleaños; icono: fecha señalada; círculo discontinuo: fecha en
+/// votación); al tocar un día se ve lo que hay. Debajo, lo que se acerca,
+/// que asoma sin tener que bajar.
 class CalendarScreen extends ConsumerStatefulWidget {
   const CalendarScreen({super.key});
 
@@ -29,6 +32,42 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
   void _moveMonth(int delta) => setState(() => _month = DateTime(_month.year, _month.month + delta));
 
+  /// «Añadir»: un plan (quedar) o una fecha señalada (solo un aviso).
+  Future<void> _add() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.event_available_outlined, size: 32),
+              title: const Text('Un plan'),
+              subtitle: const Text('Quedar: una comida, un viaje… Cada uno dice si va.'),
+              onTap: () => Navigator.pop(sheet, 'plan'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.star_outline, size: 32),
+              title: const Text('Una fecha señalada'),
+              subtitle: const Text('Un aniversario, un santo… Se repite cada año, solo avisa.'),
+              onTap: () => Navigator.pop(sheet, 'fecha'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            choice == 'plan' ? EventFormScreen(initialDate: _selected) : SpecialDateFormScreen(initialDay: _selected),
+      ),
+    );
+  }
+
   void _goToday() {
     final now = DateTime.now();
     setState(() {
@@ -40,6 +79,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   @override
   Widget build(BuildContext context) {
     final items = ref.watch(monthProvider(_month)).value ?? const <CalendarItem>[];
+    final voting = ref.watch(votingDaysProvider(_month)).value ?? const <DateTime>{};
     final upcoming = ref.watch(calendarProvider).value ?? const <CalendarItem>[];
     final ofDay = items.where((i) => DateUtils.isSameDay(i.date, _selected)).toList();
     final t = Theme.of(context).textTheme;
@@ -59,12 +99,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       ),
       floatingActionButton: AboveNav(
         child: FloatingActionButton.extended(
-        heroTag: 'nuevo-evento',
-        icon: const Icon(Icons.add),
-        label: const Text('Nuevo plan'),
-        onPressed: () => Navigator.push(
-            context, MaterialPageRoute(builder: (_) => EventFormScreen(initialDate: _selected))),
-      )),
+          heroTag: 'nuevo-evento',
+          icon: const Icon(Icons.add),
+          label: const Text('Añadir'),
+          onPressed: _add,
+        ),
+      ),
       body: ListView(
         padding: EdgeInsets.only(bottom: NavClearance.listBottom(context)),
         children: [
@@ -72,27 +112,28 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             month: _month,
             selected: _selected,
             items: items,
+            voting: voting,
             onSelect: (d) => setState(() => _selected = d),
             onMove: _moveMonth,
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Text('${fmtWeekday(_selected)}, ${fmtDay(_selected)}',
-                style: mono(14, Tokens.of(context).textSoft, weight: FontWeight.w500)),
+            child: Text(
+              '${fmtWeekday(_selected)}, ${fmtDay(_selected)}',
+              style: mono(14, Tokens.of(context).textSoft, weight: FontWeight.w500),
+            ),
           ),
           if (ofDay.isEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text('Nada este día.', style: t.bodyLarge),
             ),
-          for (final item in ofDay)
-            if (item.event != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                child: _DayEvent(item.event!.id),
-              )
-            else
-              CalendarTile(item),
+          if (voting.contains(_selected))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text('Es una de las fechas que se están votando.', style: t.bodyLarge),
+            ),
+          for (final item in ofDay) CalendarTile(item),
           if (upcoming.isNotEmpty) ...[
             const SectionTitle('Próximamente'),
             for (final item in upcoming.take(8)) CalendarTile(item),
@@ -108,12 +149,14 @@ class _MonthGrid extends StatelessWidget {
     required this.month,
     required this.selected,
     required this.items,
+    required this.voting,
     required this.onSelect,
     required this.onMove,
   });
   final DateTime month;
   final DateTime selected;
   final List<CalendarItem> items;
+  final Set<DateTime> voting;
   final ValueChanged<DateTime> onSelect;
   final ValueChanged<int> onMove;
 
@@ -137,8 +180,11 @@ class _MonthGrid extends StatelessWidget {
               children: [
                 IconButton(tooltip: 'Mes anterior', icon: const Icon(Icons.chevron_left), onPressed: () => onMove(-1)),
                 Expanded(
-                  child: Text(fmtMonthYear(month),
-                      textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
+                  child: Text(
+                    fmtMonthYear(month),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                 ),
                 IconButton(tooltip: 'Mes siguiente', icon: const Icon(Icons.chevron_right), onPressed: () => onMove(1)),
               ],
@@ -156,6 +202,8 @@ class _MonthGrid extends StatelessWidget {
             const SizedBox(height: 4),
             GridView.count(
               crossAxisCount: 7,
+              // Algo más anchas que altas: así «Próximamente» asoma sin bajar.
+              childAspectRatio: 1.2,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               children: [
@@ -168,10 +216,13 @@ class _MonthGrid extends StatelessWidget {
                       today: today,
                       selected: selected,
                       items: items,
+                      voting: voting.contains(DateTime(month.year, month.month, i - leading + 1)),
                       onTap: onSelect,
                     ),
               ],
             ),
+            const SizedBox(height: 6),
+            const _Legend(),
           ],
         ),
       ),
@@ -180,11 +231,19 @@ class _MonthGrid extends StatelessWidget {
 }
 
 class _DayCell extends StatelessWidget {
-  const _DayCell({required this.day, required this.today, required this.selected, required this.items, required this.onTap});
+  const _DayCell({
+    required this.day,
+    required this.today,
+    required this.selected,
+    required this.items,
+    required this.voting,
+    required this.onTap,
+  });
   final DateTime day;
   final DateTime today;
   final DateTime selected;
   final List<CalendarItem> items;
+  final bool voting;
   final ValueChanged<DateTime> onTap;
 
   @override
@@ -193,56 +252,152 @@ class _DayCell extends StatelessWidget {
     final mine = items.where((i) => DateUtils.isSameDay(i.date, day)).toList();
     final isSelected = DateUtils.isSameDay(day, selected);
     final isToday = DateUtils.isSameDay(day, today);
-    return InkWell(
-      customBorder: const CircleBorder(),
-      onTap: () => onTap(day),
-      child: Container(
-        margin: const EdgeInsets.all(3),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: isSelected ? k.primaryButton : null,
-          border: isToday && !isSelected ? Border.all(color: k.text, width: 1.5) : null,
-        ),
-        // Todo el contenido se encoge para caber en la celda, por grande
-        // que sea la letra.
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            FittedBox(
-              child: Text(
-                '${day.day}',
-                style: mono(
-                  16,
-                  isSelected ? k.onPrimaryButton : k.text,
-                  weight: isToday || isSelected ? FontWeight.w500 : FontWeight.w400,
+    final names = [
+      for (final i in mine)
+        i.isBirthday
+            ? 'cumpleaños'
+            : i.isSpecial
+            ? i.title
+            : 'plan',
+      if (voting) 'fecha en votación',
+    ];
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: '${day.day}${names.isEmpty ? '' : ': ${names.join(', ')}'}',
+      excludeSemantics: true,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () => onTap(day),
+        child: CustomPaint(
+          foregroundPainter: voting && !isSelected ? DashedCirclePainter(k.voting) : null,
+          child: Container(
+            margin: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isSelected ? k.primaryButton : null,
+              border: isToday && !isSelected ? Border.all(color: k.text, width: 1.5) : null,
+            ),
+            // Todo el contenido se encoge para caber en la celda, por grande
+            // que sea la letra.
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(
+                      child: Text(
+                        '${day.day}',
+                        style: mono(
+                          16,
+                          isSelected ? k.onPrimaryButton : k.text,
+                          weight: isToday || isSelected ? FontWeight.w500 : FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                    if (mine.isNotEmpty)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          for (final item in mine.take(3))
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 1),
+                              child: DayMark(item, color: isSelected ? k.onPrimaryButton : null),
+                            ),
+                        ],
+                      ),
+                  ],
                 ),
               ),
             ),
-            if (mine.isNotEmpty)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (final item in mine.take(3))
-                    Container(
-                      width: 6,
-                      height: 6,
-                      margin: const EdgeInsets.symmetric(horizontal: 1),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: isSelected ? k.onPrimaryButton : (item.isBirthday ? _birthdayColor : k.text),
-                      ),
-                    ),
-                ],
-              ),
-          ],
-        ),
-        ),
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// La marca de un día: punto para un plan, tarta para un cumpleaños y el
+/// icono de la fecha señalada. Distintas por forma, no solo por color.
+class DayMark extends StatelessWidget {
+  const DayMark(this.item, {super.key, this.color});
+  final CalendarItem item;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    if (item.isBirthday) return Icon(Icons.cake, size: 10, color: color ?? _birthdayColor);
+    if (item.isSpecial) return Icon(specialIcon(item.special!.icon), size: 10, color: color ?? k.text);
+    return Container(
+      width: 6,
+      height: 6,
+      decoration: BoxDecoration(shape: BoxShape.circle, color: color ?? k.text),
+    );
+  }
+}
+
+/// Círculo discontinuo de los días en votación.
+class DashedCirclePainter extends CustomPainter {
+  DashedCirclePainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final r = (size.shortestSide / 2) - 3;
+    final c = size.center(Offset.zero);
+    const dashes = 14;
+    const step = 2 * 3.141592653589793 / dashes;
+    for (var i = 0; i < dashes; i++) {
+      canvas.drawArc(Rect.fromCircle(center: c, radius: r), i * step, step * 0.55, false, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(DashedCirclePainter old) => old.color != color;
+}
+
+class _Legend extends StatelessWidget {
+  const _Legend();
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Tokens.of(context);
+    final style = mono(12, k.textSoft);
+    Widget entry(Widget mark, String label) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        mark,
+        const SizedBox(width: 4),
+        Text(label, style: style),
+      ],
+    );
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 14,
+      runSpacing: 4,
+      children: [
+        entry(
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: k.text),
+          ),
+          'Plan',
+        ),
+        entry(const Icon(Icons.cake, size: 12, color: _birthdayColor), 'Cumpleaños'),
+        entry(Icon(Icons.star_outline, size: 12, color: k.text), 'Fecha señalada'),
+        entry(
+          SizedBox.square(dimension: 14, child: CustomPaint(painter: DashedCirclePainter(k.voting))),
+          'En votación',
+        ),
+      ],
     );
   }
 }
@@ -255,8 +410,11 @@ class CalendarTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = Tokens.of(context);
     final e = item.event;
+    final years = item.isSpecial ? specialYearsText(item) : null;
     final subtitle = item.isBirthday
         ? 'Cumple ${item.turningAge} años · ${fmtWeekday(item.date)}'
+        : item.isSpecial
+        ? ['Fecha señalada', fmtWeekday(item.date), if (years != null) years].join(' · ')
         : [
             if (e?.cancelledAt != null) 'Cancelado',
             fmtWeekday(item.date),
@@ -269,7 +427,7 @@ class CalendarTile extends StatelessWidget {
         height: 56,
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
-          color: item.isBirthday ? k.amberSoft : k.surface,
+          color: item.isBirthday || item.isSpecial ? k.amberSoft : k.surface,
           borderRadius: BorderRadius.circular(14),
         ),
         // FittedBox: con letra grande del sistema nunca se sale de la caja.
@@ -286,7 +444,15 @@ class CalendarTile extends StatelessWidget {
       title: Row(
         children: [
           if (item.isBirthday)
-            const Padding(padding: EdgeInsets.only(right: 6), child: Icon(Icons.cake_outlined, size: 20, color: _birthdayColor)),
+            const Padding(
+              padding: EdgeInsets.only(right: 6),
+              child: Icon(Icons.cake_outlined, size: 20, color: _birthdayColor),
+            ),
+          if (item.isSpecial)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: Icon(specialIcon(item.special!.icon), size: 20, color: k.text),
+            ),
           Expanded(
             child: Text(
               item.title,
@@ -305,26 +471,10 @@ class CalendarTile extends StatelessWidget {
           Navigator.push(context, MaterialPageRoute(builder: (_) => EventDetailScreen(eventId: e.id)));
         } else if (item.birthdayOf != null) {
           Navigator.push(context, MaterialPageRoute(builder: (_) => PersonScreen(personId: item.birthdayOf!.id)));
+        } else if (item.isSpecial) {
+          showSpecialDate(context, item);
         }
       },
-    );
-  }
-}
-
-/// Un plan del día elegido, con la tarjeta «Evento» completa (se puede
-/// responder sin entrar).
-class _DayEvent extends ConsumerWidget {
-  const _DayEvent(this.eventId);
-  final String eventId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final detail = ref.watch(eventProvider(eventId)).value;
-    if (detail == null) return const SizedBox(height: 80);
-    return EventCard(
-      detail,
-      onBackdrop: false,
-      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EventDetailScreen(eventId: eventId))),
     );
   }
 }

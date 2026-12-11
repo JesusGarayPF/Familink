@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'icons.dart';
 
 import '../data/providers.dart';
@@ -25,7 +26,6 @@ const _destinations = <(IconData, IconData, String)>[
   (PhosphorIconsRegular.treeStructure, PhosphorIconsFill.treeStructure, 'Familia'),
 ];
 
-
 /// Las pantallas principales. En el móvil, barra inferior con el «+» en
 /// medio; en pantallas anchas (escritorio, tablet), navegación lateral con
 /// el botón «Crear» arriba.
@@ -40,9 +40,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   int _index = 0;
 
   // Al volver a la app, también se mira si hay versión nueva.
-  late final _life = AppLifecycleListener(onResume: () {
-    if (mounted) offerUpdate(context, ref);
-  });
+  late final _life = AppLifecycleListener(
+    onResume: () {
+      if (mounted) offerUpdate(context, ref);
+    },
+  );
 
   @override
   void initState() {
@@ -54,6 +56,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   void dispose() {
     _life.dispose();
+    for (final c in _scrolls) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -64,8 +69,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     if (await store.setting('bienvenida') == '1' && mounted) {
       await store.setSetting('bienvenida', '');
       if (!mounted) return;
-      await Navigator.push(
-          context, MaterialPageRoute(fullscreenDialog: true, builder: (_) => const WelcomeScreen()));
+      await Navigator.push(context, MaterialPageRoute(fullscreenDialog: true, builder: (_) => const WelcomeScreen()));
     }
     await _startNotices();
     if (mounted) await offerUpdate(context, ref, opening: true);
@@ -89,11 +93,21 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   /// seguir a la persona por toda la app.
   void _select(int i) {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    if (i == _index) {
+      // Tocar la pestaña en la que ya se está sube al principio.
+      for (final p in _scrolls[i].positions.toList()) {
+        if (p.pixels > 0) p.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+      }
+      return;
+    }
     setState(() => _index = i);
   }
 
-
   static const _screens = [FeedScreen(), MemoriesScreen(), CalendarScreen(), FamilyScreen()];
+
+  /// Cada pantalla, con su propio desplazamiento principal (para poder
+  /// subirla al principio sin mover las demás).
+  final _scrolls = List.generate(_screens.length, (_) => ScrollController());
 
   @override
   Widget build(BuildContext context) {
@@ -105,7 +119,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
     ref.listen(calendarProvider, (_, __) => reprogram());
     ref.listen(capsulesProvider, (_, __) => reprogram());
-    final body = IndexedStack(index: _index, children: _screens);
+    final body = IndexedStack(
+      index: _index,
+      children: [
+        for (var i = 0; i < _screens.length; i++) PrimaryScrollController(controller: _scrolls[i], child: _screens[i]),
+      ],
+    );
     final wide = MediaQuery.sizeOf(context).width >= 840;
     if (!wide) {
       // Barra flotante: el contenido pasa por debajo, visto a través del

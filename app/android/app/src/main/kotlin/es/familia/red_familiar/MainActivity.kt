@@ -1,5 +1,6 @@
 package es.familia.red_familiar
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// FlutterFragmentActivity: la necesita el bloqueo con huella (local_auth).
+class MainActivity : FlutterFragmentActivity()

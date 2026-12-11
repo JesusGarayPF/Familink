@@ -25,7 +25,7 @@ class NotifyController {
   Future<void> refresh(Session s) async {
     final notices = planNotices(
       now: DateTime.now(),
-      calendar: await repo.watchCalendar(s.family.id).first,
+      calendar: await repo.watchCalendar(s.family.id, viewerId: s.person.id).first,
       capsules: await repo.watchCapsules(s).first,
       answeredEventIds: await repo.answeredEventIds(s.person.id),
       myPersonId: s.person.id,
@@ -55,6 +55,7 @@ class NotifyController {
         ActivityKind.comment => prefs.comments,
         ActivityKind.post => prefs.posts,
         ActivityKind.joined || ActivityKind.tagged || ActivityKind.mention || ActivityKind.claim => true,
+        ActivityKind.suggestion => true,
         ActivityKind.capsule || ActivityKind.album || ActivityKind.list || ActivityKind.question => prefs.posts,
         // Las reacciones solo van a la campana; los cumpleaños ya tienen su recordatorio.
         ActivityKind.reaction || ActivityKind.birthday => false,
@@ -63,8 +64,13 @@ class NotifyController {
       seen.add(a.key);
       if (!on) continue;
       final detail = a.detail == null ? '' : _short(a.detail!);
-      pending.add((a.key, '${displayName(a.who)} ${a.text}', detail, false,
-          a.kind == ActivityKind.event ? a.targetId : null));
+      pending.add((
+        a.key,
+        '${displayName(a.who)} ${a.text}',
+        detail,
+        false,
+        a.kind == ActivityKind.event ? a.targetId : null,
+      ));
     }
     // Lo que acaba de llegar a este móvil: segundo tick para quien lo escribió.
     await repo.markChatsDelivered(s);
@@ -74,14 +80,19 @@ class NotifyController {
       seen.add(key);
       if (chat.id == openChatId) continue;
       // Si me mencionan con @, aviso aunque tenga los del chat apagados.
-      final mentioned = mentionsName(line.message.body, [s.person.name, if (s.person.nickname != null) s.person.nickname!]);
+      final mentioned = mentionsName(line.message.body, [
+        s.person.name,
+        if (s.person.nickname != null) s.person.nickname!,
+      ]);
       if (!prefs.chat && !mentioned) continue;
+      // Silenciada en este móvil: solo avisan las menciones.
+      if (!mentioned && await repo.chatMutedUntil(chat.id) != null) continue;
       final where = chat.kind == 'family' ? 'el chat de la familia' : '${chat.emoji} ${chat.title}';
       final title = mentioned
           ? '${displayName(line.author)} te ha mencionado en $where'
           : chat.kind == 'family'
-              ? displayName(line.author)
-              : '${chat.emoji} ${chat.title}';
+          ? displayName(line.author)
+          : '${chat.emoji} ${chat.title}';
       final text = line.message.body.replaceAll('\u00A0', ' ');
       final body = chat.kind == 'family' || mentioned ? text : '${displayName(line.author)}: $text';
       pending.add((key, title, _short(body.isEmpty ? '📷 Foto' : body), true, null));
@@ -93,8 +104,11 @@ class NotifyController {
     // La primera vez no se avisa de lo que ya había.
     if (first || pending.isEmpty) return;
     if (pending.length > 4) {
-      await notifier.showNow('resumen:${now.millisecondsSinceEpoch}', '${pending.length} novedades en la familia',
-          'Ábrelas en la campana de Inicio');
+      await notifier.showNow(
+        'resumen:${now.millisecondsSinceEpoch}',
+        '${pending.length} novedades en la familia',
+        'Ábrelas en la campana de Inicio',
+      );
       return;
     }
     for (final (key, title, body, chat, plan) in pending) {

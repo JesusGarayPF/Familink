@@ -63,7 +63,9 @@ final updateProvider = FutureProvider<AppUpdate?>((ref) async {
 });
 
 /// La versión nueva que se ha dejado para luego (no se vuelve a avisar en Inicio).
-final skippedUpdateProvider = StreamProvider<String?>((ref) => ref.watch(repoProvider).watchSetting('version_aplazada'));
+final skippedUpdateProvider = StreamProvider<String?>(
+  (ref) => ref.watch(repoProvider).watchSetting('version_aplazada'),
+);
 
 final repoProvider = Provider<AppRepository>(
   (ref) => AppRepository(ref.watch(databaseProvider), ref.watch(fileStoreProvider), ref.watch(syncStoreProvider)),
@@ -78,9 +80,7 @@ final joinHelloProvider = StreamProvider<String?>((ref) => ref.watch(repoProvide
 /// Nombre de la familia a la que este dispositivo se está uniendo, si es el caso.
 final pendingJoinProvider = StreamProvider<String?>((ref) => ref.watch(repoProvider).watchPendingJoin());
 
-final sessionProvider = StreamProvider<Session?>(
-  (ref) => ref.watch(repoProvider).watchSession(),
-);
+final sessionProvider = StreamProvider<Session?>((ref) => ref.watch(repoProvider).watchSession());
 
 /// Solo se usa en pantallas que se muestran con una sesión ya creada.
 Session _session(Ref ref) => ref.watch(sessionProvider).requireValue!;
@@ -98,9 +98,7 @@ final feedProvider = StreamProvider<List<PostView>>((ref) {
   return ref.watch(repoProvider).watchFeed(s.family.id, s.membership.id);
 });
 
-final homeProvider = StreamProvider<HomeData>(
-  (ref) => ref.watch(repoProvider).watchHome(_session(ref)),
-);
+final homeProvider = StreamProvider<HomeData>((ref) => ref.watch(repoProvider).watchHome(_session(ref)));
 
 final dismissedHighlightsProvider = StreamProvider<Set<String>>(
   (ref) => ref.watch(repoProvider).watchDismissedHighlights(),
@@ -115,16 +113,14 @@ final savedPostsProvider = StreamProvider<List<PostView>>(
   (ref) => ref.watch(repoProvider).watchSavedPosts(_session(ref)),
 );
 
-final reelsProvider = StreamProvider<List<MemberReel>>(
-  (ref) => ref.watch(repoProvider).watchReels(_session(ref)),
-);
+final reelsProvider = StreamProvider<List<MemberReel>>((ref) => ref.watch(repoProvider).watchReels(_session(ref)));
 
 final personPostsProvider = StreamProvider.family<List<PostView>, String>((ref, personId) {
   final s = _session(ref);
   return ref.watch(repoProvider).watchPersonPosts(s.family.id, personId, s.membership.id);
 });
 
-final postProvider =StreamProvider.family<PostView?, String>(
+final postProvider = StreamProvider.family<PostView?, String>(
   (ref, id) => ref.watch(repoProvider).watchPost(id, _session(ref).membership.id),
 );
 
@@ -153,14 +149,14 @@ final onMyWallProvider = StreamProvider.family<bool, String>(
 
 /// Archivo de fotos; con un personId, solo las de esa persona.
 final timelineProvider = StreamProvider.family<List<MediaFile>, String?>(
-  (ref, personId) =>
-      ref.watch(repoProvider).watchTimeline(_session(ref).family.id, personId: personId),
+  (ref, personId) => ref.watch(repoProvider).watchTimeline(_session(ref).family.id, personId: personId),
 );
 
 /// Ajuste local: cada cuánto cambia la tarjeta de recuerdos.
 const memoryEverySetting = 'recuerdos_frecuencia';
-final memoryEveryProvider =
-    StreamProvider<MemoryEvery>((ref) => ref.watch(repoProvider).watchSetting(memoryEverySetting).map(MemoryEvery.parse));
+final memoryEveryProvider = StreamProvider<MemoryEvery>(
+  (ref) => ref.watch(repoProvider).watchSetting(memoryEverySetting).map(MemoryEvery.parse),
+);
 
 /// La tarjeta de recuerdos de Inicio.
 final memoryPickProvider = StreamProvider<MemoryPick?>((ref) {
@@ -176,25 +172,21 @@ final albumsProvider = StreamProvider<List<AlbumView>>(
   (ref) => ref.watch(repoProvider).watchAlbums(_session(ref).family.id),
 );
 
-final albumProvider = StreamProvider.family<AlbumDetail?, String>(
-  (ref, id) => ref.watch(repoProvider).watchAlbum(id),
-);
+final albumProvider = StreamProvider.family<AlbumDetail?, String>((ref, id) => ref.watch(repoProvider).watchAlbum(id));
 
 final calendarProvider = StreamProvider<List<CalendarItem>>(
-  (ref) => ref.watch(repoProvider).watchCalendar(_session(ref).family.id),
+  (ref) => ref.watch(repoProvider).watchCalendar(_session(ref).family.id, viewerId: _session(ref).person.id),
 );
 
-final eventProvider = StreamProvider.family<EventDetail?, String>(
-  (ref, id) => ref.watch(repoProvider).watchEvent(id),
-);
+final eventProvider = StreamProvider.family<EventDetail?, String>((ref, id) => ref.watch(repoProvider).watchEvent(id));
 
 final listsProvider = StreamProvider<List<ListSummary>>(
   (ref) => ref.watch(repoProvider).watchLists(_session(ref).family.id),
 );
 
-final listProvider = StreamProvider.family<ListDetail?, String>(
-  (ref, id) => ref.watch(repoProvider).watchList(id),
-);
+final listProvider = StreamProvider.family<ListDetail?, String>((ref, id) => ref.watch(repoProvider).watchList(id));
+
+final multiPhotoMediaProvider = StreamProvider<Set<String>>((ref) => ref.watch(repoProvider).watchMultiPhotoMedia());
 
 final capsulesProvider = StreamProvider<List<CapsuleView>>(
   (ref) => ref.watch(repoProvider).watchCapsules(_session(ref)),
@@ -206,15 +198,33 @@ final capsuleProvider = StreamProvider.family<CapsuleView?, String>(
 
 /// Planes y cumpleaños de un mes (clave: día 1 del mes).
 final monthProvider = StreamProvider.family<List<CalendarItem>, DateTime>(
-  (ref, month) => ref.watch(repoProvider).watchMonth(_session(ref).family.id, month),
+  (ref, month) => ref.watch(repoProvider).watchMonth(_session(ref).family.id, month, viewerId: _session(ref).person.id),
 );
 
-final backupProvider = Provider<BackupService>((ref) => BackupService(
-      ref.watch(databaseProvider),
-      ref.watch(fileStoreProvider),
-      ref.watch(syncStoreProvider),
-      ref.watch(syncServiceProvider),
-    ));
+final votingDaysProvider = StreamProvider.family<Set<DateTime>, DateTime>(
+  (ref, month) => ref.watch(repoProvider).watchVotingDays(_session(ref).family.id, month),
+);
+
+/// Sugerencias sin decidir sobre algo: 'media:<id>' o 'person:<id>'.
+final suggestionsProvider = StreamProvider.family<List<Suggestion>, String>((ref, target) {
+  final i = target.indexOf(':');
+  return ref.watch(repoProvider).watchSuggestions(target.substring(0, i), target.substring(i + 1));
+});
+
+final mediaProvider = StreamProvider.family<MediaFile?, String>((ref, id) => ref.watch(repoProvider).watchMedia(id));
+
+final specialDateProvider = StreamProvider.family<SpecialDate?, String>(
+  (ref, id) => ref.watch(repoProvider).watchSpecialDate(id),
+);
+
+final backupProvider = Provider<BackupService>(
+  (ref) => BackupService(
+    ref.watch(databaseProvider),
+    ref.watch(fileStoreProvider),
+    ref.watch(syncStoreProvider),
+    ref.watch(syncServiceProvider),
+  ),
+);
 
 final notifierProvider = Provider<AlertService>((ref) => AlertService(ref.watch(syncStoreProvider)));
 
@@ -249,9 +259,7 @@ final proposalCountProvider = StreamProvider<int>(
   (ref) => ref.watch(repoProvider).watchProposalCount(_session(ref).family.id),
 );
 
-final santasProvider = StreamProvider<List<SantaView>>(
-  (ref) => ref.watch(repoProvider).watchSantas(_session(ref)),
-);
+final santasProvider = StreamProvider<List<SantaView>>((ref) => ref.watch(repoProvider).watchSantas(_session(ref)));
 
 final santaProvider = StreamProvider.family<SantaView?, String>(
   (ref, id) => ref.watch(repoProvider).watchSanta(_session(ref), id),
@@ -269,9 +277,7 @@ final pendingClaimsProvider = StreamProvider<List<PersonClaim>>(
 final seenCapsulesProvider = StreamProvider<Set<String>>((ref) => ref.watch(repoProvider).watchSeenCapsules());
 final welcomeDismissedProvider = StreamProvider<bool>((ref) => ref.watch(repoProvider).watchWelcomeDismissed());
 
-final treeProvider = StreamProvider<TreeData>(
-  (ref) => ref.watch(repoProvider).watchTree(_session(ref).family.id),
-);
+final treeProvider = StreamProvider<TreeData>((ref) => ref.watch(repoProvider).watchTree(_session(ref).family.id));
 
 /// Novedades de los últimos 30 días (la campana de Inicio).
 final activityProvider = StreamProvider<List<ActivityItem>>(
@@ -279,9 +285,7 @@ final activityProvider = StreamProvider<List<ActivityItem>>(
 );
 
 /// Cuándo se miró la campana por última vez en este dispositivo.
-final inboxSeenProvider = StreamProvider<DateTime>(
-  (ref) => ref.watch(repoProvider).watchInboxSeen(),
-);
+final inboxSeenProvider = StreamProvider<DateTime>((ref) => ref.watch(repoProvider).watchInboxSeen());
 
 final readNoticesProvider = StreamProvider<Set<String>>((ref) => ref.watch(repoProvider).watchReadNotices());
 
@@ -289,13 +293,16 @@ final readNoticesProvider = StreamProvider<Set<String>>((ref) => ref.watch(repoP
 bool isUnread(ActivityItem a, DateTime? seen, Set<String> read) =>
     seen != null && a.at.isAfter(seen) && !read.contains(a.key);
 
-final chatsProvider = StreamProvider<List<ChatSummary>>(
-  (ref) => ref.watch(repoProvider).watchChats(_session(ref)),
-);
+final chatsProvider = StreamProvider<List<ChatSummary>>((ref) => ref.watch(repoProvider).watchChats(_session(ref)));
 
 /// Fondo propio de una conversación (solo en este dispositivo).
 final chatBackgroundProvider = StreamProvider.family<String?, String>(
-    (ref, chatId) => ref.watch(repoProvider).watchChatBackground(chatId));
+  (ref, chatId) => ref.watch(repoProvider).watchChatBackground(chatId),
+);
+
+final chatMutedProvider = StreamProvider.family<DateTime?, String>(
+  (ref, chatId) => ref.watch(repoProvider).watchChatMutedUntil(chatId),
+);
 
 final chatProvider = StreamProvider.family<ChatDetail?, String>(
   (ref, id) => ref.watch(repoProvider).watchChat(_session(ref), id),

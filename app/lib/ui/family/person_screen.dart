@@ -17,6 +17,7 @@ import '../photo_crop.dart';
 import '../stories/stories.dart';
 import '../sync/invite_sheet.dart';
 import '../tree/tree_screen.dart';
+import '../suggestions.dart';
 import 'person_form_screen.dart';
 
 /// Perfil y muro de una persona: portada, foto, sus historias y
@@ -34,7 +35,12 @@ class PersonScreen extends ConsumerWidget {
 
     final p = pv.person;
     final isMe = p.id == session.person.id;
-    final canEdit = isMe || session.isAdmin || pv.guardianIds.contains(session.person.id) || !pv.hasAccount;
+    // Un perfil sin cuenta lo edita quien lo creó (o un admin); los demás
+    // sugieren datos.
+    final creator = p.createdByMembershipId == session.membership.id;
+    final canEdit =
+        isMe || session.isAdmin || pv.guardianIds.contains(session.person.id) || (!pv.hasAccount && creator);
+    final canSuggest = !canEdit && !pv.hasAccount;
     final posts = ref.watch(personPostsProvider(personId)).value ?? const <PostView>[];
 
     return DefaultTabController(
@@ -58,6 +64,12 @@ class PersonScreen extends ConsumerWidget {
                     onPressed: () =>
                         Navigator.push(context, MaterialPageRoute(builder: (_) => TreeScreen(centerId: p.id))),
                   ),
+                  if (canSuggest)
+                    IconButton(
+                      tooltip: 'Sugerir un dato',
+                      icon: const Icon(Icons.lightbulb_outline),
+                      onPressed: () => suggestPersonData(context, ref, p),
+                    ),
                   if (canEdit)
                     IconButton(
                       tooltip: 'Editar ficha',
@@ -72,14 +84,17 @@ class PersonScreen extends ConsumerWidget {
                         if (v == 'remove') confirmRemoveFromFamily(context, ref, session, pv);
                         if (v == 'admin') {
                           final make = !pv.isAdmin;
-                          final ok = await confirmAction(context,
-                              title: make
-                                  ? '¿Hacer a ${displayName(p)} administrador/a?'
-                                  : '¿Quitar a ${displayName(p)} de administrar?',
-                              message: make
-                                  ? 'Podrá invitar y quitar personas, cambiar los ajustes de la familia y borrar lo que haga falta.'
-                                  : 'Seguirá en la familia como los demás.');
-                          if (ok) await ref.read(repoProvider).setRole(session, pv.membership, make ? 'admin' : 'member');
+                          final ok = await confirmAction(
+                            context,
+                            title: make
+                                ? '¿Hacer a ${displayName(p)} administrador/a?'
+                                : '¿Quitar a ${displayName(p)} de administrar?',
+                            message: make
+                                ? 'Podrá invitar y quitar personas, cambiar los ajustes de la familia y borrar lo que haga falta.'
+                                : 'Seguirá en la familia como los demás.',
+                          );
+                          if (ok)
+                            await ref.read(repoProvider).setRole(session, pv.membership, make ? 'admin' : 'member');
                         }
                       },
                       itemBuilder: (_) => [
@@ -154,7 +169,11 @@ class PersonScreen extends ConsumerWidget {
               ),
               _Injected(
                 key: const PageStorageKey('ficha'),
-                slivers: [SliverToBoxAdapter(child: _Details(pv: pv, isMe: isMe))],
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: _Details(pv: pv, isMe: isMe, canDecide: session.isAdmin || creator, canSuggest: canSuggest),
+                  ),
+                ],
               ),
               if (isMe) const _Saved(key: PageStorageKey('guardadas')),
             ],
@@ -231,83 +250,88 @@ class _ProfileHeader extends ConsumerWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                GestureDetector(
-                  onTap: canEdit ? () => _changePhoto(context, ref) : null,
-                  child: Stack(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
-                        child: PersonAvatar(p, radius: 52),
-                      ),
-                      if (canEdit)
-                        Positioned(
-                          right: 0,
-                          bottom: 0,
-                          child: Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primary,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Theme.of(context).colorScheme.surface, width: 2),
-                            ),
-                            child: Icon(Icons.photo_camera, color: Theme.of(context).colorScheme.onPrimary, size: 18),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(p.name,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
-                if (p.nickname?.isNotEmpty ?? false)
-                  Text('«${p.nickname}»', style: const TextStyle(color: Colors.white70, fontSize: 16)),
-                if (badges.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    children: [
-                      for (final b in badges)
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GestureDetector(
+                    onTap: canEdit ? () => _changePhoto(context, ref) : null,
+                    child: Stack(
+                      children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                          decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(20)),
-                          child: Text(b, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                          padding: const EdgeInsets.all(4),
+                          decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
+                          child: PersonAvatar(p, radius: 52),
                         ),
+                        if (canEdit)
+                          Positioned(
+                            right: 0,
+                            bottom: 0,
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.primary,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Theme.of(context).colorScheme.surface, width: 2),
+                              ),
+                              child: Icon(Icons.photo_camera, color: Theme.of(context).colorScheme.onPrimary, size: 18),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    p.name,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800),
+                  ),
+                  if (p.nickname?.isNotEmpty ?? false)
+                    Text('«${p.nickname}»', style: const TextStyle(color: Colors.white70, fontSize: 16)),
+                  if (badges.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        for (final b in badges)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                            decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(20)),
+                            child: Text(
+                              b,
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _Stat(value: '${posts.length}', label: posts.length == 1 ? 'publicación' : 'publicaciones'),
+                      _Stat(value: '$photos', label: photos == 1 ? 'foto' : 'fotos'),
+                      if (age != null && !p.deceased) _Stat(value: '$age', label: 'años'),
                     ],
                   ),
-                ],
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _Stat(value: '${posts.length}', label: posts.length == 1 ? 'publicación' : 'publicaciones'),
-                    _Stat(value: '$photos', label: photos == 1 ? 'foto' : 'fotos'),
-                    if (age != null && !p.deceased) _Stat(value: '$age', label: 'años'),
-                  ],
-                ),
-                if (posts.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: personColors(p).first,
-                      minimumSize: const Size(0, 48),
-                    ),
-                    icon: const Icon(Icons.play_circle_outline),
-                    label: const Text('Ver sus historias'),
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => StoryViewer(reels: [MemberReel(pv, posts)], initialPersonId: p.id),
+                  if (posts.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: personColors(p).first,
+                        minimumSize: const Size(0, 48),
+                      ),
+                      icon: const Icon(Icons.play_circle_outline),
+                      label: const Text('Ver sus historias'),
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => StoryViewer(reels: [MemberReel(pv, posts)], initialPersonId: p.id),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
-            ),
+              ),
             ),
           ),
         ),
@@ -327,7 +351,10 @@ class _Stat extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Column(
         children: [
-          Text(value, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+          Text(
+            value,
+            style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
+          ),
           Text(label, style: const TextStyle(color: Color(0xF2FFFFFF), fontSize: 15)),
         ],
       ),
@@ -385,8 +412,8 @@ class _WishesTile extends ConsumerWidget {
         onTap: () => openList(context, wishes.list.id),
       );
     }
-    final canCreate = !p.deceased &&
-        (isMe || (!pv.hasAccount && (session.isAdmin || pv.guardianIds.contains(session.person.id))));
+    final canCreate =
+        !p.deceased && (isMe || (!pv.hasAccount && (session.isAdmin || pv.guardianIds.contains(session.person.id))));
     if (!canCreate) return const SizedBox.shrink();
     return ListTile(
       leading: const Icon(Icons.card_giftcard),
@@ -434,12 +461,14 @@ class _FamilyHistory extends ConsumerWidget {
             for (final f in facts)
               ListTile(
                 leading: Icon(_labels[f.kind]?.$2 ?? Icons.history_edu_outlined),
-                title: Text([
-                  _labels[f.kind]?.$1 ?? f.kind,
-                  if (f.withPersonId != null && tree?.persons[f.withPersonId] != null)
-                    'con ${tree!.persons[f.withPersonId]!.name}',
-                  if (f.dateText != null) '· ${f.dateText}',
-                ].join(' ')),
+                title: Text(
+                  [
+                    _labels[f.kind]?.$1 ?? f.kind,
+                    if (f.withPersonId != null && tree?.persons[f.withPersonId] != null)
+                      'con ${tree!.persons[f.withPersonId]!.name}',
+                    if (f.dateText != null) '· ${f.dateText}',
+                  ].join(' '),
+                ),
                 subtitle: f.place == null && f.description == null
                     ? null
                     : Text([if (f.place != null) f.place!, if (f.description != null) f.description!].join('\n')),
@@ -457,9 +486,13 @@ class _FamilyHistory extends ConsumerWidget {
 }
 
 class _Details extends ConsumerWidget {
-  const _Details({required this.pv, required this.isMe});
+  const _Details({required this.pv, required this.isMe, required this.canDecide, required this.canSuggest});
   final PersonView pv;
   final bool isMe;
+
+  /// Quien edita la ficha: acepta o descarta lo que sugieren los demás.
+  final bool canDecide;
+  final bool canSuggest;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -481,6 +514,41 @@ class _Details extends ConsumerWidget {
           leading: const Icon(Icons.event_available_outlined),
           title: Text('En la familia desde el ${fmtDay(pv.membership.joinedAt)}'),
         ),
+        if (!pv.hasAccount && p.createdByMembershipId != null)
+          ListTile(
+            leading: const Icon(Icons.person_outline),
+            title: Text(
+              p.createdByMembershipId == session.membership.id
+                  ? 'Perfil creado por ti'
+                  : 'Perfil creado por ${nameOfMembership(ref, p.createdByMembershipId!)}',
+            ),
+            subtitle: canSuggest ? const Text('Si sabes algún dato, sugiérelo y lo revisará') : null,
+          ),
+        if (!pv.hasAccount && !p.deceased && canDecide)
+          SwitchListTile(
+            secondary: const Icon(Icons.cake_outlined),
+            title: const Text('Su cumpleaños en el calendario'),
+            subtitle: const Text('Como no tiene cuenta, no sale si no lo enciendes'),
+            value: p.showBirthday ?? false,
+            onChanged: (v) => ref.read(repoProvider).setShowBirthday(p.id, v),
+          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SuggestionList(targetKind: 'person', targetId: p.id, canDecide: canDecide),
+        ),
+        if (canSuggest)
+          ListTile(
+            leading: const Icon(Icons.lightbulb_outline),
+            title: const Text('Sugerir un dato'),
+            subtitle: const Text('Una fecha, cómo le llamáis, algo de su historia…'),
+            onTap: () => suggestPersonData(context, ref, p),
+          ),
+        ListTile(
+          leading: const Icon(Icons.report_outlined),
+          title: const Text('¿Algo no está bien?'),
+          subtitle: const Text('Avisa de un error en su ficha o en el árbol'),
+          onTap: () => reportTreeProblem(context, ref, p),
+        ),
         _FamilyHistory(person: p),
         if (session.isAdmin && !isMe && pv.hasAccount)
           SwitchListTile(
@@ -495,8 +563,7 @@ class _Details extends ConsumerWidget {
             title: Text('Avisos de ${displayName(p)}'),
             subtitle: const Text('Elegir qué avisos le llegan'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(
-                context, MaterialPageRoute(builder: (_) => NotifySettingsScreen(person: p))),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => NotifySettingsScreen(person: p))),
           ),
         if (session.isAdmin && !pv.hasAccount && !p.deceased)
           Padding(
@@ -515,8 +582,8 @@ class _Details extends ConsumerWidget {
               : TextButton.icon(
                   icon: const Icon(Icons.mic),
                   label: const Text('Grabar'),
-                  onPressed: () => Navigator.push(
-                      context, MaterialPageRoute(builder: (_) => RecordStoryScreen(narratorId: p.id))),
+                  onPressed: () =>
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => RecordStoryScreen(narratorId: p.id))),
                 ),
         ),
         StoriesTab(narratorId: p.id, embedded: true),
@@ -564,7 +631,10 @@ class _PrivateSection extends ConsumerWidget {
               for (final e in fields.entries)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: TextField(controller: e.value, decoration: InputDecoration(labelText: e.key)),
+                  child: TextField(
+                    controller: e.value,
+                    decoration: InputDecoration(labelText: e.key),
+                  ),
                 ),
             ],
           ),
@@ -577,24 +647,24 @@ class _PrivateSection extends ConsumerWidget {
     );
     if (ok != true) return;
     Value<String?> v(String k) => Value(fields[k]!.text.trim().isEmpty ? null : fields[k]!.text.trim());
-    await ref.read(repoProvider).savePrivate(PrivateDetailsCompanion(
-          personId: Value(personId),
-          allergies: v('Alergias'),
-          sizes: v('Tallas'),
-          address: v('Dirección'),
-          phone: v('Teléfono'),
-        ));
+    await ref
+        .read(repoProvider)
+        .savePrivate(
+          PrivateDetailsCompanion(
+            personId: Value(personId),
+            allergies: v('Alergias'),
+            sizes: v('Tallas'),
+            address: v('Dirección'),
+            phone: v('Teléfono'),
+          ),
+        );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final d = ref.watch(privateDetailProvider(personId)).value;
-    final rows = {
-      'Alergias': d?.allergies,
-      'Tallas': d?.sizes,
-      'Dirección': d?.address,
-      'Teléfono': d?.phone,
-    }..removeWhere((_, v) => v == null || v.isEmpty);
+    final rows = {'Alergias': d?.allergies, 'Tallas': d?.sizes, 'Dirección': d?.address, 'Teléfono': d?.phone}
+      ..removeWhere((_, v) => v == null || v.isEmpty);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -622,7 +692,8 @@ Future<void> confirmRemoveFromFamily(BuildContext context, WidgetRef ref, Sessio
   final ok = await confirmAction(
     context,
     title: '¿Quitar a $name?',
-    message: 'Dejará de aparecer en Familia, en los chats y en los cumpleaños, y perderá su cuenta. '
+    message:
+        'Dejará de aparecer en Familia, en los chats y en los cumpleaños, y perderá su cuenta. '
         'Lo que haya publicado se conserva. Si está en el árbol genealógico, seguirá ahí.',
     action: 'Quitar',
   );

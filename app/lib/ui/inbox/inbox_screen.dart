@@ -5,6 +5,7 @@ import '../../data/providers.dart';
 import '../../data/repository.dart';
 import '../calendar/event_detail_screen.dart';
 import '../memories/album_screen.dart';
+import '../memories/photo_viewer.dart';
 import '../lists/list_screen.dart';
 import '../question/question_screen.dart';
 import '../capsules/capsules_tab.dart';
@@ -59,9 +60,15 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       }
       return;
     }
+    if (a.kind == ActivityKind.suggestion) {
+      _openSuggestionTarget(id);
+      return;
+    }
     final page = switch (a.kind) {
-      ActivityKind.post || ActivityKind.comment || ActivityKind.tagged || ActivityKind.mention =>
-        PostDetailScreen(postId: id),
+      ActivityKind.post ||
+      ActivityKind.comment ||
+      ActivityKind.tagged ||
+      ActivityKind.mention => PostDetailScreen(postId: id),
       ActivityKind.reaction => PostDetailScreen(postId: id),
       ActivityKind.joined || ActivityKind.birthday => PersonScreen(personId: id),
       ActivityKind.album => AlbumScreen(albumId: id),
@@ -75,6 +82,23 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       return;
     }
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+  }
+
+  /// 'media:<id>' abre la foto; 'person:<id>', la ficha.
+  Future<void> _openSuggestionTarget(String target) async {
+    final i = target.indexOf(':');
+    final kind = target.substring(0, i), id = target.substring(i + 1);
+    if (kind == 'person') {
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => PersonScreen(personId: id)));
+      return;
+    }
+    final m = await ref.read(repoProvider).mediaById(id);
+    if (!mounted) return;
+    if (m == null || m.deletedAt != null) {
+      showMessage(context, 'Esa foto ya no está');
+      return;
+    }
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => PhotoViewer(media: [m])));
   }
 
   static String _group(DateTime at) {
@@ -132,10 +156,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         for (final a in items) {
           final g = _group(a.at);
           if (g != last) {
-            rows.add(Padding(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-              child: Text(g, style: mono(12, k.textSoft, letterSpacing: 0.9)),
-            ));
+            rows.add(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+                child: Text(g, style: mono(12, k.textSoft, letterSpacing: 0.9)),
+              ),
+            );
             last = g;
           }
           rows.add(_Notice(a, unread: isUnread(a, seen, read), when: _when(a.at), onTap: () => _open(a)));
@@ -205,18 +231,25 @@ class _Notice extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text.rich(
-                          TextSpan(children: [
-                            TextSpan(text: displayName(a.who), style: const TextStyle(fontWeight: FontWeight.w600)),
-                            TextSpan(text: ' ${a.text}'),
-                          ]),
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: displayName(a.who),
+                                style: const TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                              TextSpan(text: ' ${a.text}'),
+                            ],
+                          ),
                           style: TextStyle(fontSize: 16, height: 1.3, color: k.text),
                         ),
                         if (a.detail != null) ...[
                           const SizedBox(height: 2),
-                          Text(a.detail!,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 14, color: k.textSoft)),
+                          Text(
+                            a.detail!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 14, color: k.textSoft),
+                          ),
                         ],
                         const SizedBox(height: 4),
                         Text(when, style: mono(12, k.textSoft)),
@@ -227,7 +260,10 @@ class _Notice extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(left: 8, top: 4),
                       child: Container(
-                          width: 8, height: 8, decoration: BoxDecoration(color: k.amber, shape: BoxShape.circle)),
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(color: k.amber, shape: BoxShape.circle),
+                      ),
                     ),
                 ],
               ),
@@ -243,16 +279,19 @@ class _Notice extends StatelessWidget {
 /// notificación»): eventos en azul, familia en salvia, reacciones y
 /// comentarios en neutro.
 (IconData, Color) noticeBadge(ActivityKind k) => switch (k) {
-      ActivityKind.capsule => (PhosphorIconsRegular.hourglassSimple, const Color(0xFFB0707F)),
-      ActivityKind.post || ActivityKind.album || ActivityKind.tagged =>
-        (PhosphorIconsRegular.images, const Color(0xFF8C6E5A)),
-      ActivityKind.joined => (PhosphorIconsRegular.userPlus, const Color(0xFF557564)),
-      ActivityKind.claim => (PhosphorIconsRegular.usersThree, const Color(0xFF557564)),
-      ActivityKind.list => (PhosphorIconsRegular.listChecks, const Color(0xFF4E8A8C)),
-      ActivityKind.event || ActivityKind.eventChanged || ActivityKind.attendance =>
-        (PhosphorIconsRegular.calendarBlank, const Color(0xFF5B7A99)),
-      ActivityKind.birthday => (PhosphorIconsRegular.cake, const Color(0xFF5B7A99)),
-      ActivityKind.question => (PhosphorIconsRegular.question, const Color(0xFF8A78B5)),
-      ActivityKind.reaction => (PhosphorIconsRegular.smiley, const Color(0xFF1C1C1A)),
-      ActivityKind.comment || ActivityKind.mention => (PhosphorIconsRegular.chatCircle, const Color(0xFF1C1C1A)),
-    };
+  ActivityKind.capsule => (PhosphorIconsRegular.hourglassSimple, const Color(0xFFB0707F)),
+  ActivityKind.post ||
+  ActivityKind.album ||
+  ActivityKind.tagged => (PhosphorIconsRegular.images, const Color(0xFF8C6E5A)),
+  ActivityKind.joined => (PhosphorIconsRegular.userPlus, const Color(0xFF557564)),
+  ActivityKind.claim => (PhosphorIconsRegular.usersThree, const Color(0xFF557564)),
+  ActivityKind.suggestion => (Icons.lightbulb_outline, const Color(0xFF557564)),
+  ActivityKind.list => (PhosphorIconsRegular.listChecks, const Color(0xFF4E8A8C)),
+  ActivityKind.event ||
+  ActivityKind.eventChanged ||
+  ActivityKind.attendance => (PhosphorIconsRegular.calendarBlank, const Color(0xFF5B7A99)),
+  ActivityKind.birthday => (PhosphorIconsRegular.cake, const Color(0xFF5B7A99)),
+  ActivityKind.question => (PhosphorIconsRegular.question, const Color(0xFF8A78B5)),
+  ActivityKind.reaction => (PhosphorIconsRegular.smiley, const Color(0xFF1C1C1A)),
+  ActivityKind.comment || ActivityKind.mention => (PhosphorIconsRegular.chatCircle, const Color(0xFF1C1C1A)),
+};

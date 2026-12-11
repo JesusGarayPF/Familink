@@ -50,6 +50,14 @@ class Persons extends Table {
   /// árbol se reconoce a cada uno aunque haya cambiado el nombre.
   TextColumn get grampsRef => text().nullable()();
 
+  /// v21: quién creó la ficha (para «Perfil creado por…»; null en las
+  /// antiguas y en las importadas).
+  TextColumn get createdByMembershipId => text().nullable()();
+
+  /// v21: si su cumpleaños sale en el calendario. Null: sí para quien
+  /// tiene cuenta, no para quien no la tiene.
+  BoolColumn get showBirthday => boolean().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -58,6 +66,64 @@ class Persons extends Table {
 /// boda, fallecimiento, entierro… La fecha va como texto porque en
 /// genealogía muchas son incompletas («hacia 1680», «marzo de 1901»).
 @DataClassName('PersonFact')
+/// Fecha señalada (aniversario de boda, el santo de la abuela, el día que
+/// llegó el perro…): solo un aviso, se repite cada año.
+@DataClassName('SpecialDate')
+class SpecialDates extends Table {
+  TextColumn get id => text()();
+  TextColumn get familyId => text()();
+  TextColumn get title => text()();
+
+  /// Clave del icono (ver specialDateIcons).
+  TextColumn get icon => text()();
+  IntColumn get month => integer()();
+  IntColumn get day => integer()();
+
+  /// Año de origen, si se sabe (para «Hace 40 años»).
+  IntColumn get year => integer().nullable()();
+  TextColumn get note => text().nullable()();
+
+  /// Quién la ve: lista JSON de ids de persona; null, toda la familia.
+  TextColumn get visibleTo => text().nullable()();
+  TextColumn get createdByMembershipId => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Sugerencia de un dato que solo puede fijar otra persona: la fecha de una
+/// foto (la fija quien la subió) o un dato de un perfil sin cuenta (lo fija
+/// quien lo creó). También los avisos de «¿Algo no está bien?» del árbol.
+@DataClassName('Suggestion')
+class Suggestions extends Table {
+  TextColumn get id => text()();
+  TextColumn get familyId => text()();
+
+  /// 'media' (una foto) o 'person' (una ficha).
+  TextColumn get targetKind => text()();
+  TextColumn get targetId => text()();
+
+  /// 'date' (fecha de la foto), 'birthDate', 'nickname', 'name', 'gender',
+  /// 'deathDate', 'note' o 'report' (algo está mal en el árbol).
+  TextColumn get field => text()();
+
+  /// El valor propuesto (fechas en ISO; con [precision] como en Posts).
+  TextColumn get value => text()();
+  TextColumn get precision => text().nullable()();
+  TextColumn get authorMembershipId => text()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  /// 'pendiente', 'aceptada', 'descartada' o 'retirada'.
+  TextColumn get status => text()();
+  DateTimeColumn get decidedAt => dateTime().nullable()();
+  TextColumn get decidedByMembershipId => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 class PersonFacts extends Table {
   TextColumn get id => text()();
   TextColumn get personId => text()();
@@ -519,6 +585,9 @@ class QuestionAnswers extends Table {
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
 
+  /// v21: una foto con la respuesta (un MediaFile).
+  TextColumn get mediaId => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -746,64 +815,70 @@ class Settings extends Table {
   Set<Column> get primaryKey => {name};
 }
 
-@DriftDatabase(tables: [
-  ChatReads,
-  PersonClaims,
-  PersonFacts,
-  PersonLocations,
-  CommentReactions,
-  Stickers,
-  WallShares,
-  EventDateOptions,
-  EventDateVotes,
-  Families,
-  Persons,
-  PrivateDetails,
-  Users,
-  Memberships,
-  Guardianships,
-  Devices,
-  Posts,
-  MediaFiles,
-  PostMedia,
-  FileLocations,
-  Albums,
-  AlbumMedia,
-  Tags,
-  Comments,
-  Reactions,
-  Events,
-  Attendances,
-  AuditEntries,
-  Nodes,
-  FamilyLists,
-  ListItems,
-  Capsules,
-  CapsuleRecipients,
-  CapsuleMedia,
-  ReactionKinds,
-  WeeklyQuestions,
-  QuestionAnswers,
-  SecretSantas,
-  SantaParticipants,
-  SantaExclusions,
-  SantaAssignments,
-  VoiceStories,
-  Relationships,
-  Chats,
-  ChatMembers,
-  ChatMessages,
-  ChatReactions,
-  PersonSettings,
-  Settings,
-])
+@DriftDatabase(
+  tables: [
+    SpecialDates,
+    Suggestions,
+    ChatReads,
+    PersonClaims,
+    PersonFacts,
+    PersonLocations,
+    CommentReactions,
+    Stickers,
+    WallShares,
+    EventDateOptions,
+    EventDateVotes,
+    Families,
+    Persons,
+    PrivateDetails,
+    Users,
+    Memberships,
+    Guardianships,
+    Devices,
+    Posts,
+    MediaFiles,
+    PostMedia,
+    FileLocations,
+    Albums,
+    AlbumMedia,
+    Tags,
+    Comments,
+    Reactions,
+    Events,
+    Attendances,
+    AuditEntries,
+    Nodes,
+    FamilyLists,
+    ListItems,
+    Capsules,
+    CapsuleRecipients,
+    CapsuleMedia,
+    ReactionKinds,
+    WeeklyQuestions,
+    QuestionAnswers,
+    SecretSantas,
+    SantaParticipants,
+    SantaExclusions,
+    SantaAssignments,
+    VoiceStories,
+    Relationships,
+    Chats,
+    ChatMembers,
+    ChatMessages,
+    ChatReactions,
+    PersonSettings,
+    Settings,
+  ],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
-      : super(executor ??
+    : super(
+        executor ??
             driftDatabase(
               name: 'familia',
               native: const DriftNativeOptions(shareAcrossIsolates: true, setup: _setupConnection),
-            ));
+            ),
+      );
 
   /// Si otra conexión (la tarea de fondo de Android) está escribiendo, se
   /// espera en vez de fallar con «database is locked».
@@ -825,8 +900,10 @@ class AppDatabase extends _$AppDatabase {
 
   /// Crea la tabla solo si falta.
   Future<void> _createTable(Migrator m, TableInfo table) async {
-    final found = await customSelect("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
-        variables: [Variable.withString(table.actualTableName)]).getSingleOrNull();
+    final found = await customSelect(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+      variables: [Variable.withString(table.actualTableName)],
+    ).getSingleOrNull();
     if (found != null) return;
     try {
       await m.createTable(table);
@@ -836,107 +913,113 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 20;
+  int get schemaVersion => 21;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) => m.createAll(),
-        onUpgrade: (m, from, to) async {
-          if (from < 2) await _createTable(m, nodes);
-          if (from < 3) {
-            for (final TableInfo t in [familyLists, listItems, capsules, capsuleRecipients, capsuleMedia]) {
-              await _createTable(m, t);
-            }
-          }
-          if (from < 4) {
-            await _addColumn(m, reactions, reactions.kind);
-            await _createTable(m, reactionKinds);
-          }
-          if (from < 5) {
-            await _createTable(m, weeklyQuestions);
-            await _createTable(m, questionAnswers);
-          }
-          if (from < 6) {
-            for (final TableInfo t in [secretSantas, santaParticipants, santaExclusions, santaAssignments]) {
-              await _createTable(m, t);
-            }
-          }
-          if (from < 7) await _createTable(m, voiceStories);
-          if (from < 8) {
-            await _addColumn(m, persons, persons.treeOnly);
-            await _createTable(m, relationships);
-          }
-          if (from < 9) {
-            await _addColumn(m, events, events.notes);
-            await _addColumn(m, events, events.updatedAt);
-            await _addColumn(m, events, events.updatedByMembershipId);
-            for (final TableInfo t in [chats, chatMembers, chatMessages]) {
-              await _createTable(m, t);
-            }
-          }
-          if (from < 10) {
-            await _createTable(m, personSettings);
-            await _addColumn(m, chats, chats.photoPath);
-          }
-          if (from < 11) {
-            await _addColumn(m, familyLists, familyLists.eventId);
-            await _addColumn(m, secretSantas, secretSantas.eventId);
-          }
-          if (from < 12) {
-            await _addColumn(m, posts, posts.datePrecision);
-            await _addColumn(m, mediaFiles, mediaFiles.datePrecision);
-            await _addColumn(m, events, events.invitees);
-            await _addColumn(m, events, events.cancelledAt);
-          }
-          if (from < 13) {
-            await _addColumn(m, chatMessages, chatMessages.audioPath);
-            await _addColumn(m, chatMessages, chatMessages.audioSeconds);
-            await _createTable(m, chatReactions);
-          }
-          if (from < 14) {
-            await _addColumn(m, chatMessages, chatMessages.filePath);
-            await _addColumn(m, chatMessages, chatMessages.fileName);
-          }
-          // v16 repite lo de v15 sin fallar si ya está: alguna compilación de
-          // prueba llegó a v15 sin todas las tablas, y en Android la tarea de
-          // fondo puede abrir la base de datos a la vez que la app.
-          if (from < 16) {
-            await _addColumn(m, families, families.questionsPerWeek);
-            await _addColumn(m, events, events.previousStartsAt);
-            await _addColumn(m, events, events.previousLocation);
-            await _addColumn(m, events, events.cancelNote);
-            await _addColumn(m, events, events.dateOpen);
-            await _addColumn(m, comments, comments.audioPath);
-            await _addColumn(m, comments, comments.audioSeconds);
-            await _createTable(m, commentReactions);
-            await _createTable(m, stickers);
-            await _createTable(m, wallShares);
-            await _createTable(m, personLocations);
-            await _createTable(m, eventDateOptions);
-            await _createTable(m, eventDateVotes);
-          }
-          if (from < 17) {
-            await _addColumn(m, persons, persons.gender);
-            await _addColumn(m, persons, persons.notes);
-            await _addColumn(m, persons, persons.grampsRef);
-            await _createTable(m, personFacts);
-          }
-          if (from < 18) await _createTable(m, personClaims);
-          if (from < 19) {
-            await _addColumn(m, persons, persons.givenName);
-          }
-          if (from < 20) {
-            await _addColumn(m, chatMessages, chatMessages.forwarded);
-            await _createTable(m, chatReads);
-          }
-        },
-        beforeOpen: (_) async {
-          // Para abrir un chat largo sin leer todos sus mensajes.
-          await customStatement(
-              'CREATE INDEX IF NOT EXISTS idx_chat_messages_chat ON chat_messages (chat_id, created_at)');
-          await ensureSyncSchema(this);
-        },
-      );
+    onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async {
+      if (from < 2) await _createTable(m, nodes);
+      if (from < 3) {
+        for (final TableInfo t in [familyLists, listItems, capsules, capsuleRecipients, capsuleMedia]) {
+          await _createTable(m, t);
+        }
+      }
+      if (from < 4) {
+        await _addColumn(m, reactions, reactions.kind);
+        await _createTable(m, reactionKinds);
+      }
+      if (from < 5) {
+        await _createTable(m, weeklyQuestions);
+        await _createTable(m, questionAnswers);
+      }
+      if (from < 6) {
+        for (final TableInfo t in [secretSantas, santaParticipants, santaExclusions, santaAssignments]) {
+          await _createTable(m, t);
+        }
+      }
+      if (from < 7) await _createTable(m, voiceStories);
+      if (from < 8) {
+        await _addColumn(m, persons, persons.treeOnly);
+        await _createTable(m, relationships);
+      }
+      if (from < 9) {
+        await _addColumn(m, events, events.notes);
+        await _addColumn(m, events, events.updatedAt);
+        await _addColumn(m, events, events.updatedByMembershipId);
+        for (final TableInfo t in [chats, chatMembers, chatMessages]) {
+          await _createTable(m, t);
+        }
+      }
+      if (from < 10) {
+        await _createTable(m, personSettings);
+        await _addColumn(m, chats, chats.photoPath);
+      }
+      if (from < 11) {
+        await _addColumn(m, familyLists, familyLists.eventId);
+        await _addColumn(m, secretSantas, secretSantas.eventId);
+      }
+      if (from < 12) {
+        await _addColumn(m, posts, posts.datePrecision);
+        await _addColumn(m, mediaFiles, mediaFiles.datePrecision);
+        await _addColumn(m, events, events.invitees);
+        await _addColumn(m, events, events.cancelledAt);
+      }
+      if (from < 13) {
+        await _addColumn(m, chatMessages, chatMessages.audioPath);
+        await _addColumn(m, chatMessages, chatMessages.audioSeconds);
+        await _createTable(m, chatReactions);
+      }
+      if (from < 14) {
+        await _addColumn(m, chatMessages, chatMessages.filePath);
+        await _addColumn(m, chatMessages, chatMessages.fileName);
+      }
+      // v16 repite lo de v15 sin fallar si ya está: alguna compilación de
+      // prueba llegó a v15 sin todas las tablas, y en Android la tarea de
+      // fondo puede abrir la base de datos a la vez que la app.
+      if (from < 16) {
+        await _addColumn(m, families, families.questionsPerWeek);
+        await _addColumn(m, events, events.previousStartsAt);
+        await _addColumn(m, events, events.previousLocation);
+        await _addColumn(m, events, events.cancelNote);
+        await _addColumn(m, events, events.dateOpen);
+        await _addColumn(m, comments, comments.audioPath);
+        await _addColumn(m, comments, comments.audioSeconds);
+        await _createTable(m, commentReactions);
+        await _createTable(m, stickers);
+        await _createTable(m, wallShares);
+        await _createTable(m, personLocations);
+        await _createTable(m, eventDateOptions);
+        await _createTable(m, eventDateVotes);
+      }
+      if (from < 17) {
+        await _addColumn(m, persons, persons.gender);
+        await _addColumn(m, persons, persons.notes);
+        await _addColumn(m, persons, persons.grampsRef);
+        await _createTable(m, personFacts);
+      }
+      if (from < 18) await _createTable(m, personClaims);
+      if (from < 19) {
+        await _addColumn(m, persons, persons.givenName);
+      }
+      if (from < 20) {
+        await _addColumn(m, chatMessages, chatMessages.forwarded);
+        await _createTable(m, chatReads);
+      }
+      if (from < 21) {
+        await _addColumn(m, persons, persons.createdByMembershipId);
+        await _addColumn(m, persons, persons.showBirthday);
+        await _addColumn(m, questionAnswers, questionAnswers.mediaId);
+        await _createTable(m, specialDates);
+        await _createTable(m, suggestions);
+      }
+    },
+    beforeOpen: (_) async {
+      // Para abrir un chat largo sin leer todos sus mensajes.
+      await customStatement('CREATE INDEX IF NOT EXISTS idx_chat_messages_chat ON chat_messages (chat_id, created_at)');
+      await ensureSyncSchema(this);
+    },
+  );
 }
 
 /// Tablas que nunca salen del dispositivo.
@@ -979,16 +1062,13 @@ Future<void> ensureSyncSchema(GeneratedDatabase db) async {
     }
   }
   // Lo que ya existía antes de la sincronización entra una sola vez.
-  final done = await db
-      .customSelect("SELECT 1 FROM settings WHERE name = 'sync_backfilled'")
-      .getSingleOrNull();
+  final done = await db.customSelect("SELECT 1 FROM settings WHERE name = 'sync_backfilled'").getSingleOrNull();
   if (done == null) {
     for (final t in db.allTables) {
       final name = t.actualTableName;
       if (localOnlyTables.contains(name)) continue;
       final keys = t.$primaryKey.map((c) => c.name).join(', ');
-      await db.customStatement(
-          "INSERT OR IGNORE INTO sync_pending SELECT '$name', json_array($keys) FROM $name");
+      await db.customStatement("INSERT OR IGNORE INTO sync_pending SELECT '$name', json_array($keys) FROM $name");
     }
     await db.customStatement("INSERT OR REPLACE INTO settings VALUES ('sync_backfilled', '1')");
   }

@@ -15,15 +15,15 @@ Future<void> askClaim(BuildContext context, WidgetRef ref, Person p) async {
     title: '¿Eres «${p.name}»?',
     message: s.isAdmin
         ? 'Se unirá esta ficha con la tuya: sus parentescos, fechas e historia pasan a tu ficha y '
-            'lo que ya tienes no cambia. No se pierde nada.'
-        : 'Un administrador lo revisará. Cuando lo apruebe, esta ficha se unirá con la tuya: sus '
-            'parentescos, fechas e historia pasan a tu ficha y lo que ya tienes no cambia.',
+              'lo que ya tienes no cambia. No se pierde nada.'
+        : 'Lo revisará quien creó la ficha o un administrador. Cuando lo aprueben, esta ficha se unirá con la tuya: sus '
+              'parentescos, fechas e historia pasan a tu ficha y lo que ya tienes no cambia.',
     action: s.isAdmin ? 'Sí, unir' : 'Sí, soy yo',
   );
   if (!ok || !context.mounted) return;
   final merged = await ref.read(repoProvider).claimPerson(s, p.id);
   if (!context.mounted) return;
-  showMessage(context, merged ? 'Listo: ahora es tu ficha' : 'Hecho. Te avisaremos cuando un administrador lo apruebe');
+  showMessage(context, merged ? 'Listo: ahora es tu ficha' : 'Hecho. Te avisaremos cuando lo aprueben');
 }
 
 /// Un admin decide un «Soy yo».
@@ -62,7 +62,10 @@ Future<void> decideClaim(BuildContext context, WidgetRef ref, PersonClaim c) asy
 /// que se elige aquí desaparece dentro de [p].
 Future<void> mergeWithPicker(BuildContext context, WidgetRef ref, Person p) async {
   final tree = await ref.read(treeProvider.future);
-  final members = (ref.read(personsProvider).value ?? const []).where((v) => v.hasAccount).map((v) => v.person.id).toSet();
+  final members = (ref.read(personsProvider).value ?? const [])
+      .where((v) => v.hasAccount)
+      .map((v) => v.person.id)
+      .toSet();
   if (!context.mounted) return;
   final others = tree.persons.values.where((o) => o.id != p.id).toList()
     ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
@@ -80,7 +83,8 @@ Future<void> mergeWithPicker(BuildContext context, WidgetRef ref, Person p) asyn
   final ok = await confirmAction(
     context,
     title: 'Unir las dos fichas',
-    message: 'Queda «${keep.name}» con todo lo de «${gone.name}»: parentescos, fechas, notas e historia. '
+    message:
+        'Queda «${keep.name}» con todo lo de «${gone.name}»: parentescos, fechas, notas e historia. '
         'Lo que ya tenía no cambia. No se pierde nada.',
     action: 'Unir',
   );

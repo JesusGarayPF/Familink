@@ -54,14 +54,7 @@ enum StoryState {
 /// Tarjeta de 60 × 78 de la fila de historias. La miniatura muestra el
 /// contenido, no la cara de la persona.
 class StoryTile extends StatelessWidget {
-  const StoryTile({
-    super.key,
-    required this.state,
-    required this.label,
-    required this.onTap,
-    this.thumb,
-    this.onAdd,
-  });
+  const StoryTile({super.key, required this.state, required this.label, required this.onTap, this.thumb, this.onAdd});
   final StoryState state;
   final String label;
   final Widget? thumb;
@@ -235,14 +228,18 @@ class EventCard extends ConsumerWidget {
               children: [
                 Icon(PhosphorIconsRegular.check, size: 14, color: text),
                 const SizedBox(width: 6),
-                Flexible(child: Text(planWhen(e.startsAt, allDay: e.allDay), style: mono(13, text))),
+                Flexible(
+                  child: Text(planWhen(e.startsAt, allDay: e.allDay), style: mono(13, text)),
+                ),
               ],
             ),
             const SizedBox(height: 4),
-            Text(e.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: text)),
+            Text(
+              e.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: text),
+            ),
           ],
         ),
       );
@@ -250,10 +247,10 @@ class EventCard extends ConsumerWidget {
 
     final cancelled = e.cancelledAt != null;
     final voting = e.dateOpen && !cancelled;
+    final ended = !cancelled && planEnded(e);
     final recent = e.updatedAt != null && DateTime.now().difference(e.updatedAt!) < changeShownFor;
     final newDate = !cancelled && !voting && recent && e.previousStartsAt != null && e.previousStartsAt != e.startsAt;
-    final newPlace =
-        !cancelled && recent && e.previousLocation != null && e.previousLocation != (e.location ?? '');
+    final newPlace = !cancelled && recent && e.previousLocation != null && e.previousLocation != (e.location ?? '');
     final struck = TextDecoration.lineThrough;
     final title = TextStyle(
       fontSize: 24,
@@ -272,18 +269,22 @@ class EventCard extends ConsumerWidget {
           Icon(PhosphorIconsRegular.mapPin, size: 16, color: soft),
           const SizedBox(width: 4),
           Flexible(
-            child: Text(now.isEmpty ? 'Sin sitio' : now,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: newPlace ? mono(13, text, weight: FontWeight.w500) : mono(13, soft)),
+            child: Text(
+              now.isEmpty ? 'Sin sitio' : now,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: newPlace ? mono(13, text, weight: FontWeight.w500) : mono(13, soft),
+            ),
           ),
           if (newPlace && e.previousLocation!.isNotEmpty) ...[
             const SizedBox(width: 8),
             Flexible(
-              child: Text(e.previousLocation!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: mono(13, k.textMuted).copyWith(decoration: struck)),
+              child: Text(
+                e.previousLocation!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: mono(13, k.textMuted).copyWith(decoration: struck),
+              ),
             ),
           ],
         ],
@@ -317,17 +318,28 @@ class EventCard extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 6),
-            Text(planWhen(e.startsAt, allDay: e.allDay), style: mono(13, k.textMuted).copyWith(decoration: struck)),
+            Text(
+              planWhen(e.startsAt, allDay: e.allDay),
+              style: mono(13, k.textMuted).copyWith(decoration: struck),
+            ),
             const SizedBox(height: 6),
             Text(e.title, style: title),
           ] else if (voting) ...[
-            Text.rich(TextSpan(children: [
-              TextSpan(text: '● Fecha por decidir ', style: mono(13, k.voting, weight: FontWeight.w500)),
+            Text.rich(
               TextSpan(
-                text: '· ${detail.dateOptions.length} ${detail.dateOptions.length == 1 ? 'fecha posible' : 'fechas posibles'}',
-                style: mono(13, soft),
+                children: [
+                  TextSpan(
+                    text: '● Fecha por decidir ',
+                    style: mono(13, k.voting, weight: FontWeight.w500),
+                  ),
+                  TextSpan(
+                    text:
+                        '· ${detail.dateOptions.length} ${detail.dateOptions.length == 1 ? 'fecha posible' : 'fechas posibles'}',
+                    style: mono(13, soft),
+                  ),
+                ],
               ),
-            ])),
+            ),
             const SizedBox(height: 4),
             Text(e.title, style: title),
             const SizedBox(height: 4),
@@ -340,7 +352,10 @@ class EventCard extends ConsumerWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(color: k.amberSoft, borderRadius: BorderRadius.circular(999)),
-                child: Text('● HA CAMBIADO', style: mono(10, k.onAmberSoft, weight: FontWeight.w500, letterSpacing: 0.4)),
+                child: Text(
+                  '● HA CAMBIADO',
+                  style: mono(10, k.onAmberSoft, weight: FontWeight.w500, letterSpacing: 0.4),
+                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -348,11 +363,15 @@ class EventCard extends ConsumerWidget {
               spacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text(planWhen(e.startsAt, allDay: e.allDay),
-                    style: newDate ? mono(13, text, weight: FontWeight.w500) : mono(13, text)),
+                Text(
+                  planWhen(e.startsAt, allDay: e.allDay),
+                  style: newDate ? mono(13, text, weight: FontWeight.w500) : mono(13, text),
+                ),
                 if (newDate)
-                  Text(planWhen(e.previousStartsAt!, allDay: e.allDay),
-                      style: mono(13, k.textMuted).copyWith(decoration: struck)),
+                  Text(
+                    planWhen(e.previousStartsAt!, allDay: e.allDay),
+                    style: mono(13, k.textMuted).copyWith(decoration: struck),
+                  ),
               ],
             ),
             const SizedBox(height: 4),
@@ -379,8 +398,10 @@ class EventCard extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(organizer == null ? 'Quien lo organiza' : displayName(organizer),
-                      style: mono(13, k.text, weight: FontWeight.w500)),
+                  Text(
+                    organizer == null ? 'Quien lo organiza' : displayName(organizer),
+                    style: mono(13, k.text, weight: FontWeight.w500),
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     (e.cancelNote ?? '').isEmpty ? 'Este plan se ha cancelado.' : e.cancelNote!,
@@ -394,7 +415,10 @@ class EventCard extends ConsumerWidget {
             if (voters.isNotEmpty) ...[
               Row(
                 children: [
-                  AvatarStack([for (final id in voters) if (byId[id] != null) byId[id]!]),
+                  AvatarStack([
+                    for (final id in voters)
+                      if (byId[id] != null) byId[id]!,
+                  ]),
                   const SizedBox(width: 10),
                   Text(voters.length == 1 ? '1 ha votado' : '${voters.length} han votado', style: mono(13, soft)),
                 ],
@@ -411,9 +435,11 @@ class EventCard extends ConsumerWidget {
                   textStyle: const TextStyle(fontFamily: sansFamily, fontSize: 16, fontWeight: FontWeight.w500),
                 ),
                 onPressed: () => showDateVote(context, ref, detail),
-                child: Text(detail.dateOptions.any((o) => o.voters.contains(session.person.id))
-                    ? 'Cambiar mi voto'
-                    : 'Votar fecha'),
+                child: Text(
+                  detail.dateOptions.any((o) => o.voters.contains(session.person.id))
+                      ? 'Cambiar mi voto'
+                      : 'Votar fecha',
+                ),
               ),
             ),
           ] else ...[
@@ -433,19 +459,34 @@ class EventCard extends ConsumerWidget {
               ),
               const SizedBox(height: 4),
             ],
-            RsvpSelector(
-              value: detail.responses[session.person.id],
-              onChanged: (v) async {
-                final repo = ref.read(repoProvider);
-                final before = detail.responses[session.person.id];
-                // Al contestar desde «Pendiente de tu respuesta» la tarjeta se
-                // va: se confirma (antes, mientras sigue en pantalla) y se
-                // puede deshacer.
-                showMessage(context, 'Respuesta enviada',
-                    onUndo: () => repo.undoAttendance(e.id, session.person.id, before));
-                await repo.setAttendance(e.id, session.person.id, v);
-              },
-            ),
+            if (ended)
+              // Ya pasó: no se puede responder ni cambiar la respuesta.
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(switch (detail.responses[session.person.id]) {
+                  'yes' => 'Este plan ya ha terminado · Fuiste',
+                  'maybe' => 'Este plan ya ha terminado · Dijiste «Quizá»',
+                  'no' => 'Este plan ya ha terminado · No fuiste',
+                  _ => 'Este plan ya ha terminado',
+                }, style: TextStyle(fontSize: 15, color: soft)),
+              )
+            else
+              RsvpSelector(
+                value: detail.responses[session.person.id],
+                onChanged: (v) async {
+                  final repo = ref.read(repoProvider);
+                  final before = detail.responses[session.person.id];
+                  // Al contestar desde «Pendiente de tu respuesta» la tarjeta se
+                  // va: se confirma (antes, mientras sigue en pantalla) y se
+                  // puede deshacer.
+                  showMessage(
+                    context,
+                    'Respuesta enviada',
+                    onUndo: () => repo.undoAttendance(e.id, session.person.id, before),
+                  );
+                  await repo.setAttendance(e.id, session.person.id, v);
+                },
+              ),
           ],
         ],
       ),
@@ -496,8 +537,10 @@ class _DateVoteSheet extends ConsumerWidget {
             if (!e.dateOpen)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text('Ya se ha elegido la fecha: ${planWhen(e.startsAt, allDay: e.allDay)}.',
-                    style: TextStyle(fontSize: 16, color: k.text)),
+                child: Text(
+                  'Ya se ha elegido la fecha: ${planWhen(e.startsAt, allDay: e.allDay)}.',
+                  style: TextStyle(fontSize: 16, color: k.text),
+                ),
               )
             else
               for (final o in detail.dateOptions)
@@ -514,15 +557,23 @@ class _DateVoteSheet extends ConsumerWidget {
                         value: o.voters.contains(session.person.id),
                         onChanged: (on) => ref.read(repoProvider).voteDate(o.option.id, session.person.id, on ?? false),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                        title: Text(planWhen(o.option.startsAt, allDay: e.allDay),
-                            style: mono(15, k.text, weight: FontWeight.w500)),
+                        title: Text(
+                          planWhen(o.option.startsAt, allDay: e.allDay),
+                          style: mono(15, k.text, weight: FontWeight.w500),
+                        ),
                         subtitle: Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: Row(
                             children: [
-                              AvatarStack([for (final id in o.voters) if (people[id] != null) people[id]!]),
+                              AvatarStack([
+                                for (final id in o.voters)
+                                  if (people[id] != null) people[id]!,
+                              ]),
                               if (o.voters.isNotEmpty) const SizedBox(width: 8),
-                              Text(o.voters.isEmpty ? 'Nadie todavía' : '${o.voters.length}', style: mono(13, k.textSoft)),
+                              Text(
+                                o.voters.isEmpty ? 'Nadie todavía' : '${o.voters.length}',
+                                style: mono(13, k.textSoft),
+                              ),
                             ],
                           ),
                         ),
@@ -537,7 +588,8 @@ class _DateVoteSheet extends ConsumerWidget {
                                 final ok = await confirmAction(
                                   context,
                                   title: '¿Elegir esta fecha?',
-                                  message: '${planWhen(o.option.startsAt, allDay: e.allDay)}. '
+                                  message:
+                                      '${planWhen(o.option.startsAt, allDay: e.allDay)}. '
                                       'Se cierra la votación y el plan queda con esta fecha.',
                                   action: 'Elegirla',
                                 );

@@ -33,6 +33,9 @@ class EventDetailScreen extends ConsumerWidget {
       }
       final e = detail.event;
       final canDelete = e.createdByMembershipId == session.membership.id || session.isAdmin;
+      // Un plan terminado ya no se cambia: solo se puede borrar.
+      final ended = planEnded(e);
+      final canEdit = canDelete && !ended;
       final invitees = inviteesOf(e);
       final cancelled = e.cancelledAt != null;
       final living = persons
@@ -43,12 +46,11 @@ class EventDetailScreen extends ConsumerWidget {
         appBar: AppBar(
           title: const Text('Plan'),
           actions: [
-            if (canDelete)
+            if (canEdit)
               IconButton(
                 tooltip: 'Cambiar el plan',
                 icon: const Icon(Icons.edit_outlined),
-                onPressed: () => Navigator.push(
-                    context, MaterialPageRoute(builder: (_) => EventFormScreen(event: e))),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => EventFormScreen(event: e))),
               ),
             Builder(
               builder: (context) => IconButton(
@@ -69,31 +71,35 @@ class EventDetailScreen extends ConsumerWidget {
                     case 'restore':
                       await repo.setEventCancelled(session, eventId, false);
                     case 'delete':
-                      final ok = await confirmAction(context,
-                          title: '¿Borrar el plan?', message: 'Desaparecerá del calendario de todos.');
+                      final ok = await confirmAction(
+                        context,
+                        title: '¿Borrar el plan?',
+                        message: 'Desaparecerá del calendario de todos.',
+                      );
                       if (!ok) return;
                       await repo.deleteEvent(session, eventId);
                       if (context.mounted) Navigator.pop(context);
                   }
                 },
                 itemBuilder: (_) => [
-                  cancelled
-                      ? const PopupMenuItem(
-                          value: 'restore',
-                          child: ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: Icon(Icons.event_available_outlined),
-                            title: Text('Volver a activar el plan'),
+                  if (!ended)
+                    cancelled
+                        ? const PopupMenuItem(
+                            value: 'restore',
+                            child: ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(Icons.event_available_outlined),
+                              title: Text('Volver a activar el plan'),
+                            ),
+                          )
+                        : const PopupMenuItem(
+                            value: 'cancel',
+                            child: ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(Icons.event_busy_outlined),
+                              title: Text('Cancelar el plan'),
+                            ),
                           ),
-                        )
-                      : const PopupMenuItem(
-                          value: 'cancel',
-                          child: ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: Icon(Icons.event_busy_outlined),
-                            title: Text('Cancelar el plan'),
-                          ),
-                        ),
                   const PopupMenuItem(
                     value: 'delete',
                     child: ListTile(
@@ -113,30 +119,34 @@ class EventDetailScreen extends ConsumerWidget {
             const SizedBox(height: 20),
             if (e.notes?.isNotEmpty ?? false) ...[
               const SizedBox(height: 8),
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Icon(Icons.notes),
-                const SizedBox(width: 12),
-                Expanded(child: Text(e.notes!, style: t.bodyLarge)),
-              ]),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.notes),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(e.notes!, style: t.bodyLarge)),
+                ],
+              ),
             ],
             const SizedBox(height: 8),
-            Row(children: [
-              const Icon(Icons.group_outlined),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  invitees == null
-                      ? 'Invitada toda la familia'
-                      : (invitees.length == 1 ? '1 persona invitada' : '${invitees.length} personas invitadas'),
-                  style: t.bodyLarge,
+            Row(
+              children: [
+                const Icon(Icons.group_outlined),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    invitees == null
+                        ? 'Invitada toda la familia'
+                        : (invitees.length == 1 ? '1 persona invitada' : '${invitees.length} personas invitadas'),
+                    style: t.bodyLarge,
+                  ),
                 ),
-              ),
-            ]),
+              ],
+            ),
             if (!cancelled) ...[
               const SizedBox(height: 24),
-              _PlanLists(e),
-              const SizedBox(height: 24),
-              _Reminders(e),
+              _PlanLists(e, ended: ended),
+              if (!ended) ...[const SizedBox(height: 24), _Reminders(e)],
             ],
             const SizedBox(height: 24),
             Text('Respuestas', style: t.titleMedium),
@@ -145,10 +155,7 @@ class EventDetailScreen extends ConsumerWidget {
                 contentPadding: EdgeInsets.zero,
                 leading: PersonAvatar(pv.person, radius: 18),
                 title: Text(displayName(pv.person)),
-                trailing: Text(
-                  _labels[detail.responses[pv.person.id]] ?? 'Sin responder',
-                  style: t.bodyLarge,
-                ),
+                trailing: Text(_labels[detail.responses[pv.person.id]] ?? 'Sin responder', style: t.bodyLarge),
               ),
           ],
         ),
@@ -159,8 +166,9 @@ class EventDetailScreen extends ConsumerWidget {
 
 /// Las listas del plan («Qué lleva cada uno») y su amigo invisible.
 class _PlanLists extends ConsumerWidget {
-  const _PlanLists(this.event);
+  const _PlanLists(this.event, {this.ended = false});
   final FamilyEvent event;
+  final bool ended;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -171,35 +179,38 @@ class _PlanLists extends ConsumerWidget {
     final santas = (ref.watch(santasProvider).value ?? const <SantaView>[])
         .where((d) => d.draw.eventId == event.id)
         .toList();
+    if (ended && lists.isEmpty && santas.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text('Listas del plan', style: t.titleMedium),
         const SizedBox(height: 4),
-        if (lists.isEmpty && santas.isEmpty)
+        if (lists.isEmpty && santas.isEmpty && !ended)
           Text('Qué lleva cada uno, la compra, el amigo invisible…', style: t.bodyMedium),
         // Sin margen lateral propio: aquí ya lo pone la pantalla.
         for (final l in lists)
           ListCard(l, margin: const EdgeInsets.symmetric(vertical: 5), onTap: () => openList(context, l.list.id)),
         for (final d in santas) SantaCard(d, padding: const EdgeInsets.symmetric(vertical: 5)),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            OutlinedButton.icon(
-              icon: const Icon(Icons.playlist_add),
-              label: const Text('Añadir una lista'),
-              onPressed: () => newListDialog(context, ref, eventId: event.id),
-            ),
-            if (santas.isEmpty)
+        if (!ended) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
               OutlinedButton.icon(
-                icon: const Icon(Icons.redeem),
-                label: const Text('Amigo invisible'),
-                onPressed: () => createSanta(context, ref, event: event),
+                icon: const Icon(Icons.playlist_add),
+                label: const Text('Añadir una lista'),
+                onPressed: () => newListDialog(context, ref, eventId: event.id),
               ),
-          ],
-        ),
+              if (santas.isEmpty)
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.redeem),
+                  label: const Text('Amigo invisible'),
+                  onPressed: () => createSanta(context, ref, event: event),
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -248,8 +259,7 @@ class _Reminders extends ConsumerWidget {
               ),
           ],
         ),
-        if (custom != null)
-          TextButton(onPressed: () => _set(ref, null), child: const Text('Volver a los de siempre')),
+        if (custom != null) TextButton(onPressed: () => _set(ref, null), child: const Text('Volver a los de siempre')),
       ],
     );
   }
